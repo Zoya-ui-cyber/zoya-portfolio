@@ -58,6 +58,9 @@
   .lang:hover, .lang:focus-visible { background: transparent; color: var(--pink); opacity: 1; transform: none; }
   header .lang { margin-left: auto; }
   header a.back { margin-left: 18px; }
+  .dl { color: var(--pink); font-size: 13px; text-decoration: none; border-bottom: 1px dashed currentColor; }
+  .dl:hover, .dl:focus-visible { color: var(--cream); outline: none; }
+  #loading .dl { margin-top: 4px; }
   #mobile { display: none; position: absolute; inset: 0; align-items: center; justify-content: center; text-align: center; padding: 24px; background: var(--sage); color: var(--cream); }
   @media (max-width: 640px) { #loading .panel { left: 50%; transform: translate(-50%, -50%); align-items: center; } }
   @media (prefers-reduced-motion: reduce) { #loading .paw { animation: none; } button { transition: none; } }
@@ -67,6 +70,7 @@
 <header>
   <a class="logo" href="/cat-game/"><b>米利</b><span>Milli</span></a>
   <span class="tag"><span data-zh>试玩版</span><span data-en>Demo</span></span>
+  <a class="dl" hidden target="_blank" rel="noopener"><span data-zh>卡顿？下载电脑版 · 79MB</span><span data-en>Laggy? Windows version · 79MB</span></a>
   <button id="lang" class="lang" type="button" aria-label="切换语言 / Switch language">中 / EN</button>
   <a class="back" id="back" href="/"><span data-zh>← 返回作品集</span><span data-en>← Portfolio</span></a>
 </header>
@@ -82,6 +86,7 @@
           <div id="msg"><span data-zh>米利正在醒来…</span><span data-en>Waking Milli up…</span></div>
         </div>
         <div id="bar"><i></i></div><div id="pct">0%</div>
+        <a class="dl" id="slow" hidden target="_blank" rel="noopener"><span data-zh>加载太慢？下载电脑版，玩起来很流畅</span><span data-en>Too slow? The Windows version runs smoothly</span></a>
       </div>
     </div>
     <div id="mobile"><div><span data-zh>这个试玩版需要键盘，请在电脑浏览器中打开。</span><span data-en>This demo needs a keyboard — please open it on a computer.</span></div></div>
@@ -141,23 +146,32 @@
     sb.onclick = function () { window.milliSurvey.open("button", document.documentElement.lang === "en" ? "en" : "zh"); };
   }
   var canvas = document.getElementById("unity-canvas");
+  // The Windows version (for players whose connection to this site is slow): put the download link here to show it.
+  var DOWNLOAD_URL = "https://pan.quark.cn/s/5245a93d3b08";
+  // Bump with every new build: the game files are then cached for good under this version and fetched fresh after.
+  var BUILD = "20261130";
+  if (DOWNLOAD_URL) document.querySelectorAll("a.dl").forEach(function (a) { a.href = DOWNLOAD_URL; if (a.id !== "slow") a.hidden = false; });
   if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) {
     document.getElementById("loading").style.display = "none";
     document.getElementById("mobile").style.display = "flex";
   } else {
+    var lastPct = 0;
+    // Still loading after 20 seconds: offer the Windows version under the bar.
+    setTimeout(function () { if (DOWNLOAD_URL && lastPct < 90 && document.getElementById("loading").style.display !== "none") document.getElementById("slow").hidden = false; }, 20000);
     var script = document.createElement("script");
-    script.src = "/cat-game/Build/cat-game.loader.js";
+    script.src = "/cat-game/Build/cat-game.loader.js?v=" + BUILD;
     script.onload = function () {
       createUnityInstance(canvas, {
-        dataUrl: "/cat-game/Build/cat-game.data.unityweb",
-        frameworkUrl: "/cat-game/Build/cat-game.framework.js.unityweb",
-        codeUrl: "/cat-game/Build/cat-game.wasm.unityweb",
+        dataUrl: "/cat-game/Build/cat-game.data.unityweb?v=" + BUILD,
+        frameworkUrl: "/cat-game/Build/cat-game.framework.js.unityweb?v=" + BUILD,
+        codeUrl: "/cat-game/Build/cat-game.wasm.unityweb?v=" + BUILD,
+        cacheControl: function () { return "immutable"; },
         streamingAssetsUrl: "/cat-game/StreamingAssets",
         companyName: "Zoya Yin",
         productName: "Milli",
         productVersion: "demo",
       }, function (progress) {
-        var p = Math.round(progress * 100);
+        var p = Math.round(progress * 100); lastPct = p;
         document.querySelector("#bar i").style.width = p + "%";
         document.getElementById("pct").textContent = p + "%";
       }).then(function (instance) {
