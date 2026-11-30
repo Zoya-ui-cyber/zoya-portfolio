@@ -169,6 +169,7 @@ function embedOf(url) {
   if (h === 'open.spotify.com' && (m = p.match(/^\/(?:intl-[\w-]+\/)?(?:embed\/)?(playlist|album|track|artist|show|episode)\/(\w+)/))) return { src: `https://open.spotify.com/embed/${m[1]}/${m[2]}`, by: 'Spotify' };
   if ((m = (h === 'youtu.be' && p.match(/^\/([\w-]{11})/)) || (/^(m\.)?youtube\.com$/.test(h) && (p === '/watch' ? [0, u.searchParams.get('v')] : p.match(/^\/(?:shorts|embed)\/([\w-]{11})/)))) && m[1]) return { src: 'https://www.youtube.com/embed/' + encodeURIComponent(m[1]) + '?enablejsapi=1&origin=' + encodeURIComponent(location.origin), by: 'YouTube' };
   if (/(^|\.)bilibili\.com$/.test(h) && (m = p.match(/\/video\/(BV\w+)/))) return { src: `https://player.bilibili.com/player.html?bvid=${m[1]}&autoplay=0&p=${+u.searchParams.get('p') || 1}`, by: '哔哩哔哩' };
+  if (/(^|\.)bilibili\.com$/.test(h) && (m = p.match(/\/bangumi\/play\/ep(\d+)/))) return { src: `https://player.bilibili.com/player.html?episodeId=${m[1]}&autoplay=0`, by: '哔哩哔哩' };
   if (h === 'music.163.com' && (m = (p + u.hash).match(/(playlist|album|song)\?id=(\d+)/) || (u.search && (p + u.search).match(/(playlist|album|song)\?id=(\d+)/)))) return { src: `https://music.163.com/outchain/player?type=${{ playlist: 0, album: 1, song: 2 }[m[1]]}&id=${m[2]}&auto=0&height=430`, by: '网易云音乐' };
   return null;
 }
@@ -184,19 +185,41 @@ function normUrl(raw) {
   } catch { return { err: '这个链接不完整，例如 example.com' }; }
 }
 const showUrl = u => isLocal(u) ? '本地演示内容' : u.replace(/^https?:\/\//, '').replace(/\/$/, '');
-function openItem(u) {
+function openItem(u, at) {
   if (view !== 'room') return;
-  const o = byId(u); if (!o || !o.url) return;
-  if (o.open === 'tab') { window.open(o.url, '_blank', 'noopener'); return; }
+  const o = byId(u), url = at || o?.url; if (!o || !o.url) return;
+  if (o.open === 'tab' && !at) { window.open(o.url, '_blank', 'noopener'); return; }
   const w = wins.get(u); if (w) { setMode(w, 'full'); return; }
-  const fr = mk('iframe'), em = embedOf(o.url);
-  if (!isLocal(o.url)) fr.sandbox = 'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox';
+  const fr = mk('iframe'), em = embedOf(url);
+  if (!isLocal(url)) fr.sandbox = 'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox';
   if (em) { fr.allow = 'autoplay; encrypted-media; fullscreen; clipboard-write'; fr.sandbox.add('allow-presentation'); fr.referrerPolicy = 'strict-origin-when-cross-origin'; } else { fr.allow = 'fullscreen'; fr.referrerPolicy = 'no-referrer'; }
-  fr.title = title(o); fr.src = em ? em.src : o.url;
-  let tip = null;
-  if (!isLocal(o.url)) { const a = mk('a', '', '在新标签页打开'); a.href = o.url; a.target = '_blank'; a.rel = 'noopener'; tip = mk('div', 'tip'); tip.append(em ? `${em.by} 官方播放器` : '页面空白？这个网站可能不允许嵌入。', a); }
-  makeWin({ key: u, u, url: o.url, fr, name: title(o), sub: showUrl(o.url), tip, by: em?.by, wide: /^https:\/\/www\.bilibili\.com\/(?!video)/.test(o.url) ? 1100 : 0 });
+  fr.title = title(o); fr.src = em ? em.src : url;
+  const tip = mk('div', 'tip');
+  if (!isLocal(url)) { const a = mk('a', '', '在新标签页打开'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; tip.append(em ? `${em.by} 官方播放器` : '页面空白？这个网站可能不允许嵌入。', a); }
+  const n = makeWin({ key: u, u, url, home: o.url, fr, name: title(o), sub: showUrl(url), tip, by: em?.by, wide: /^https:\/\/www\.bilibili\.com\/(?!video)/.test(url) && !em ? 1100 : 0 });
+  const B = (t, f) => { const b = mk('button', 'btn', t); b.onclick = f; return b; };
+  tip.append(mk('span', 'grow'), B('换网址', () => askUrl(n)));
+  if (url !== o.url) { tip.append(B('返回', () => navTo(n, n.home))); if (!NET.isGuest() && !ACCT.guest()) tip.append(B('设为家具链接', async () => { const i = byId(n.u); if (!i) return; i.url = n.url; i.open = 'embed'; n.home = n.url; drawTags(); reopen(n, n.url); await save(); })); }
 }
+/* 临时换网址：同一个窗口重新打开，一起看的人跟着换，不改家具绑定 */
+function reopen(n, url) {
+  const k = { with: n.with, box: n.box, mode: n.mode }; if (n.mode === 'full' && n.el.offsetWidth && document.fullscreenElement !== n.el) Object.assign(k.box, { w: n.el.offsetWidth, h: n.el.offsetHeight });
+  closeWin(n); openItem(n.u, url); const w = wins.get(n.u); if (!w) return null;
+  w.with = k.with; w.box = k.box; setMode(w, k.mode); badges(); return w;
+}
+function navTo(n, url, quiet) { if (!wins.has(n.key) || n.url === url) return; const g = n.with || NET.meId(), shared = n.with || fansOf(n).length; if (!quiet && shared) NET.sync({ k: 'nav', g, u: n.u, url: n.url, nu: url }); reopen(n, url); }
+function askUrl(n) {
+  const d = $('nav'); $('navU').value = ''; $('navE').textContent = ''; $('navH').textContent = n.with || fansOf(n).length ? '一起看的人会跟着换，家具绑定的链接不变。' : '只在这个窗口里换，家具绑定的链接不变。'; d.showModal(); $('navU').focus();
+  const pick = t => (String(t || '').match(/https?:\/\/[^\s<>"'，。）】]+/) || [])[0] || '';
+  navigator.clipboard?.readText?.().then(t => { if (d.open && !$('navU').value) { $('navU').value = pick(t); $('navU').select(); } }).catch(() => {});
+  $('navNo').onclick = () => d.close();
+  $('navF').onsubmit = e => {
+    e.preventDefault(); const raw = $('navU').value, r = normUrl(pick(raw) || raw); let host = ''; try { host = new URL(r.url).hostname; } catch {}
+    const bad = r.err || (!r.url || isLocal(r.url) ? '请粘贴一个网页地址' : host === 'b23.tv' ? '短链接打不开，请先在浏览器里打开它，再复制完整地址' : ''); if (bad) { $('navE').textContent = bad; return; }
+    d.close(); if (r.url === n.url) return toast('已经是这个网页'); navTo(n, r.url);
+  };
+}
+function onNav(m, n) { const r = typeof m.nu === 'string' && m.nu.length < 2000 ? normUrl(m.nu) : {}; if (!r.url || r.err || (isLocal(r.url) && r.url !== n.home)) return; navTo(n, r.url, true); toast(`${NET.peers.get(m.from)?.name || '朋友'}换了网页`); }
 function makeWin(n) {
   const el = n.el = mk('section', 'win full'), hd = mk('header'), body = mk('div', 'body'); n.mode = 'full';
   el.setAttribute('aria-label', n.name);
@@ -223,7 +246,9 @@ function makeWin(n) {
 function joinUse(u, id, name) {
   const o = byId(u); if (!o?.url) return;
   const ps = NET.peers.get(id)?.using; if (ps?.u === u && ps.with && ps.with !== NET.meId()) { id = ps.with; name = NET.peers.get(id)?.name || name; }
-  openItem(u); if (o.open === 'tab') return toast(`已在新标签页打开${title(o)}`);
+  const rs = NET.peers.get(id)?.using, go2 = rs?.u === u && rs.url ? rs.url : o.url, had = wins.get(u);
+  if (had && had.url !== go2) reopen(had, go2); else openItem(u, go2 !== o.url ? go2 : undefined);
+  if (o.open === 'tab' && go2 === o.url) return toast(`已在新标签页打开${title(o)}`);
   const n = wins.get(u); if (n) { n.with = id; badges(); NET.stateSoon(); NET.repaint(); toast(`正在和${name}一起看`); }
 }
 function badges() {
@@ -236,7 +261,7 @@ function badges() {
   });
 }
 const active = () => [...wins.values()].filter(n => n.mode !== 'hidden' && !(n.media && !n.with)).sort((a, b) => (b.z || 0) - (a.z || 0));
-function using() { const l = active(), n = l[0]; return n ? { u: n.u, with: n.with || null, m: !!n.media, all: l.filter(x => !x.media).map(x => x.u) } : null; }
+function using() { const l = active(), n = l[0]; return n ? { u: n.u, url: !n.media && n.url !== n.home ? n.url : undefined, with: n.with || null, m: !!n.media, all: l.filter(x => !x.media).map(x => x.u) } : null; }
 function endWith(id, name, all) { wins.forEach(n => { if (n.with === id && !n.media && !all.includes(n.u)) { n.with = null; toast(`${name}离开了，你可以继续自己看`); } }); badges(); }
 
 const fansOf = n => [...NET.peers.values()].filter(q => q.using?.with === NET.meId() && !q.using.m && q.using.u === n.u);
@@ -244,7 +269,7 @@ function sharePage(n) {
   const o = byId(n.u), dev = [o, ...room.items].find(x => isDev(x) && !shareOn(x.uid)); if (!dev) return toast('电视、电脑、平板、手机都在用');
   $('ptOpen').href = n.url; $('ptGo').onclick = () => { $('pageTip').close(); startScreen(dev.uid); }; $('ptNo').onclick = () => $('pageTip').close(); $('pageTip').showModal();
 }
-SYNC.init({ wins: () => wins, me: () => NET.meId(), fans: fansOf, send: (d, to) => NET.sync(d, to), toast, name: id => NET.peers.get(id)?.name || '朋友', get canScreen() { return canScreen; }, sharePage });
+SYNC.init({ wins: () => wins, me: () => NET.meId(), fans: fansOf, send: (d, to) => NET.sync(d, to), toast, onNav, name: id => NET.peers.get(id)?.name || '朋友', get canScreen() { return canScreen; }, sharePage });
 
 /* ---------- 共享：自己的屏幕或视频，放到房间里的电子产品上 ---------- */
 const mine = () => wins.get('m:me');
@@ -484,7 +509,9 @@ let sizeB = null;
 $('pSize').oninput = () => { const o = byId(sel), d = o && DEF[o.id]; if (!d) return; sizeB ||= JSON.stringify(room); o.w = +ACCT.clampW(ACCT.SLIDE.from(+$('pSize').value, ACCT.maxW(...d.px)), ...d.px).toFixed(3); draw(); sizeUI(); };
 $('pSize').onchange = () => { if (sizeB) { hist.push(sizeB); sizeB = null; state(); } };
 $('pSize0').onclick = () => { const o = byId(sel); change(() => { delete o.w; }); sizeUI(); };
-function links() { const o = byId(sel); $('pTest').disabled = $('pUnlink').disabled = !o?.url; }
+const ssHint = v => /bilibili\.com\/.*bangumi\/play\/ss\d+/.test(v || '') ? '这是整部番剧的链接，不能一起播放。点开具体一集，复制带 ep 的链接更好。' : '';
+function links() {
+  $('pTipB').textContent = ssHint(byId(sel)?.url); const o = byId(sel); $('pTest').disabled = $('pUnlink').disabled = !o?.url; }
 function swatch(id, now, f) {
   $(id).replaceChildren(...Object.entries(FLOORS).map(([k, n]) => {
     const b = mk('button', k === now ? 'on' : ''); b.innerHTML = `<svg viewBox="0 0 90 60" preserveAspectRatio="xMidYMid slice"><rect width="90" height="60" fill="url(#p-${k})"/></svg>`;
@@ -603,8 +630,9 @@ function go(v) {
   if (v === 'home') { V.z = 1; [...wins.values()].forEach(closeWin); if (NET.inRoom()) NET.leave(); $('homeNote').textContent = NET.urlRoom() ? '你打开的是共享房间的链接，进入后会看到正在房间里的人。' : '演示版：房间改动只保存在这台电脑的浏览器里。'; homeNote(); }
   document.body.classList.remove('picked', 'roomset'); if (v === 'edit') { hist = []; lib(); panel(); state(); }
   if (v === 'room') {   // 绑定改过或删掉的，关掉旧窗口
-    [...wins.values()].forEach(n => { if (n.media) { if (n.u && !byId(n.u)) setMode(n, 'full'); return; } const o = byId(n.u); if (o?.url && o.url !== n.url && o.open !== 'tab' && n.mode !== 'hidden') { const k = { with: n.with, box: n.box, mode: n.mode }; if (n.mode === 'full' && n.el.offsetWidth) Object.assign(k.box, { w: n.el.offsetWidth, h: n.el.offsetHeight }); closeWin(n); openItem(o.uid); const w = wins.get(o.uid); if (w) { w.with = k.with; w.box = k.box; setMode(w, k.mode); badges(); toast(`${title(o)}换成了新网页`); } }   // 跟到新网址
-    else if (!o || o.url !== n.url || o.open === 'tab') closeWin(n); else { n.el.querySelector('header b').textContent = title(o); n.el.setAttribute('aria-label', title(o)); } });
+    [...wins.values()].forEach(n => { if (n.media) { if (n.u && !byId(n.u)) setMode(n, 'full'); return; } const o = byId(n.u); if (o?.url && o.open !== 'tab' && n.url === o.url && n.home !== o.url) { n.home = o.url; reopen(n, o.url); }
+    else if (o?.url && o.url !== n.home && o.open !== 'tab' && n.mode !== 'hidden') { if (reopen(n, o.url)) toast(`${title(o)}换成了新网页`); }   // 跟到新网址
+    else if (!o || o.url !== n.home || (o.open === 'tab' && n.url === n.home)) closeWin(n); else { n.el.querySelector('header b').textContent = title(o); n.el.setAttribute('aria-label', title(o)); } });
     dock();
   }
   ME.view(v); draw(); requestAnimationFrame(look);
@@ -614,10 +642,11 @@ function homeNote() {
   $('homeNote').textContent = !ACCT.me ? (r ? '朋友邀请你进房间，请先登录。联机需要高级账号。' : '逛逛可以试着布置，但不能保存、上传和联机。') : r && !ACCT.pro() ? '这是联机房间的邀请，需要高级账号。你可以先进自己的房间。' : r ? '你打开的是共享房间的链接，进入后会看到正在房间里的人。' : '房间保存在你的账号里。';
 }
 $('nick').value = load(NICK) || '';
+addEventListener('keydown', e => { if (e.key === 'Escape' && view === 'room' && document.body.classList.contains('spotting') && !document.fullscreenElement && !cur && $('menu').hidden) CAMS.show(null); });
 $('enter').onsubmit = e => { e.preventDefault(); const n = $('nick').value.trim(); store(NICK, n); ME.setName(n || '访客'); nick = n || '访客'; if (ACCT.guest()) return; ACCT.profile(n, ME.faceIdx()); go('room'); NET.status(); const r = NET.urlRoom(); if (r && ACCT.pro()) { ME.scatter(); NET.join(r); } };
 $('toHome').onclick = () => go('home');
 addEventListener('keydown', e => {
-  if ($('ask').open || $('inv').open || /INPUT|SELECT/.test(e.target.tagName)) return;
+  if ($('nav').open || $('ask').open || $('inv').open || /INPUT|SELECT/.test(e.target.tagName)) return;
   if (e.key === 'Escape') { if (document.fullscreenElement) return; if (!$('menu').hidden) $('menu').hidden = true; else if (view === 'room' && cur) cur.media ? setMode(cur, byId(cur.u) ? 'mini' : 'hidden') : closeWin(cur); else if (view === 'edit') select(null); }
   if (view === 'edit') {
     if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); $('undo').click(); }
@@ -649,10 +678,10 @@ function safeRoom(d) {
 }
 function swapRoom(r) { room = r; saved = copy(room); hist = []; if (view !== 'home') go('room'); else draw(); NET.repaint(); }
 NET.init({
-  name: () => nick, dock, using, toast, joinUse, watchMedia, peersChanged: () => { badges(); NET.status(); },
+  name: () => nick, dock, using, toast, joinUse, watchMedia, peersChanged: () => { badges(); NET.status(); CAMS.refresh(); },
   screen: (x, y) => screenAt(x, y), itemName: u => { const o = byId(u); return o?.url ? title(o) : ''; },
   alreadyWith: (id, p) => [...wins.values()].some(n => n.with === id && (p.media ? n.media && n.mode === 'full' : n.u === p.using?.u)),
-  mediaLive, sync: m => SYNC.onMsg(m),
+  mediaLive, sync: m => SYNC.onMsg(m), safeUrl: u => { if (typeof u !== 'string' || u.length > 2000) return ''; const r = normUrl(u); return r.err || isLocal(r.url) ? '' : r.url; },
   roomData: () => ({ items: saved.items, floors: saved.floors, walls: saved.walls, defs: [...new Set(saved.items.map(o => o.id))].map(i => DEF[i]).filter(d => d?.custom).map(d => ({ id: d.fid, path: d.path, layer: d.layer, name: d.name, px_w: d.px[0], px_h: d.px[1], w: d.w })) }),
   canOnline: () => ACCT.pro(),
   applyRoom: d => swapRoom(safeRoom(d)),
@@ -669,6 +698,10 @@ window.ME.init({
     V.x = Math.min(px - w * .28, Math.max(px - w * .72, V.x)); V.y = Math.min(py - h * .3, Math.max(py - h * .7, V.y)); if (a !== V.x || c !== V.y) look(); },
 });
 go('home');
+
+CAMS.init({ name: () => nick, micOn: () => !!NET.micTrack(), micTrack: () => NET.micTrack() });
+{ const c = ME.hooks.cam, f = ME.hooks.face; ME.hooks.cam = () => { c?.(); CAMS.refresh(); }; ME.hooks.face = () => { f?.(); CAMS.refresh(); }; }
+$('micBtn').addEventListener('click', () => setTimeout(CAMS.refresh, 600));
 
 /* ---------- 账号 ---------- */
 const OWN = 'kairos-owner', MARK = 'kairos-uid', wipe = k => { try { localStorage.removeItem(k); } catch {} };

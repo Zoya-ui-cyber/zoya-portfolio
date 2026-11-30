@@ -32,6 +32,7 @@ addEventListener('message', e => {
   if (s.kind === 'yt' && d?.info && (d.event === 'infoDelivery' || d.event === 'initialDelivery' || d.event === 'onStateChange')) {
     if (typeof d.info === 'object') { if (typeof d.info.playerState === 'number') s.ps = d.info.playerState; if (typeof d.info.currentTime === 'number') s.ct = d.info.currentTime; }
     if (s.ps === 1 || s.ps === 2) real(n, s.ps === 1, s.ct || 0, '');
+    else if (s.ps === 3 && s.real) real(n, s.real.playing, s.ct || 0, '');   // 缓冲中也认得出拖进度
   }
   if (s.kind === 'sp' && d?.type === 'playback_update' && d.payload && !d.payload.isBuffering) { const p = d.payload; s.dur = p.duration / 1000; if (p.isPaused && p.position >= p.duration - 1500 && p.duration) return; real(n, !p.isPaused, p.position / 1000, String(p.playingURI || '').slice(0, 80)); }
 });
@@ -49,6 +50,7 @@ function send(n, k, to) { const s = n.sy, use = s.real && (s.kind === 'yt' || s.
 function onMsg(m) {
   if (typeof m.u !== 'string') return; const n = api.wins().get(m.u); if (!n?.sy || n.media || n.url !== m.url || m.g !== root(n) || !grouped(n)) return; const s = n.sy;
   if (m.k === 'ask') { if (root(n) === api.me() && (s.known || s.real)) send(n, 'set', m.from); return; }
+  if (m.k === 'nav') return api.onNav(m, n);
   if (!m.kn || !isFinite(m.pos) || m.pos < 0 || m.pos > 4e5 || (m.k !== 'set' && m.k !== 'hb')) return;
   if (m.k === 'hb') { if (m.from !== root(n) || now() - s.sent < 2.5 || now() < s.quiet) return; if (s.kind === 'doc') return; }
   apply(n, !!m.p, +m.pos, String(m.uri || ''), m.k === 'hb'); if (m.k === 'set') tell(n, m.from);
@@ -66,8 +68,10 @@ function apply(n, playing, pos, uri, soft) {
   }
   else if (s.kind === 'bi') bili(n, playing, pos);
   else if (s.kind === 'doc') try { const w = n.fr.contentWindow, d = w.document.documentElement; w.scrollTo(0, pos * (d.scrollHeight - d.clientHeight)); } catch {}
+  clearTimeout(s.stk); if (s.kind === 'yt' && playing) s.stk = setTimeout(() => { if (s.ps === 3 && s.playing && wins(n)) { s.quiet = now() + 2.5; yt(n, 'seekTo', [at(s), true]); yt(n, 'playVideo'); } }, 5000);   // 一直缓冲就重新定位一次
   clearTimeout(s.chk); if ((s.kind === 'yt' || s.kind === 'sp') && playing) s.chk = setTimeout(() => { if (n.sy.playing && !n.sy.real?.playing && grouped(n)) bar(n, '浏览器拦住了自动播放，点一下播放器就会跟上'); }, 3500);
 }
+const wins = n => api.wins().get(n.key) === n;
 function bili(n, playing, pos) { const u = new URL(n.fr.src); u.searchParams.set('t', Math.max(0, Math.round(pos))); u.searchParams.set('autoplay', playing ? 1 : 0); u.searchParams.set('k', Date.now() % 1e6); n.fr.src = u.href; }
 let sc = 0; function scrolled(n, w) {
   const s = n.sy, d = w.document.documentElement, m = d.scrollHeight - d.clientHeight; if (m <= 0 || now() < s.quiet) return; Object.assign(s, { pos: d.scrollTop / m, playing: false, t: now(), known: true });
@@ -80,6 +84,7 @@ setInterval(() => api && api.wins().forEach(n => { if (n.sy && 'yt,sp,bi'.includ
 let tt = 0;
 function tell(n, from) { if (n.sy.kind === 'doc') return; if (n.sy.kind !== 'bi') bar(n); const s = n.sy, who = from ? api.name(from) : '你'; if (now() - tt < 1) return; tt = now(); api.toast(`${who}${s.playing ? '播放到' : '暂停在'} ${clock(at(s))}`); }
 function bar(n, warn) {
+  const ss = /bangumi\/play\/ss\d+/.test(n.url);
   const s = n.sy, b = n.sbar, B = (t, f, c) => { const x = mk('button', 'btn' + (c || ''), t); x.onclick = f; return x; }; b.replaceChildren(); s.clk = null;
   if (s.kind === 'yt' || s.kind === 'sp') b.append(mk('span', '', warn || (s.other ? '同伴在听另一首，切到同一首会自动对上' : '播放、暂停、进度会同步')), B('对齐', () => { s.sent = 0; s.quiet = 0; if (root(n) === api.me()) send(n, 'set'); else api.send({ k: 'ask', g: root(n), u: n.u, url: n.url }); }));
   else if (s.kind === 'doc') b.append(mk('span', '', '滚动会同步'));
@@ -89,7 +94,7 @@ function bar(n, warn) {
     const run = p => { const v = t(); if (v == null) return api.toast('时间写成 12:30 这样'); i.value = ''; go(p, p ? v : at(s)); };
     b.append(s.clk, B('一起播放', () => run(true), ' primary'), B('一起暂停', () => run(false)), i, mk('span', 'soft', '用这里的按钮才会同步，播放器自己的按钮只影响自己'));
   } else if (s.kind === 'co') b.append(mk('span', '', '这个网站自带协作：绑定同一个协作链接，内容会由它自己同步'));
-  else { b.append(mk('span', '', '这个网站各看各的')); if (api.canScreen) b.append(B('改为共享这个网页', () => api.sharePage(n))); if (/bilibili\.com/.test(n.url)) b.append(mk('span', 'soft', '绑定具体视频的链接，就能一起播放')); }
+  else { b.append(mk('span', '', '这个网站各看各的')); if (api.canScreen) b.append(B('改为共享这个网页', () => api.sharePage(n))); if (/bilibili\.com/.test(n.url)) b.append(mk('span', 'soft', ss ? '换成具体一集的链接（带 ep），就能一起播放' : '绑定具体视频的链接，就能一起播放')); }
 }
 function changed(n) {   // 一起看开始或结束
   if (!n.sy || n.media) return; const g = grouped(n), key = g ? root(n) : ''; n.sbar.hidden = !g; if (n.sy.group === key) return; n.sy.group = key; if (!g) return; bar(n);
