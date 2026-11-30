@@ -189,3 +189,7 @@ body{--cw:300px}[data-view=room].cams{--rw:var(--cw)}[data-view=room].cams #cams
 #spot:fullscreen .sh{opacity:0;transition:opacity .2s}#spot:fullscreen:hover .sh{opacity:1}
 .spotting #zoom,.spotting #dock{display:none}#ctl{z-index:6}#camsBtn[aria-pressed=true]{background:var(--green);color:#fff}
 @media(max-width:820px){body{--cw:0px}[data-view=room].cams #cams{top:auto;left:0;width:auto;height:128px;border-left:0;border-top:2px solid var(--ink);flex-direction:row;align-items:stretch}[data-view=room].cams #stageWrap{bottom:128px}.chd{flex-direction:column;justify-content:center;padding:6px 8px;border:0;border-right:1.5px solid var(--line)}#camN,#cams .hint{display:none}#camList{grid-auto-flow:column;grid-auto-columns:136px;padding:8px;overflow-x:auto}.ct .cb{display:none}}
+
+/* 英文 */
+.en h1,.en h2,.en .brand b,.en .logo,.en .chd b{font-family:Georgia,"Times New Roman",serif}.en .brand span{display:none}
+#home .card{position:relative}.homeLang{position:absolute;right:0;top:-46px;padding:3px 12px;font-size:14px}#bar .langBtn{padding:4px 10px}

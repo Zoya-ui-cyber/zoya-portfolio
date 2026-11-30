@@ -1,0 +1,209 @@
+/* 中英双语：界面照常用中文写，这一层把看得见的文字换成英文。切换不刷新页面，联机不断。 */
+window.I18N = (() => {
+'use strict';
+const KEY = 'zoya-house-language';
+const get = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
+const q = new URLSearchParams(location.search).get('lang');
+let lang = q === 'en' || q === 'zh' ? q : get() || (/^zh/i.test(navigator.language || '') ? 'zh' : 'en');
+if (q) try { localStorage.setItem(KEY, q); } catch {}
+
+const W = {
+  // 品牌与顶部
+  '共此刻 KAIROS': 'KAIROS', '共此刻': 'KAIROS', '我们的共享空间': 'Our shared space', '邀请朋友': 'Invite friends', '邀请链接': 'Invite link', '编辑空间': 'Edit room',
+  '铺装': 'Surfaces', '撤销': 'Undo', '恢复默认': 'Reset', '退出': 'Exit', '保存': 'Save', '家具库': 'Furniture', '全部': 'All', '我的': 'Mine', '＋ 上传家具': '＋ Upload',
+  // 底部按钮
+  '打开摄像头': 'Camera on', '关闭摄像头': 'Camera off', '等待授权…': 'Waiting…', '打开麦克风': 'Mic on', '关闭麦克风': 'Mic off', '重新连接': 'Reconnect', '没有声音，点这里恢复': 'No sound? Click to fix',
+  '共享': 'Share', '停止共享': 'Stop sharing', '停止放映': 'Stop video', '成员画面': 'People', '换头像': 'Avatar', '看全屋': 'Whole room', '缩小': 'Zoom out', '放大': 'Enlarge',
+  // 成员画面
+  '跟随说话的人': 'Follow speaker', '跟随说话的人：开': 'Following speaker', '全屏': 'Full screen', '退出全屏': 'Exit full screen', '回到房间': 'Back to room', '收起': 'Close',
+  '点一个人放大，双击全屏。': 'Click someone to enlarge, double-click for full screen.', '没开摄像头': 'camera off', '静音': 'muted',
+  // 编辑面板
+  '大小': 'Size', '恢复默认大小': 'Reset size', '名称': 'Name', '链接': 'Link', '展示方式': 'Opens', '在房间里打开': 'Inside the room', '新标签页打开': 'In a new tab',
+  '有些网站不允许嵌入，会显示空白，这时改用新标签页。': 'Some sites refuse to be embedded and show a blank page. Use a new tab for those.',
+  '预览链接': 'Preview', '解除绑定': 'Unlink', '镜像': 'Flip', '复制': 'Copy', '删除': 'Delete', '修改': 'Edit', '空间设置': 'Room settings',
+  '点一件家具可改它的名称和链接，拖动可换位置。': 'Click a piece to change its name and link. Drag to move it.', '区域': 'Area', '地板': 'Floor', '墙面': 'Wall', '墙纸': 'Wallpaper',
+  '工作区墙': 'Work area wall', '影音区墙': 'Media area wall', '阅读区墙': 'Reading area wall', '搜索家具': 'Search furniture', '我的家具': 'My furniture', '属性': 'Properties',
+  '有未保存的改动': 'Unsaved changes', '已保存': 'Saved', '（已到最大）': '(maximum)',
+  '这是整部番剧的链接，不能一起播放。点开具体一集，复制带 ep 的链接更好。': 'This links to a whole series, which can’t be played together. Open one episode and copy its link with “ep”.',
+  '还没有自己的家具。上传一张透明背景的 PNG 试试。': 'No furniture of your own yet. Try uploading a PNG with a transparent background.',
+  '房间里最多放 200 件': 'A room holds at most 200 pieces', '把家具、铺装和链接都恢复成默认？保存前可以撤销。': 'Reset furniture, surfaces and links to default? You can undo before saving.',
+  // 首页与登录
+  '和朋友一起，': 'Enter the internet,', '进入互联网。': 'together.', '一个可以布置的 2D 房间。网页不在标签页里，在电脑、电视和书桌上。': 'A 2D room you can arrange. Web pages live on the laptop, the TV and the desk, not in tabs.',
+  '邮箱': 'Email', '密码': 'Password', '登录': 'Log in', '先逛逛，不用注册': 'Look around first', '管理页': 'Admin', '退出登录': 'Log out', '选个头像': 'Pick an avatar', '头像': 'Avatar', '昵称': 'Nickname',
+  '进入共享空间': 'Enter the room', '不填就以访客进入': 'Leave empty to enter as a guest', '访客': 'Guest', '先逛逛': 'Guest', '先逛逛 · 注册后可保存': 'Guest · sign up to save',
+  '还没有账号？注册': 'No account? Sign up', '已有账号？登录': 'Have an account? Log in', '注册': 'Sign up', '忘记密码': 'Forgot password', '发送重置邮件': 'Send reset email', '返回登录': 'Back to log in',
+  '保存新密码': 'Save new password', '新密码（至少 8 位）': 'New password (8+ characters)', '密码（至少 8 位）': 'Password (8+ characters)', '高级账号': 'Pro account', '普通账号': 'Basic account',
+  '如果这个邮箱注册过，重置邮件已经发出': 'If this email has an account, a reset email is on its way', '注册好了。请打开邮箱点确认链接，再回来登录': 'Almost there. Click the link in your email, then come back and log in',
+  '请设置新密码': 'Please set a new password', '登录已失效，请重新登录': 'You were logged out. Please log in again', '正在检查登录…': 'Checking login…',
+  '演示版：房间改动只保存在这台电脑的浏览器里。': 'Demo: changes are saved only in this browser.', '你打开的是共享房间的链接，进入后会看到正在房间里的人。': 'This is a shared room link. You will see who is inside once you enter.',
+  '朋友邀请你进房间，请先登录。联机需要高级账号。': 'A friend invited you. Please log in first. Shared rooms need a Pro account.', '逛逛可以试着布置，但不能保存、上传和联机。': 'As a guest you can try arranging, but not save, upload or join others.',
+  '这是联机房间的邀请，需要高级账号。你可以先进自己的房间。': 'This invite needs a Pro account. You can enter your own room for now.', '房间保存在你的账号里。': 'Your room is saved to your account.',
+  '这是联机房间的邀请，登录高级账号才能进；先带你看默认房间': 'This invite needs a Pro account. Showing the default room for now',
+  // 账号错误
+  '邮箱或密码不对': 'Wrong email or password', '这个邮箱已经注册过，直接登录就好': 'This email already has an account. Just log in', '密码至少 8 位': 'Password needs 8+ characters',
+  '还没确认邮箱，请先点邮件里的链接': 'Please confirm your email first using the link we sent', '邮箱格式不对': 'That email doesn’t look right', '邮件发得太频繁，过一会儿再试': 'Too many emails. Try again later',
+  '操作太频繁，过一会儿再试': 'Too many tries. Try again later', '现在暂停注册': 'Sign-ups are paused', '邮件服务还没配置好': 'Email isn’t set up yet', '新密码不能和旧密码一样': 'New password must differ from the old one',
+  '家具库已经满了，先删掉不用的': 'Your furniture library is full. Delete some first', '你的图片空间用完了，先删掉不用的家具': 'Your image space is used up. Delete some furniture first',
+  '网站空间暂时满了，请联系我们': 'The site is out of space for now. Please contact us', '图片太大': 'Image too large', '这张图太扁或太窄，用不了': 'This image is too wide or too narrow',
+  '图片没有传完整，请重试': 'Upload incomplete. Please try again', '登录过期了，请重新登录': 'Login expired. Please log in again', '房间里东西太多，最多 200 件': 'Too many pieces. 200 at most',
+  '网络连不上，请检查后重试': 'Can’t reach the network. Check and retry', '出错了，请稍后再试': 'Something went wrong. Try again later',
+  // 上传家具
+  '上传家具': 'Upload furniture', '修改家具': 'Edit furniture', '把 PNG 拖到这里': 'Drop a PNG here', '，或按 Ctrl+V 粘贴': ', or paste with Ctrl+V', '选择图片': 'Choose image',
+  '最好是透明背景。会自动裁掉空白、压缩大小，原图不超过 10 MB。放进房间后，拿到房间链接的朋友也能看到。': 'A transparent background works best. Empty edges are trimmed and the file is compressed. Up to 10 MB. Friends with your room link can see it.',
+  '客厅，家具最大不超过这个范围': 'Living room: furniture can’t be larger than this', '摆放': 'Placement', '放地上': 'On the floor', '放桌上': 'On a table', '挂墙上': 'On the wall', '铺地毯': 'Rug',
+  '大小，差不多像': 'About the size of', '杯子': 'a cup', '椅子': 'a chair', '沙发': 'a sofa', '地毯': 'a rug', '最大': 'Maximum', '换一张图': 'Use another image', '取消': 'Cancel', '放进我的家具': 'Add to my furniture',
+  '（已到最大：一个客厅）': '(maximum: one living room)', '正在处理图片…': 'Processing image…', '正在保存…': 'Saving…', '正在上传…': 'Uploading…', '原图不能超过 10 MB': 'The original can’t exceed 10 MB',
+  '只能上传 PNG 图片': 'Only PNG images can be uploaded', '图片尺寸太大，长边请控制在 8000 像素以内': 'Image too large. Keep the long side under 8000 px', '这张图片打不开，可能已经损坏': 'This image can’t be opened. It may be damaged',
+  '这张图是全透明的': 'This image is fully transparent', '这张图的背景不透明，放进房间会是一个方块。想要家具形状，请先去掉背景再传。': 'This image has a solid background and will look like a box. Remove the background first for a furniture shape.',
+  '已自动裁掉四周的透明空白。': 'Transparent edges were trimmed.', '图片处理失败，换一张试试': 'Couldn’t process this image. Try another', '已放进我的家具，拖动可换位置': 'Added to your furniture. Drag to move it', '已修改': 'Updated', '已删除': 'Deleted',
+  // 保存与账号
+  '另一台设备保存过更新的布置。要用哪一份？': 'Another device saved a newer layout. Which one do you want?', '用这台的': 'This one', '用另一台的': 'The other one', '还没保存到账号': 'Not saved to your account yet',
+  '链接有误，还没保存': 'The link has a problem. Not saved', '逛逛时不能保存，注册后会带上现在的布置': 'Guests can’t save. Sign up and this layout comes with you', '已保存到账号': 'Saved to your account',
+  '保存失败：浏览器不允许本地存储': 'Couldn’t save: this browser blocks local storage', '布置先留着，注册后会带进账号': 'Kept for now. Sign up and it moves into your account', '有未保存的改动。': 'You have unsaved changes.',
+  '保存并退出': 'Save and exit', '不保存': 'Don’t save', '有未保存的改动，退出登录会丢掉。': 'Logging out will lose unsaved changes.',
+  '这台电脑上有一份没传到账号的布置，另一台设备也保存过。要用哪一份？': 'This computer has a layout that wasn’t uploaded, and another device saved too. Which one do you want?',
+  // 网页窗口
+  '在新标签页打开': 'Open in new tab', '页面空白？这个网站可能不允许嵌入。': 'Blank page? This site may not allow embedding.', '返回': 'Back', '设为家具链接': 'Make this the link', '换网址': 'Change page',
+  '粘贴想看的网页地址': 'Paste the address of the page', '打开': 'Open', '一起看的人会跟着换，家具绑定的链接不变。': 'Everyone watching with you will follow. The furniture link stays the same.',
+  '只在这个窗口里换，家具绑定的链接不变。': 'Changes only this window. The furniture link stays the same.', '请粘贴一个网页地址': 'Please paste a web address',
+  '短链接打不开，请先在浏览器里打开它，再复制完整地址': 'Short links don’t work. Open it in your browser first, then copy the full address', '已经是这个网页': 'Already on this page',
+  '只支持 http 或 https 网页链接': 'Only http or https links are supported', '这个链接不完整，例如 example.com': 'This link is incomplete, e.g. example.com', '本地演示内容': 'Demo content',
+  '缩回屏幕': 'Back to screen', '家具模式': 'Furniture mode', '隐藏': 'Hide', '关闭': 'Close', '已隐藏': 'hidden', '已打开的网页': 'Open pages', '这个浏览器不支持全屏': 'This browser doesn’t support full screen',
+  '退出一起看': 'Stop watching together', '已退出，继续自己看': 'Left. Keep watching on your own', '电视、电脑、平板、手机都在用': 'The TV, laptop, tablet and phone are all in use',
+  '共享这个网页': 'Share this page', '别的网站不让我们读取画面，需要你打开它再选一次。': 'Other sites don’t let us read their content. Open it, then pick it again.', '1. 打开网页': '1. Open page', '2. 选它来共享': '2. Pick it to share',
+  '第 2 步选“标签页”里的这个网页，要声音就勾上“共享音频”。': 'In step 2 choose this page under “Tab”. Tick “Share audio” for sound.',
+  // 共享
+  '打开网页': 'Open page', '共享屏幕 · 文字清楚': 'Share screen · sharp text', '网页、文档、设计稿': 'Web pages, documents, designs', '共享屏幕 · 视频流畅': 'Share screen · smooth video', '视频、动画、游戏': 'Video, animation, games',
+  '共享手机屏幕': 'Share phone screen', '浏览器不支持，看替代办法': 'Not supported here. See alternatives', '放照片': 'Show photos', '可以一次选多张，不上传': 'Pick several at once. Nothing is uploaded',
+  '放我的视频': 'Play my video', '从这台电脑选，不上传': 'From this computer. Nothing is uploaded', '共享到哪件产品': 'Share to which device', '房间里还没有电视、电脑、平板或手机': 'There’s no TV, laptop, tablet or phone in the room yet',
+  '请选择图片': 'Please choose images', '这个浏览器不能放照片，请更新浏览器': 'This browser can’t show photos. Please update it', '这张图片打不开': 'This image can’t be opened', '你的照片': 'Your photos', '上一张': 'Previous', '下一张': 'Next', '照片': 'Photos',
+  '这个浏览器不能共享屏幕，请用电脑上的 Chrome 或 Edge': 'This browser can’t share the screen. Use Chrome or Edge on a computer', '屏幕共享没有打开': 'Screen sharing didn’t start', '你的屏幕': 'Your screen', '画面和声音': 'Picture and sound', '只有画面': 'Picture only',
+  '屏幕共享已停止': 'Screen sharing stopped', '屏幕': 'Screen', '正在共享画面和声音': 'Sharing picture and sound', '正在共享画面，没有声音。要声音请选标签页或整个屏幕，并勾选“共享音频”': 'Sharing picture without sound. For sound, pick a tab or the whole screen and tick “Share audio”',
+  '放映': 'Video', '这个视频格式浏览器放不了，建议用 mp4': 'This browser can’t play this format. Try mp4', '已停止': 'Stopped',
+  '手机怎么共享屏幕': 'Sharing from a phone', '手机和平板的浏览器不允许网页读取屏幕，可以这样代替：': 'Phone and tablet browsers don’t let websites capture the screen. Try these instead:',
+  '：把截图、作品放到房间的平板或手机里，朋友马上看到。': ': put screenshots or work on the room’s tablet or phone, and friends see it right away.', '录屏后放': 'Record, then play',
+  '：用系统自带的录屏录一段，再点“放我的视频”。': ': record with your phone’s screen recorder, then use “Play my video”.', '旁边有电脑': 'A computer nearby', '：把手机投屏到电脑，再从电脑共享那个窗口，就是实时的。': ': mirror the phone to the computer and share that window for a live view.', '知道了': 'Got it',
+  // 联机
+  '房主更新了房间': 'The host updated the room', '联机需要高级账号': 'Shared rooms need a Pro account', '正在连接…': 'Connecting…', '联机组件没加载出来，刷新重试': 'Couldn’t load the room service. Refresh to retry',
+  '房主还没来，先看到的是默认房间': 'The host isn’t here yet, so this is the default room', '连不上房间服务器，正在重试…': 'Can’t reach the room server. Retrying…', '联机要从线上网址打开': 'Open the online address to join others',
+  '还没有配置联机服务': 'The room service isn’t set up', '联机需要高级账号，普通账号可以布置自己的房间': 'Shared rooms need a Pro account. Basic accounts can arrange their own room',
+  '把链接发给朋友，打开就能进这个房间。只有你能布置，朋友可以使用。': 'Send this link to friends to bring them in. Only you can arrange the room; friends can use it.', '你离线时，朋友看不到最新的布置。': 'While you’re offline, friends won’t see your latest layout.',
+  '复制链接': 'Copy link', '已复制': 'Copied', '连接中': 'connecting', '重连中': 'reconnecting', '视频连不通，重试中': 'video not connecting, retrying', '看屏幕': 'Watch screen', '看照片': 'View photos', '看放映': 'Watch video',
+  '直连': 'direct', '中转': 'relay', '没有麦克风权限，可在地址栏左侧允许': 'No mic permission. Allow it from the left of the address bar', '麦克风打不开': 'The mic can’t be opened',
+  '这个浏览器不能把视频放给朋友，请用 Chrome 或 Edge': 'This browser can’t play videos for friends. Use Chrome or Edge', '房间已满': 'Room full', '这个房间已经满 4 人了，稍后再试。': 'This room already has 4 people. Try again later.',
+  // 一起看
+  '浏览器拦住了自动播放，点一下播放器就会跟上': 'The browser blocked autoplay. Click the player to catch up', '还没开始': 'Not started', '同伴在听另一首，切到同一首会自动对上': 'Your friend is on another track. Switch to the same one to sync',
+  '播放、暂停、进度会同步': 'Play, pause and position stay in sync', '对齐': 'Sync now', '滚动会同步': 'Scrolling stays in sync', '跳到几分几秒': 'Jump to time', '时间写成 12:30 这样': 'Write the time like 12:30',
+  '一起播放': 'Play together', '一起暂停': 'Pause together', '用这里的按钮才会同步，播放器自己的按钮只影响自己': 'Only these buttons sync. The player’s own buttons affect just you',
+  '这个网站自带协作：绑定同一个协作链接，内容会由它自己同步': 'This site has its own collaboration. Link the same shared file and it syncs itself', '这个网站各看各的': 'Everyone browses this site separately',
+  '改为共享这个网页': 'Share this page instead', '换成具体一集的链接（带 ep），就能一起播放': 'Use a single-episode link (with “ep”) to play together', '绑定具体视频的链接，就能一起播放': 'Link a specific video to play together',
+  // 摄像头
+  '当前打开方式不支持摄像头，需要 https 网址或 localhost': 'The camera needs an https address or localhost', '摄像头已断开': 'Camera disconnected', '没有摄像头权限，可在地址栏左侧的网站权限里允许': 'No camera permission. Allow it in site settings left of the address bar',
+  '没有找到摄像头': 'No camera found', '摄像头正被其他程序占用': 'The camera is in use by another app', '摄像头打不开': 'The camera can’t be opened',
+  // 铺装、区域、家具
+  '浅木板': 'Light oak', '竖木板': 'Vertical oak', '深木板': 'Dark wood', '水磨石': 'Terrazzo', '绿格': 'Green check', '橙砖': 'Orange tile', '十字花': 'Cross print', '绿条纹': 'Green stripe', '奶油': 'Cream',
+  '工作区': 'Work area', '影音区': 'Media area', '茶歇角': 'Tea corner', '阅读区': 'Reading area', '音乐角': 'Music corner', '入口': 'Entrance', '露台': 'Terrace',
+  '扶手椅': 'Armchair', '摊开的书': 'Open book', '一摞书': 'Stack of books', '餐椅': 'Dining chair', '挂钟': 'Wall clock', '衣帽架': 'Coat rack', '料理台': 'Kitchen counter', '格纹地垫': 'Check mat', '书桌': 'Desk',
+  '台灯': 'Desk lamp', '抽屉柜': 'Drawers', '画架': 'Easel', '落地灯': 'Floor lamp', '冰箱': 'Fridge', '吉他': 'Guitar', '耳机': 'Headphones', '电子琴': 'Keyboard', '笔记本电脑': 'Laptop', '躺椅': 'Lounger',
+  '矮书柜': 'Low bookcase', '咖啡杯': 'Mug', '挂画': 'Painting', '手机': 'Phone', '绿植': 'Plant', '花箱': 'Planter', '拼布坐墩': 'Patchwork pouf', '阅读桌': 'Reading desk', '唱片封套': 'Record sleeve',
+  '唱片柜': 'Record cabinet', '花地毯': 'Floral rug', '书架': 'Bookshelf', '鞋柜': 'Shoe cabinet', '小盆栽': 'Small plant', '绿沙发': 'Green sofa', '绿沙发（背面）': 'Green sofa (back)', '音箱': 'Speaker', '音响': 'Speaker',
+  '圆凳': 'Stool', '圆木茶几': 'Round coffee table', '平板': 'Tablet', '茶壶': 'Teapot', '圆餐桌': 'Round dining table', '电视柜': 'TV stand', '电视': 'TV', '花瓶': 'Vase', '黄木椅': 'Yellow chair', '黄木椅（背面）': 'Yellow chair (back)',
+  '哔哩哔哩': 'Bilibili', '网易云音乐': 'NetEase Music', '朋友': 'Friend', '你': 'You', '房主': 'Host', '家具': 'Furniture',
+  // 管理页
+  '共此刻 管理页': 'KAIROS Admin', '刷新': 'Refresh', '正在检查权限…': 'Checking access…', '用量': 'Usage', '账号': 'Accounts', '上一页': 'Previous', '下一页': 'Next', '身份': 'Type', '上次保存': 'Last saved',
+  '上传的图片': 'Uploaded images', '全部，最新在前': 'All, newest first', '看全部': 'Show all', '搜邮箱或昵称': 'Search email or nickname', '还没有配置账号服务。': 'The account service isn’t set up.', '请重试': 'please retry',
+  '数据库': 'Database', '中转流量': 'Relay traffic', '暂时查不到': 'Unavailable', '（本机试用显示的是示例数字）': '(sample numbers in local trial)', '中转用量要配好 Cloudflare 查询密钥才会显示。': 'Relay usage appears once the Cloudflare query key is set.',
+  '高级': 'Pro', '普通': 'Basic', '改为普通': 'Make Basic', '升级高级': 'Make Pro', '已修改，对方重新登录或刷新后生效': 'Updated. Takes effect when they refresh or log in again', '看图片': 'Images', '没有找到': 'Nothing found',
+  '还没有上传的图片': 'No uploads yet', '请先在共此刻首页登录管理员账号，再刷新这页。': 'Log in with an admin account on the KAIROS home page, then refresh.', '这个账号不是管理员。': 'This account isn’t an admin.',
+  '加载失败，请检查网络后刷新。': 'Couldn’t load. Check your network and refresh.', '加载失败，请重试': 'Couldn’t load. Please retry', '没有上传': 'No uploads',
+  // 连接检测
+  '共此刻 连接检测': 'KAIROS connection check', '大约半分钟，检测完点复制，把结果发给房主。不会打开摄像头，也不会记录你的 IP。': 'Takes about half a minute. Copy the result and send it to the host. The camera stays off and your IP isn’t recorded.',
+  '检测中…': 'Checking…', '复制结果': 'Copy result', '请手动复制': 'Please copy manually', '结论：房间进不去，需要换网络。': 'Result: the room can’t be reached. Try another network.', '结论：可以进房间，直连不通时能走中转。': 'Result: you can join, and the relay works if direct fails.',
+  '结论：可以进房间，视频大概率能直连，最终以实际通话为准。': 'Result: you can join and video will most likely connect directly. A real call is the final test.', '结论：可以进房间，但视频可能连不通，需要中转。': 'Result: you can join, but video may need a relay.',
+  // 演示内容
+  '把链接放在桌上': 'Put the link on the desk', '演示文章，由项目组撰写': 'Demo article by the project team', '房间会替人记住': 'Rooms remember for us', '看得见，又不打扰': 'Visible, not intrusive', '留给自己布置': 'Yours to arrange',
+  '找一本书时，我们很少先想书名。更常见的是想起它放在哪里：窗边那张桌子，压在杯子下面。位置本身就是一种记忆。': 'When we look for a book, we rarely think of its title first. We remember where it is: the table by the window, under a cup. Place is a kind of memory.',
+  '浏览器里的链接没有位置。标签页排成一行，越开越窄，最后只剩图标。我们知道那篇文章还开着，却要一个一个点过去。': 'Links in a browser have no place. Tabs line up and shrink until only icons are left. We know the article is still open, yet we click through them one by one.',
+  '在房间里，用途和地点常常绑在一起。书桌用来做事，沙发用来看片，靠窗的地方适合读点长的东西。走到那里，人就知道接下来要做什么。': 'In a room, use and place go together. The desk is for work, the sofa for films, the window seat for longer reads. Walk there and you know what comes next.',
+  '如果网页也有这样的位置，找内容就可以从“搜索”变成“走过去”。设计稿在书桌的电脑上，视频在电视里，文章摊在阅读桌。不需要菜单，家具自己就是目录。': 'If web pages had places too, finding things could change from “search” to “walk over”. Designs on the desk laptop, videos on the TV, articles on the reading desk. No menu needed: the furniture is the index.',
+  '和朋友在同一个屋子里，不必一直说话。有人在画图，有人在看电影，抬头能看见就够了。想加入的时候再走近一点。': 'In the same room with friends, you don’t have to keep talking. One draws, another watches a film, and seeing each other is enough. Come closer when you want to join.',
+  '网络上的“在一起”往往要求更多：开摄像头、共享屏幕、及时回复。而房间提供的是另一种距离，彼此可见，各做各的。': '“Together” online usually asks for more: cameras on, screens shared, quick replies. A room offers another distance: visible to each other, each doing their own thing.',
+  '别人的房间再好看，也不如自己摆过的顺手。把常用的网站放在哪件家具上，墙面换成什么花纹，这些小决定会慢慢变成使用习惯。': 'However nice someone else’s room is, your own arrangement feels better. Which piece holds which site, which pattern goes on the wall: small choices slowly become habits.',
+  '所以，不妨从一张桌子开始。把最近想读的那一页，放上去。': 'So start with one desk. Put the page you’ve been meaning to read on it.',
+  '设计稿': 'Design board', '房间导航构思': 'Room navigation ideas', '＋ 便签': '＋ Note', '拖动移动，双击改字': 'Drag to move, double-click to edit', '空间即界面\n不用菜单找内容，走到那个角落就好': 'Space is the interface\nNo menus: just walk to that corner',
+  '工作桌 → 设计稿': 'Work desk → designs', '电视 → 视频': 'TV → videos', '阅读桌 → 文章': 'Reading desk → articles', '待定：网页收起后，怎样让人知道它还开着？': 'Open question: once a page is tucked away, how do people know it’s still open?',
+  '颜色': 'Color', '新便签': 'New note', '林间溪流': 'Forest stream', '林间溪流动画': 'Forest stream animation', '播放': 'Play', '暂停': 'Pause', '重播': 'Replay', '进度': 'Progress',
+};
+const VERB = { '共享屏幕': 'is sharing the screen', '放视频': 'is playing a video', '放照片': 'is showing photos' }, OF = { '的屏幕': '’s screen', '的放映': '’s video', '的照片': '’s photos', '的图片': '’s images' };
+const who = s => s === '你' ? 'You' : tr(s), are = s => s === '你' ? 'are' : 'is';
+const LINES = { '浏览器': 'Browser', '网站': 'Website', '房间服务': 'Room service', '穿透': 'Direct', '中转': 'Relay' };
+const P = [
+  [/^(.+?)正在(共享屏幕|放视频|放照片)$/, (m, a, b) => `${who(a)} ${a === '你' ? VERB[b].replace('is', 'are') : VERB[b]}`],
+  [/^(.+?)开始(共享屏幕|放视频|放照片)$/, (m, a, b) => `${who(a)} started ${{ 共享屏幕: 'sharing the screen', 放视频: 'playing a video', 放照片: 'showing photos' }[b]}`],
+  [/^(.+?)(的屏幕|的放映|的照片|的图片)$/, (m, a, b) => a === '你' ? 'Your ' + OF[b].slice(2) : who(a) + OF[b]],
+  [/^(.+?)正在用这件产品$/, (m, a) => `${who(a)} ${are(a)} using this device`], [/^(.+?)正在用$/, (m, a) => `In use by ${who(a)}`],
+  [/^(.+) 官方播放器$/, (m, a) => `Official ${tr(a)} player`], [/^(.+)换了网页$/, (m, a) => `${who(a)} changed the page`], [/^已在新标签页打开(.+)$/, (m, a) => `Opened ${tr(a)} in a new tab`],
+  [/^正在和(.+)一起看$/, (m, a) => `Watching with ${who(a)}`], [/^和(.+)一起看$/, (m, a) => `With ${who(a)}`], [/^(.+)和你一起看$/, (m, a) => `${a.split('、').map(who).join(', ')} watching with you`],
+  [/^(.+)离开了，你可以继续自己看$/, (m, a) => `${who(a)} left. You can keep watching on your own`], [/^(.+)换成了新网页$/, (m, a) => `${tr(a)} now shows a new page`], [/^(.+)结束了$/, (m, a) => `${tr(a)} ended`],
+  [/^(修改|删除)(?!“)(.+)$/, (m, a, b) => `${a === '修改' ? 'Edit' : 'Delete'} ${tr(b)}`],
+  [/^一起看 (.+)$/, (m, a) => `Watch ${tr(a)} together`], [/^一起看$/, () => 'Watch together'], [/^打开(.+)$/, (m, a) => `Open ${tr(a)}`], [/^头像 (\d+)$/, (m, a) => `Avatar ${a}`],
+  [/^我的 (\d+)(\/\d+)?$/, (m, a, b) => `Mine ${a}${b || ''}`], [/^(\d+) 人$/, (m, a) => `${a} ${a === '1' ? 'person' : 'people'}`], [/^(\d+) 人在线$/, (m, a) => `${a} online`], [/^在线$/, () => 'online'],
+  [/^现在 (\d+) 人，最多 (\d+) 人$/, (m, a, b) => `${a} here now, ${b} at most`], [/^(\d+) 帧$/, (m, a) => `${a} fps`], [/^(.+)（我）$/, (m, a) => `${tr(a)} (me)`], [/^(.+)：(直连|中转)$/, (m, a, b) => `${who(a)}: ${W[b]}`],
+  [/^宽 ([\d.]+) 米 · 高 ([\d.]+) 米(.*)$/, (m, a, b, c) => `${a} m wide · ${b} m tall${c ? ' ' + tr(c) : ''}`],
+  [/^删除“(.+)”？(?:房间里的 (\d+) 件也会一起移走。)?删除后不能撤销。$/, (m, a, b) => `Delete “${a}”?${b ? ` The ${b} in your room will be removed too.` : ''} This can’t be undone.`],
+  [/^删除“(.+)”？对方房间里的也会消失，不能撤销。$/, (m, a) => `Delete “${a}”? It disappears from their room too. This can’t be undone.`], [/^把 (.+) 改为普通账号？之后不能再进联机房间。$/, (m, a) => `Make ${a} a Basic account? They won’t be able to join shared rooms.`],
+  [/^没存到账号：(.+)。这台电脑上先留着$/, (m, a) => `Not saved to your account: ${tr(a)}. Kept on this computer for now`], [/^没成功：(.+)$/, (m, a) => `Didn’t work: ${tr(a)}`],
+  [/^(播放中|已暂停) ([\d:]+)$/, (m, a, b) => `${a === '播放中' ? 'Playing' : 'Paused'} ${b}`], [/^(.+?)(播放到|暂停在) ([\d:]+)$/, (m, a, b, c) => `${who(a)} ${b === '播放到' ? 'played from' : 'paused at'} ${c}`],
+  [/^(.+?)：(.+)$/, (m, a, b) => W[b] || /^一起看|^看/.test(b) ? `${who(a)}: ${tr(b)}` : m],
+  [/^账号（高级 (\d+) 个）$/, (m, a) => `Accounts (${a} Pro)`], [/^家具图片（(\d+) 件）$/, (m, a) => `Furniture images (${a})`], [/^中转流量，(.+)$/, (m, a) => `Relay traffic, ${a}`],
+  [/^中转到 50%、80%、95% 会发邮件；到 (\d+)% 自动停发，避免产生费用。(.*)$/, (m, a, b) => `Emails go out at 50%, 80% and 95%. At ${a}% the relay stops automatically to avoid charges.${b ? ' ' + tr(b) : ''}`],
+  [/^(\d+) 件，(.+)$/, (m, a, b) => `${a} ${a === '1' ? 'piece' : 'pieces'}, ${b}`], [/^(.+)，管理员$/, (m, a) => `${tr(a)}, admin`],
+  [/^正常，(\d+)KB 用时 (\d+)ms$/, (m, a, b) => `OK, ${a} KB in ${b} ms`], [/^正常，建立 (\d+)ms，往返 (\d+)ms(?:（(.+)）)?$/, (m, a, b, c) => `OK, ${a} ms to connect, ${b} ms round trip${c ? ` (${c})` : ''}`],
+  [/^正常 (\d+)ms$/, (m, a) => `OK ${a} ms`], [/^不通$/, () => 'blocked'], [/^连不上$/, () => 'can’t connect'], [/^打不开或太慢$/, () => 'unreachable or too slow'], [/^要不到通行证（需要先在这个浏览器登录高级账号）$/, () => 'no pass (log in with a Pro account in this browser first)'],
+];
+function tr(s) {
+  if (lang !== 'en' || !s || !/[一-鿿]/.test(s)) return s;
+  const t = s.trim(); if (W[t] != null) return s.replace(t, W[t]);
+  if (t.includes('\n')) return s.split('\n').map(line).join('\n');
+  for (const [r, f] of P) { const m = t.match(r); if (m) { const o = f(...m); if (o !== t) return s.replace(t, o); } }
+  if (t.includes(' · ')) return s.replace(t, t.split(' · ').map(x => tr(x)).join(' · '));
+  return s;
+}
+function line(l) { const m = l.match(/^(浏览器|网站|房间服务|穿透|中转)\s+(.*)$/); if (!m) return tr(l); let a = LINES[m[1]], r = m[2]; if (m[1] === '穿透') { const k = r.match(/^(\S+)\s+(.*)$/); if (k) { a += ' ' + (k[1] === '小米' ? 'Xiaomi' : k[1]); r = k[2]; } } return a.padEnd(18) + tr(r); }
+tr.lines = s => lang === 'en' ? s.split('\n').map(line).join('\n') : s;
+
+/* 把页面里的文字换掉：记住原文，切回中文时还原 */
+const orig = new WeakMap(), ATTR = ['placeholder', 'aria-label', 'title', 'alt'], SKIP = /^(SCRIPT|STYLE|TEXTAREA|INPUT|IFRAME|VIDEO)$/;
+const one = s => s.includes('\n') ? s.split('\n').map(line).join('\n') : tr(s);
+function text(n) {
+  const p = n.parentElement; if (!p || SKIP.test(p.tagName) || p.closest('[data-noi18n]')) return;
+  let o = orig.get(n); if (!o || o.out !== n.data) { if (!/[一-鿿]/.test(n.data) && !o) return; o = { zh: o && o.out === n.data ? o.zh : n.data }; orig.set(n, o); }
+  const v = lang === 'en' ? one(o.zh) : o.zh; o.out = v; if (n.data !== v) n.data = v;
+}
+function attr(el, a) {
+  const k = 'i18n' + a, cur = el.getAttribute(a); if (cur == null) return; let o = el[k];
+  if (!o || o.out !== cur) { if (!o && !/[一-鿿]/.test(cur)) return; o = el[k] = { zh: cur }; }
+  const v = lang === 'en' ? tr(o.zh) : o.zh; o.out = v; if (cur !== v) el.setAttribute(a, v);
+}
+function walk(root) {
+  if (root.nodeType === 3) return text(root); if (root.nodeType !== 1) return;
+  for (const a of ATTR) if (root.hasAttribute?.(a)) attr(root, a); if (SKIP.test(root.tagName)) return;
+  const it = document.createTreeWalker(root, 5); let n; while ((n = it.nextNode())) { if (n.nodeType === 3) text(n); else for (const a of ATTR) if (n.hasAttribute(a)) attr(n, a); }
+}
+let busy = false;
+const mo = new MutationObserver(list => { if (busy) return; busy = true; try { for (const m of list) { if (m.type === 'characterData') text(m.target); else if (m.type === 'attributes') attr(m.target, m.attributeName); else m.addedNodes.forEach(walk); } } finally { busy = false; } });
+function apply() {
+  document.documentElement.lang = lang === 'en' ? 'en' : 'zh-CN'; document.documentElement.classList.toggle('en', lang === 'en');
+  busy = true; try { walk(document.body); if (!document.i18nTitle) document.i18nTitle = document.title; document.title = lang === 'en' ? tr(document.i18nTitle) : document.i18nTitle; } finally { busy = false; }
+  document.querySelectorAll('.langBtn').forEach(b => { b.textContent = lang === 'en' ? '中文' : 'EN'; b.setAttribute('aria-label', lang === 'en' ? '切换到中文' : 'Switch to English'); });
+}
+function set(l) { lang = l; try { localStorage.setItem(KEY, l); } catch {} const u = new URL(location.href); if (u.searchParams.has('lang')) { u.searchParams.set('lang', l); history.replaceState(history.state, '', u); } apply(); }
+function start() {
+  const st = document.createElement('style'); st.textContent = 'html.en h1,html.en h2{font-family:Georgia,"Times New Roman",serif;letter-spacing:0}'; document.head.append(st);
+  apply(); mo.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTR });
+  document.addEventListener('click', e => { const b = e.target.closest?.('.langBtn'); if (b) set(lang === 'en' ? 'zh' : 'en'); });
+  addEventListener('storage', e => { if (e.key === KEY && (e.newValue === 'en' || e.newValue === 'zh') && e.newValue !== lang) { lang = e.newValue; apply(); } });   // 房间里的演示网页跟着切换
+}
+if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
+return { tr, get lang() { return lang; }, set };
+})();
