@@ -70,7 +70,8 @@
 <header>
   <a class="logo" href="/cat-game/"><b>米利</b><span>Milli</span></a>
   <span class="tag"><span data-zh>试玩版</span><span data-en>Demo</span></span>
-  <a class="dl" hidden target="_blank" rel="noopener"><span data-zh>卡顿？下载电脑版 · 79MB</span><span data-en>Laggy? Windows version · 79MB</span></a>
+  <a class="dl" data-zh hidden target="_blank" rel="noopener">卡顿？下载电脑版 · 79MB</a>
+  <a class="dl" data-en hidden target="_blank" rel="noopener">Laggy? Windows version · 79MB</a>
   <button id="lang" class="lang" type="button" aria-label="切换语言 / Switch language">中 / EN</button>
   <a class="back" id="back" href="/"><span data-zh>← 返回作品集</span><span data-en>← Portfolio</span></a>
 </header>
@@ -86,7 +87,8 @@
           <div id="msg"><span data-zh>米利正在醒来…</span><span data-en>Waking Milli up…</span></div>
         </div>
         <div id="bar"><i></i></div><div id="pct">0%</div>
-        <a class="dl" id="slow" hidden target="_blank" rel="noopener"><span data-zh>加载太慢？下载电脑版，玩起来很流畅</span><span data-en>Too slow? The Windows version runs smoothly</span></a>
+        <a class="dl slow" data-zh hidden target="_blank" rel="noopener">加载太慢？下载电脑版，玩起来很流畅</a>
+        <a class="dl slow" data-en hidden target="_blank" rel="noopener">Too slow? The Windows version runs smoothly</a>
       </div>
     </div>
     <div id="mobile"><div><span data-zh>这个试玩版需要键盘，请在电脑浏览器中打开。</span><span data-en>This demo needs a keyboard — please open it on a computer.</span></div></div>
@@ -146,18 +148,21 @@
     sb.onclick = function () { window.milliSurvey.open("button", document.documentElement.lang === "en" ? "en" : "zh"); };
   }
   var canvas = document.getElementById("unity-canvas");
-  // The Windows version (for players whose connection to this site is slow): put the download link here to show it.
-  var DOWNLOAD_URL = "https://pan.quark.cn/s/5245a93d3b08";
+  // The Windows version (for players whose connection to this site is slow): a link per page language; empty hides it.
+  var DOWNLOAD_URL = { zh: "https://pan.quark.cn/s/5245a93d3b08", en: "" };
   // Bump with every new build: the game files are then cached for good under this version and fetched fresh after.
-  var BUILD = "20261130";
-  if (DOWNLOAD_URL) document.querySelectorAll("a.dl").forEach(function (a) { a.href = DOWNLOAD_URL; if (a.id !== "slow") a.hidden = false; });
+  var BUILD = "20261201";
+  document.querySelectorAll("a.dl").forEach(function (a) {
+    var url = DOWNLOAD_URL[a.hasAttribute("data-en") ? "en" : "zh"];
+    if (url) { a.href = url; a.dataset.ok = "1"; if (!a.classList.contains("slow")) a.hidden = false; }
+  });
   if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) {
     document.getElementById("loading").style.display = "none";
     document.getElementById("mobile").style.display = "flex";
   } else {
     var lastPct = 0;
     // Still loading after 20 seconds: offer the Windows version under the bar.
-    setTimeout(function () { if (DOWNLOAD_URL && lastPct < 90 && document.getElementById("loading").style.display !== "none") document.getElementById("slow").hidden = false; }, 20000);
+    setTimeout(function () { if (lastPct < 90 && document.getElementById("loading").style.display !== "none") document.querySelectorAll("a.slow[data-ok]").forEach(function (a) { a.hidden = false; }); }, 20000);
     var script = document.createElement("script");
     script.src = "/cat-game/Build/cat-game.loader.js?v=" + BUILD;
     script.onload = function () {
