@@ -151,7 +151,7 @@
   // The Windows version (for players whose connection to this site is slow): a link per page language; empty hides it.
   var DOWNLOAD_URL = { zh: "https://pan.quark.cn/s/d12feac639f4", en: "" };
   // Bump with every new build: the game files are then cached for good under this version and fetched fresh after.
-  var BUILD = "20261201";
+  var BUILD = "20261205";
   document.querySelectorAll("a.dl").forEach(function (a) {
     var url = DOWNLOAD_URL[a.hasAttribute("data-en") ? "en" : "zh"];
     if (url) { a.href = url; a.dataset.ok = "1"; if (!a.classList.contains("slow")) a.hidden = false; }
