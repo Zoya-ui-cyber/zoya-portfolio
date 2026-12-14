@@ -9,7 +9,7 @@ let focusRoom=()=>{},setHover=()=>{},returnView=()=>{},adjustView=()=>{},resetCa
 data.atrium={n:'05 / 树下留言',title:'Leave a note',body:'<p>在树下，留下一句话。</p>'};
 const objects={atrium:[['guestbook','树下留言簿'],['cat','和小猫打招呼']],about:[['aboutArt','墙上挂画 · 关于我'],['photo','床头相框'],['lamp','床头灯'],['contact','露台椅 · 社交媒体'],['chime','拨动风铃']],portfolio:[['mailbox','打开邮箱'],['model','建筑模型'],['computer','电脑 · 空间作品'],['books','作品书架']],other:[['game','游戏机 · 米利'],['screen','影院屏幕'],['cinemaLamp','右墙壁灯']],awards:[['trophy','奖杯'],['certificates','证书']]};
 function safeHistory(url){try{history.replaceState(null,'',url)}catch{}}
-function setDirectory(open){detail.hidden=!open;toggle.setAttribute('aria-expanded',String(open));toggle.textContent=open?'收起目录 −':'展开目录 +';document.body.classList.toggle('directory-open',open)}
+function setDirectory(open){detail.hidden=!open;window.dispatchEvent(new CustomEvent('house-directory'));toggle.setAttribute('aria-expanded',String(open));toggle.textContent=open?'收起目录 −':'展开目录 +';document.body.classList.toggle('directory-open',open)}
 data.about.body+='<button class=resume-download disabled>下载简历 PDF · 待上传</button>';
 function fillDirectory(){document.querySelector('#detail-number').textContent=data[active].n;document.querySelector('#detail-title').textContent=data[active].title;document.querySelector('#detail-body').innerHTML=data[active].body}
 function selectRoom(id){if(!data[id])return;active=id;document.body.classList.add('exploring');toolbar.hidden=false;roomControls.hidden=false;fillDirectory();setDirectory(id!=='atrium');document.querySelector('#room-caption').textContent=data[id].n;document.querySelector('#object-actions').replaceChildren(...objects[id].map(([key,label])=>{const b=document.createElement('button');b.textContent=label;b.dataset.object=key;b.onclick=()=>interact(key);return b}));focusRoom(id);document.querySelector('#reset').hidden=false;document.querySelector('#interaction-hint').textContent='拖动调整视角 · 滚轮缩放 · 点击家具探索';safeHistory('#'+id);document.querySelector('#canvas').focus({preventScroll:true})}
@@ -481,7 +481,7 @@ const vendGlow=new T.Mesh(new T.PlaneGeometry(.76,.86),new T.MeshBasicMaterial({
 box(-10.75,.33,2.45,.5,.66,.5,'sage',scene,false);box(-10.75,.68,2.45,.54,.05,.54,'ink',scene,false);
 const lampHead=new T.MeshBasicMaterial({color:0xe9e4da});rod([8.3,-.11,3.0],[8.3,4.4,3.0],.05,'ink',scene);rod([8.3,4.4,3.0],[7.6,4.55,3.0],.035,'ink',scene);const lampBox=new T.Mesh(new T.BoxGeometry(.42,.14,.24),lampHead);lampBox.position.set(7.5,4.47,3.0);scene.add(lampBox);const streetLight=new T.PointLight(0xffc27a,0,7,1.5);streetLight.position.set(7.5,4.2,3.2);scene.add(streetLight);
 box(10.9,.22,2.85,1.5,.07,.42,'wood',scene,false);for(const x of [10.3,11.5])box(x,.06,2.85,.07,.34,.36,'ink',scene,false);
-for(const x of [-.85,1.5]){box(x,.08,2.08,.4,.38,.4,'concrete',scene,false);const sh=new T.Mesh(new T.IcosahedronGeometry(.27,0),leafA);sh.position.set(x,.45,2.08);scene.add(sh);sway(sh,.07,2.2,x)}
+for(const x of [-9.0,-8.42]){box(x,.08,2.7,.4,.38,.4,'concrete',scene,false);const sh=new T.Mesh(new T.IcosahedronGeometry(.27,0),leafA);sh.position.set(x,.45,2.7);scene.add(sh);sway(sh,.07,2.2,x)}
 // Grass tufts beside the house
 for(let i=0;i<46;i++){const side=i%2?1:-1,x=side*(8.6+((i*29)%57)/10),z=-1.2+((i*17)%30)/10;const g=new T.Group();g.position.set(x,-.13,z);scene.add(g);for(let k=0;k<3;k++){const b=new T.Mesh(new T.BoxGeometry(.05,.32+k*.08,.05),k%2?leafB:leafA);b.geometry.translate(0,(.32+k*.08)/2,0);b.position.x=(k-1)*.07;b.rotation.z=(k-1)*.3;g.add(b)}sway(g,.2,2.6,x+z)}
 // Bedroom: rug, pendant, floor plant, reading bench
@@ -536,7 +536,7 @@ const mailDoor=new T.Group();mailDoor.position.set(0,.81,.205);mailbox.add(mailD
 softBox(0,.20,0,.60,.38,.035,'blue',mailDoor,.025);box(0,.23,.026,.30,.025,.015,'ink',mailDoor,false);
 box(0,.09,.028,.22,.07,.015,'paper',mailDoor,false);
 let mailboxOpen=false;
-const cat=new T.Group();cat.position.set(.3,-.11,2.6);cat.scale.setScalar(1.35);scene.add(cat);
+const cat=new T.Group();cat.position.set(.3,.15,1.65);cat.scale.setScalar(1.35);scene.add(cat);
 const furMat=new T.MeshStandardMaterial({color:0xfbf8f2,roughness:.95}),pinkMat=new T.MeshStandardMaterial({color:0xf3aebd,roughness:.9}),eyeMat=new T.MeshBasicMaterial({color:0x23263b}),shineMat=new T.MeshBasicMaterial({color:0xffffff});
 function ball(x,y,z,r,m,parent){const b=new T.Mesh(new T.SphereGeometry(r,20,14),m);b.position.set(x,y,z);parent.add(b);return b}
 const catBody=ball(0,.19,-.03,.19,furMat,cat);catBody.scale.set(1,.92,1.18);
@@ -554,8 +554,8 @@ const tail=new T.Mesh(new T.TorusGeometry(.12,.034,10,22,Math.PI*1.15),furMat);t
 const P={S:[.3,-.11,2.6],D:[.3,.15,1.65],AT:[-.1,.15,1.75],P1:[-1.0,.15,1.65],PS:[-2.3,.15,1.65],C1:[1.2,.15,.9],C2:[2.2,.12,.9],CS:[2.6,.12,.25],CS2:[3.55,.12,.45],
  F1b:[.91,.15,1.45],F1t:[.91,2.17,-1.45],L1:[.91,2.17,-2.15],L2:[-.38,2.17,-2.15],F2b:[-.38,2.17,-1.45],F2t:[-.38,4.2,1.3],U:[-.38,4.2,1.8],
  B1:[-1.6,4.2,1.75],BS:[-2.3,4.2,1.7],G1:[1.2,4.2,1.9],G2:[2.25,4.2,1.3],G3:[3.0,4.12,.75],G4:[3.4,3.97,.75],AS:[3.7,3.9,1.3]};
-const stairs=['S','D','F1b','F1t','L1','L2','F2b','F2t','U'];
-const routes={home:['S'],atrium:['S','D','AT'],portfolio:['S','D','P1','PS'],other:['S','D','C1','C2','CS','CS2'],about:[...stairs,'B1','BS'],awards:[...stairs,'G1','G2','G3','G4','AS']};
+const stairs=['D','F1b','F1t','L1','L2','F2b','F2t','U'];
+const routes={home:['D'],atrium:['D','AT'],portfolio:['D','P1','PS'],other:['D','C1','C2','CS','CS2'],about:[...stairs,'B1','BS'],awards:[...stairs,'G1','G2','G3','G4','AS']};
 let catRoute=routes.home,catQueue=[],catMixer=null,catWalk=null,catIdleT=0,catModel=null,lieQ=[],lieY=0;
 // A comfortable resting place in each room: she jumps up and lies down there.
 const rests={portfolio:{p:[-2.42,1.27,1.03],r:Math.PI/2},awards:{p:[4.55,4.24,1.05],r:Math.PI/2},other:{p:[4.6,1.09,1.34],r:Math.PI/2},about:{p:[-2.9,4.81,.55],r:Math.PI/2}};
@@ -655,7 +655,10 @@ host.addEventListener('pointercancel',()=>{drag=null});host.addEventListener('lo
 host.addEventListener('wheel',e=>{if(!active)return;e.preventDefault();adjustView(0,0,-Math.sign(e.deltaY)*.055)},{passive:false});
 host.addEventListener('keydown',e=>{if(!active)return;const keys={ArrowLeft:[-.07,0,0],ArrowRight:[.07,0,0],ArrowUp:[0,.04,0],ArrowDown:[0,-.04,0],'+':[0,0,.1],'=':[0,0,.1],'-':[0,0,-.1]};if(keys[e.key]){e.preventDefault();adjustView(...keys[e.key])}});
 function fitDistance(id){const r=rooms[id],tangent=Math.tan(T.MathUtils.degToRad(camera.fov/2));return Math.max((r.h/2+.9)/tangent,(r.w/2+.5)/(tangent*camera.aspect))+1.9}
-focusRoom=id=>{clearHover();sendCat(id);if(id!=='atrium')milliSay('这边走～','This way!',2.6);pixelBoost=1.4;setPix();zoomFactor=1;roomDistance=fitDistance(id);const r=rooms[id];desired={x:r.center[0],y:r.center[1],yaw:0,pitch:0,distance:roomDistance}};
+focusRoom=id=>{setTimeout(applyDirShift);clearHover();sendCat(id);if(id!=='atrium')milliSay('这边走～','This way!',2.6);pixelBoost=1.4;setPix();zoomFactor=1;roomDistance=fitDistance(id);const r=rooms[id];desired={x:r.center[0],y:r.center[1],yaw:0,pitch:0,distance:roomDistance}};
+// Keep the room centred in the space left beside the directory panel.
+function applyDirShift(){if(!active||!rooms[active])return;const w=host.clientWidth,panel=(!detail.hidden&&w>700)?Math.min(390,w*.9):0,r=rooms[active],tg=Math.tan(T.MathUtils.degToRad(camera.fov/2)),eff=(w-panel)/w;roomDistance=Math.max((r.h/2+.9)/tg,(r.w/2+.5)/(tg*camera.aspect*eff))+1.9;desired.distance=roomDistance/zoomFactor;const visW=2*desired.distance*Math.tan(T.MathUtils.degToRad(camera.fov/2))*camera.aspect;desired.x=rooms[active].center[0]+panel/2/w*visW}
+window.addEventListener('house-directory',applyDirShift);
 returnView=()=>{clearHover();sendCat('home');pixelBoost=1;setPix();milliSay('还想去哪间？','Where to next?',2.4);desired={x:-.725,y:4.4,yaw:0,pitch:0,distance:baseDistance};setHover(null)};
 adjustView=(yaw,pitch,zoom)=>{if(!active)return;desired.yaw=T.MathUtils.clamp(desired.yaw+yaw,-.32,.32);desired.pitch=T.MathUtils.clamp(desired.pitch+pitch,-.12,.23);zoomFactor=T.MathUtils.clamp(zoomFactor+zoom,.82,1.42);desired.distance=roomDistance/zoomFactor};resetCamera=()=>{if(active)focusRoom(active)};
 let firstFit=true;
@@ -669,9 +672,9 @@ function resize(){
  document.querySelectorAll('.room-label.left').forEach(el=>{gutter=Math.max(gutter,el.getBoundingClientRect().right-bounds.left+30)});
  document.querySelectorAll('.room-label.right').forEach(el=>{gutter=Math.max(gutter,bounds.right-el.getBoundingClientRect().left+30)});}
  const usable=Math.max(w*.25,w-2*gutter);
- baseDistance=Math.max(6.7/tangent,8.95/(tangent*camera.aspect*(usable/w)))+2.45;
+ baseDistance=Math.max(6.7/tangent,(w<700?7.4:8.95)/(tangent*camera.aspect*(usable/w)))+2.45;
  camera.updateProjectionMatrix();
- if(active){roomDistance=fitDistance(active);desired.distance=roomDistance/zoomFactor;}
+ if(active){roomDistance=fitDistance(active);desired.distance=roomDistance/zoomFactor;applyDirShift();}
  else{desired.x=-.725;desired.distance=baseDistance;if(firstFit){view.x=desired.x;view.distance=baseDistance;}}
  firstFit=false;
 }
@@ -700,7 +703,7 @@ let previous=performance.now();function render(now){const dt=Math.min((now-previ
   if(catMixer)catMixer.update(reduce?0:dt*1.25)}
  else if(catState==='idle'){let d=.95-cat.rotation.y;d=Math.atan2(Math.sin(d),Math.cos(d));cat.rotation.y+=d*Math.min(1,dt*4);if(catMixer){catWalk.time+=(catIdleT-catWalk.time)*Math.min(1,dt*8);catMixer.update(0)}}
  catHit.position.set(cat.position.x,cat.position.y+.6,cat.position.z);
- if(bubbleTime>0){bubbleTime-=dt;const v=new T.Vector3(cat.position.x,cat.position.y+1.25,cat.position.z).project(camera),r=host.getBoundingClientRect(),on=v.z<1&&Math.abs(v.x)<.98&&v.y<.95&&v.y>-1;bubble.hidden=!on;if(on){bubble.style.left=(r.left+(v.x+1)/2*r.width)+'px';bubble.style.top=(r.top+(1-v.y)/2*r.height)+'px'}}else bubble.hidden=true;
+ if(bubbleTime>0){bubbleTime-=dt;const below=innerWidth<700;bubble.classList.toggle('below',below);const v=new T.Vector3(cat.position.x,cat.position.y+(below?0:1.25),cat.position.z).project(camera),r=host.getBoundingClientRect(),on=v.z<1&&Math.abs(v.x)<.98&&v.y<.95&&v.y>-1;bubble.hidden=!on;if(on){bubble.style.left=(r.left+(v.x+1)/2*r.width)+'px';bubble.style.top=(r.top+(1-v.y)/2*r.height)+'px'}}else bubble.hidden=true;
  renderer.render(scene,camera);requestAnimationFrame(render)}requestAnimationFrame(render);document.querySelector('#loading').hidden=true;setTimeout(()=>milliSay('我是米利，点一个房间，我带你去～',"I'm Millie. Pick a room and I'll show you around!",5),900);
 renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();document.querySelector('#fallback').hidden=false;host.hidden=true});
 }catch(error){console.error('3D scene unavailable',error);document.querySelector('#canvas').hidden=true;document.querySelector('#fallback').hidden=false;document.querySelector('#loading').hidden=true;motionButton.hidden=true;document.querySelector('#time-toggle')?.remove();}

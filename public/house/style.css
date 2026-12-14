@@ -129,3 +129,6 @@ body.exploring #room-controls{bottom:50px!important}}
 .xhs-id{display:block;margin-top:10px;font-family:var(--mono);font-size:13px;color:#6b7194}
 .xhs-qr{display:block;width:180px;height:180px;margin:22px 0 10px;border:3px solid var(--navy);image-rendering:pixelated}
 #contact-dialog .muted{font-size:14px;color:#6b7194}
+/* 手机上米利的气泡放在它下方 */
+#milli-bubble.below{transform:translate(-50%,16px);font-size:12px;padding:6px 9px;white-space:normal;max-width:64vw;text-align:center}
+#milli-bubble.below:after{top:-7px;bottom:auto;transform:translateX(-50%) rotate(225deg)}
