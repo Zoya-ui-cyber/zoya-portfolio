@@ -12,10 +12,27 @@ const metaFont = Geist_Mono({
   variable: "--font-meta-loaded",
 });
 
+const siteUrl = "https://zoyayin.com";
+
 export const metadata: Metadata = {
-  title: "Zoya Yin — Portfolio",
+  metadataBase: new URL(siteUrl),
+  title: {
+    default: "Zoya Yin — Portfolio",
+    template: "%s | Zoya Yin",
+  },
   description:
     "Architecture, Spatial Design, Digital Practice and Visual Work by Zoya Yin.",
+  alternates: { canonical: "/" },
+  openGraph: {
+    type: "website",
+    url: siteUrl,
+    siteName: "Zoya Yin Portfolio",
+    title: "Zoya Yin — Portfolio",
+    description:
+      "Architecture, Spatial Design, Digital Practice and Visual Work by Zoya Yin.",
+    images: [{ url: "/house/concept.png", alt: "Zoya Yin — A House of Work" }],
+  },
+  twitter: { card: "summary_large_image" },
 };
 
 export default function RootLayout({

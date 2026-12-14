@@ -3,6 +3,38 @@ import { supabase } from "@/lib/supabase";
 
 const MAX_NAME_LENGTH = 40;
 const MAX_MESSAGE_LENGTH = 500;
+const LIST_LIMIT = 100;
+
+// 简易限流：同一 IP 10 分钟内最多留言 3 次。
+// 内存实现，在 Vercel 多实例下是"尽力而为"，用来挡住最常见的刷屏即可。
+const WINDOW_MS = 10 * 60 * 1000;
+const MAX_POSTS_PER_WINDOW = 3;
+const recentPosts = new Map<string, number[]>();
+
+function isRateLimited(ip: string) {
+  const now = Date.now();
+  const hits = (recentPosts.get(ip) ?? []).filter((t) => now - t < WINDOW_MS);
+  if (hits.length >= MAX_POSTS_PER_WINDOW) {
+    recentPosts.set(ip, hits);
+    return true;
+  }
+  hits.push(now);
+  recentPosts.set(ip, hits);
+  if (recentPosts.size > 5000) {
+    for (const [key, times] of recentPosts) {
+      if (times.every((t) => now - t >= WINDOW_MS)) recentPosts.delete(key);
+    }
+  }
+  return false;
+}
+
+function clientIp(request: Request) {
+  return (
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    request.headers.get("x-real-ip") ||
+    "unknown"
+  );
+}
 
 function cleanText(value: unknown) {
   return typeof value === "string" ? value.trim() : "";
@@ -13,7 +45,8 @@ export async function GET() {
     .from("guestbook")
     .select("id, name, message, created_at")
     .eq("status", "published")
-    .order("created_at", { ascending: false });
+    .order("created_at", { ascending: false })
+    .limit(LIST_LIMIT);
 
   if (error) {
     console.error("Guestbook GET error:", error);
@@ -30,6 +63,18 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const body = await request.json();
+
+    // 蜜罐：真人看不到这个隐藏字段，机器人会填写。假装成功但不入库。
+    if (cleanText(body?.website)) {
+      return NextResponse.json({ note: null }, { status: 201 });
+    }
+
+    if (isRateLimited(clientIp(request))) {
+      return NextResponse.json(
+        { error: "留言太频繁了，请稍后再试" },
+        { status: 429 }
+      );
+    }
 
     const name = cleanText(body?.name);
     const message = cleanText(body?.message);

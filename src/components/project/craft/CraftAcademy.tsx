@@ -22,7 +22,7 @@ export default function CraftAcademy(){
  const copy=(page:number,name:string)=>frames.find(f=>f.page===page&&f.lang===lang)?.root.children.find(n=>n.name===name)?.text||'';
  const jump=(page:number)=>{const target=document.getElementById(`craft-${page}`);if(target&&scroller.current)scroller.current.scrollTo({top:target.offsetTop,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});};
  useEffect(()=>{
-  const query=new URLSearchParams(location.search).get('lang');let saved:string|null=null;try{saved=localStorage.getItem('portfolio-language');}catch{}
+  const query=new URLSearchParams(location.search).get('lang');let saved:string|null=null;try{saved=localStorage.getItem('zoya-house-language');}catch{}
   setLang(query==='en'||query==='zh'?query:saved==='en'?'en':'zh');
   const root=scroller.current;if(!root)return;let current=1;
   const io=new IntersectionObserver(entries=>entries.forEach(e=>{if(e.isIntersecting&&e.intersectionRatio>=.55){current=Number(e.target.getAttribute('data-page'));setActivePage(current);}}),{root,threshold:[.55]});root.querySelectorAll('[data-page]').forEach(e=>io.observe(e));
@@ -32,7 +32,7 @@ export default function CraftAcademy(){
  },[]);
  useEffect(()=>{document.documentElement.lang=lang==='zh'?'zh-CN':'en';},[lang]);
  useEffect(()=>{if(activePage!==3)video.current?.pause();},[activePage]);
- function toggleLanguage(){const next=lang==='zh'?'en':'zh';setLang(next);try{localStorage.setItem('portfolio-language',next);}catch{}const url=new URL(location.href);url.searchParams.set('lang',next);history.replaceState(null,'',url);}
+ function toggleLanguage(){const next=lang==='zh'?'en':'zh';setLang(next);try{localStorage.setItem('zoya-house-language',next);}catch{}const url=new URL(location.href);url.searchParams.set('lang',next);history.replaceState(null,'',url);}
  function seek(index:number){setStage(index);if(video.current){video.current.currentTime=index*3;void video.current.play().catch(()=>{});}}
  function updateCompare(e:PointerEvent<HTMLDivElement>){const r=e.currentTarget.getBoundingClientRect();setCompare(Math.max(0,Math.min(100,(e.clientX-r.left)/r.width*100)));}
  const heading=(page:number)=><div className={s.sectionHeading}><p>{copy(page,'Section no')}<span>{copy(page,'Section en')}</span></p><h1>{copy(page,'Section zh')}</h1></div>;

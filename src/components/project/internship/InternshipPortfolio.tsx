@@ -1,7 +1,8 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import Header from "@/components/layout/Header";
+import { useLanguage } from "@/lib/useLanguage";
 import assets from "./assets.json";
 import s from "./internship.module.css";
 type Asset = {src:string;width:number;height:number};
@@ -11,14 +12,12 @@ function Picture({asset,alt,first=false}:{asset:Asset;alt:string;first?:boolean}
   return <img src={asset.src} width={asset.width} height={asset.height} alt={alt} loading={first?"eager":"lazy"} fetchPriority={first?"high":"auto"} decoding="async" />;
 }
 export default function InternshipPortfolio({mode}:{mode:"models"|"renders"}) {
-  const [en,setEn]=useState(false);
+  const {isEnglish:en,toggle}=useLanguage();
   const [open,setOpen]=useState<Record<number,boolean>>({});
-  useEffect(()=>{try {setEn((new URL(location.href).searchParams.get("lang")||localStorage.getItem("zoya-house-language"))==="en");}catch{}},[]);
   const t=(zh:string,english:string)=>en?english:zh;
-  function toggle(){const next=!en;setEn(next);try{localStorage.setItem("zoya-house-language",next?"en":"zh");}catch{}const url=new URL(location.href);url.searchParams.set("lang",next?"en":"zh");history.replaceState(history.state,"",url);}
   const titles=mode==="models" ? [["日式室内陈设","Japanese Interior Styling"],["日式节庆陈设","Japanese Seasonal Celebrations"]] : [["自然光下的客厅","Living Room in Daylight"],["开放式起居空间","Open-plan Living"],["木构屋顶下的卧室","Bedroom beneath a Timber Roof"],["梁下的客餐厅","Living and Dining beneath Exposed Beams"]];
   return <div className={s.root} lang={en?"en":"zh-CN"}>
-    <div className={s.header} onClick={e=>{if((e.target as HTMLElement).closest("button.language-switch"))toggle();}}><Header /></div>
+    <div className={s.header}><Header onToggleLanguage={toggle} /></div>
     <main>
       {mode==="models" ? <>
         <header className={s.intro}><p className={s.eyebrow}>INTERNSHIP / MODEL COLLECTIONS</p><h1>{t("模型专题网站","Model Collection Websites")}</h1><p>{t("以电子棚拍为基础、AI 生图为辅助，完成专题 Banner 与类目视觉。专题中的全部模型由我选取，其中一部分由我使用 AI 建模生成。","The topic banners and category visuals are based on virtual studio photography, supplemented by AI image generation. I selected every model in the collections and generated some of them using AI modeling.")}</p></header>

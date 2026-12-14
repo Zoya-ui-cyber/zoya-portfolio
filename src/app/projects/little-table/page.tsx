@@ -1,24 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useLanguage } from "@/lib/useLanguage";
 import s from "./little-table.module.css";
 
 export default function LittleTableProject() {
-  const [en, setEn] = useState(false);
-  useEffect(() => {
-    const query = new URLSearchParams(location.search).get("lang");
-    let saved = "zh";
-    try { saved = localStorage.getItem("zoya-house-language") || "zh"; } catch {}
-    setEn((query || saved) === "en");
-  }, []);
-  function toggle() {
-    const next = !en; setEn(next);
-    try { localStorage.setItem("zoya-house-language", next ? "en" : "zh"); } catch {}
-    const address = new URL(location.href); address.searchParams.set("lang", next ? "en" : "zh");
-    history.replaceState(history.state, "", address);
-  }
-  const lang = en ? "en" : "zh";
+  const { language: lang, isEnglish: en, toggle } = useLanguage();
   const features = [
     ["从剩余食材出发", "Start with what’s left", "输入冰箱里已有的食材，自由调整还能补充几样。", "Find recipes from ingredients you already have and set how many extras to buy."],
     ["把菜单摆成一桌", "Set your own table", "独立滚动的私房菜单，搭配错落摆放、三档大小的菜品。", "A separately scrolling private menu with playful plates in three sizes."],

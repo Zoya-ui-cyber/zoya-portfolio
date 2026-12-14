@@ -1,18 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
-import type { Project, Language } from "@/types/project";
+import type { Project } from "@/types/project";
+import { useLanguage } from "@/lib/useLanguage";
 import styles from "./pdf-portfolio.module.css";
 
 export default function PdfPortfolioProject({ project, nextProject }: { project: Project; nextProject?: Project }) {
-  const [language, setLanguage] = useState<Language>("zh");
-  useEffect(() => {
-    const query = new URL(location.href).searchParams.get("lang");
-    let saved = "zh";
-    try { saved = localStorage.getItem("zoya-house-language") || "zh"; } catch {}
-    setLanguage((query || saved) === "en" ? "en" : "zh");
-  }, []);
+  const { language } = useLanguage();
   return (
     <div className={styles.root} lang={language === "zh" ? "zh-CN" : "en"}>
       <main className={styles.pages} aria-label={project.title[language]}>

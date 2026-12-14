@@ -8,12 +8,44 @@ import {
   getProjectBySlug,
 } from "@/lib/projects";
 import { notFound } from "next/navigation";
+import type { Metadata } from "next";
+import { projects } from "@/content/projects";
 
 type ProjectPageProps = {
   params: Promise<{
     slug: string;
   }>;
 };
+
+export function generateStaticParams() {
+  // 只预生成由本动态路由渲染的项目；小饭桌、程序类等有独立路由。
+  return projects
+    .filter((project) => project.mode === "pdf" || project.slug === "craft-academy")
+    .map((project) => ({ slug: project.slug }));
+}
+
+export async function generateMetadata({
+  params,
+}: ProjectPageProps): Promise<Metadata> {
+  const { slug } = await params;
+  const project = getProjectBySlug(slug);
+  if (!project) return {};
+
+  const title = `${project.title.zh} · ${project.title.en}`;
+  const description = project.description?.zh ?? project.description?.en;
+
+  return {
+    title,
+    description,
+    alternates: { canonical: `/projects/${project.slug}` },
+    openGraph: {
+      title,
+      description,
+      url: `/projects/${project.slug}`,
+      type: "article",
+    },
+  };
+}
 
 export default async function ProjectPage({
   params,

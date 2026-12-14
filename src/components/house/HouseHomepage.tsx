@@ -38,5 +38,5 @@ export default function HouseHomepage({ projects }: { projects: Entry[] }) {
     frame.current?.contentWindow?.postMessage({ type: "house-ping" }, location.origin);
     return () => { window.removeEventListener("message", receive); document.documentElement.lang = previous; };
   }, [projects]);
-  return <iframe ref={frame} src="/house/index.html" title="互动作品集首页 / Interactive portfolio home" style={{ position: "fixed", inset: 0, width: "100%", height: "100dvh", border: 0, display: "block", background: "#f8f8f4", zIndex: 1 }} />;
+  return <iframe ref={frame} src="/house/index.html" title="互动作品集首页 / Interactive portfolio home" style={{ position: "fixed", inset: 0, width: "100%", height: "100dvh", border: 0, display: "block", background: "#2f55d4", zIndex: 1 }} />;
 }

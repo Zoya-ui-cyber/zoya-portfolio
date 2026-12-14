@@ -6,11 +6,11 @@ export const projects: Project[] = [
     // Switch to "custom" to restore the existing interactive page.
     mode: "pdf",
     pages: [
-      { src: "/projects/craft-academy/pdf/page-01.webp" },
-      { src: "/projects/craft-academy/pdf/page-02.webp" },
-      { src: "/projects/craft-academy/pdf/page-03.webp" },
-      { src: "/projects/craft-academy/pdf/page-04.webp" },
-      { src: "/projects/craft-academy/pdf/page-05.webp" },
+      { src: "/projects/craft-academy/pdf/page-01.webp", width: 3840, height: 2716 },
+      { src: "/projects/craft-academy/pdf/page-02.webp", width: 3840, height: 2716 },
+      { src: "/projects/craft-academy/pdf/page-03.webp", width: 3840, height: 2716 },
+      { src: "/projects/craft-academy/pdf/page-04.webp", width: 3840, height: 2716 },
+      { src: "/projects/craft-academy/pdf/page-05.webp", width: 3840, height: 2716 },
     ],
 
     collection: "selected",

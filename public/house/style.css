@@ -45,3 +45,87 @@ button:active{filter:brightness(.93)}
 @media(prefers-reduced-motion:reduce){button,a{transition:none!important}}
 @media(max-width:700px){header nav{flex-wrap:wrap;gap:6px 10px}#mailbox-dialog{padding:26px}}
 #game-open{display:inline-block;margin:8px 0 0 22px;font-size:13px;letter-spacing:.08em;color:inherit;text-decoration:none;transition:background-color .16s,color .16s,box-shadow .16s}#game-open:hover{background:#e6ebed;color:#263e50;box-shadow:inset 0 -2px #7d98a9}#game-open:before{content:'';display:inline-block;width:6px;height:6px;border-radius:50%;background:#e8958a;margin-right:8px;vertical-align:middle}@media(max-width:700px){#game-open{margin-left:12px}}body.exploring #game-open{display:none}
+
+/* ===== Summer House 视觉方向（2026-12）：钴蓝天空、橙色招牌、像素质感 ===== */
+:root{--sky:#2f55d4;--navy:#1f2c66;--cream:#fff6e6;--orange:#f0662e;--amber:#ffc46e;--serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,"Songti SC","STSong","SimSun",serif;--mono:ui-monospace,"SFMono-Regular",Consolas,Menlo,"PingFang SC","Microsoft YaHei",monospace;background:var(--sky);color:#fff}
+body{background:var(--sky);overflow:hidden}
+#canvas canvas{image-rendering:pixelated}
+main{height:100svh!important;min-height:520px}
+#world{position:absolute!important;inset:0;height:auto!important;min-height:0!important}
+header{position:absolute!important;top:0;left:0;right:0;z-index:5;height:auto!important;padding:22px 3.4vw!important;color:#fff;pointer-events:none}
+header>*{pointer-events:auto}
+.wordmark{font-family:var(--mono);font-size:15px;letter-spacing:4px;font-weight:700}
+nav button,#language-toggle,#time-toggle{font-family:var(--mono);font-size:13px!important;letter-spacing:.06em!important;color:#fff;padding:7px 10px!important}
+header button:hover{background:rgba(255,255,255,.16)!important;color:#fff!important;box-shadow:inset 0 -3px var(--amber)!important}
+#language-toggle{border-left:2px solid rgba(255,255,255,.45)!important}
+#time-toggle{border:2px solid rgba(255,255,255,.55)!important}
+body.night #time-toggle{border-color:var(--amber)!important;color:var(--amber)}
+footer{position:absolute!important;left:0;right:0;bottom:0;z-index:4;color:#fff;pointer-events:none}
+footer>*{pointer-events:auto}
+.edition,#motion,#reset{color:rgba(255,255,255,.85)!important;font-family:var(--mono)}
+.explore{color:#fff;font-family:var(--mono)}.explore span{color:rgba(255,255,255,.82)!important}
+#guest-open,#game-open{font-family:var(--mono);color:#fff;padding:4px 8px}
+#guest-open:hover,#game-open:hover{background:rgba(255,255,255,.16)!important;color:#fff!important;box-shadow:inset 0 -3px var(--amber)!important}
+#game-open:before{background:var(--amber)!important;border-radius:0!important}
+#loading{color:#fff;font-family:var(--mono)}#loading span{background:#fff!important;height:4px!important}
+#title-card{position:absolute;z-index:3;left:50%;top:clamp(80px,12vh,132px);transform:translateX(-50%);text-align:center;pointer-events:none;color:#fff;width:min(92vw,900px)}
+#title-card h2{font-family:var(--serif);font-weight:400;font-size:clamp(40px,6.2vw,88px);line-height:1;margin:0;letter-spacing:-.01em}
+#title-card p{font-family:var(--mono);font-size:10px;letter-spacing:.22em;margin:12px 0 0;opacity:.88}
+body.exploring #title-card{display:none}
+.room-label button{background:var(--orange);color:var(--cream);padding:9px 13px!important;border:2px solid var(--navy);gap:4px!important;transition:transform .18s,background-color .18s}
+.room-label button:after{display:none!important}
+.room-label span{font-family:var(--mono);font-weight:700;font-size:12px!important;letter-spacing:.1em!important}
+.room-label small{color:var(--cream)!important;font-size:12px!important;max-height:0;overflow:hidden;transition:opacity .2s,max-height .2s!important}
+.room-label.active small,.room-label button:hover small,.room-label button:focus-visible small{max-height:20px}
+.room-label.active button,.room-label button:hover{background:#ff7d42;transform:translateY(-3px)}
+body.night .room-label button{background:#2b2a63;color:var(--amber);border-color:var(--amber)}
+body.night .room-label small{color:var(--amber)!important}
+body.night .room-label.active button,body.night .room-label button:hover{background:#3d3a85}
+#room-toolbar button,#room-controls button{background:var(--cream)!important;color:var(--navy)!important;border:2px solid var(--navy)!important;border-radius:0!important;font-family:var(--mono)}
+.object-actions button.active,.object-actions button:hover,#room-controls button:hover,#room-toolbar button:hover{background:var(--orange)!important;color:#fff!important;box-shadow:none!important}
+#room-caption,#interaction-hint{color:#fff!important;font-family:var(--mono)}
+#room-toolbar{top:92px!important}
+#detail{top:0!important;bottom:0!important;background:var(--cream)!important;color:var(--navy);border-left:3px solid var(--navy)!important;box-shadow:none!important;z-index:8}
+#detail h1,dialog h2{font-family:var(--serif);color:var(--navy)}
+#detail-body p{color:#3b4675!important}#detail-body a{color:var(--navy)}
+dialog,#guestbook-dialog,#mailbox-dialog,#photo-dialog,#contact-dialog{background:var(--cream)!important;color:var(--navy)!important;border:3px solid var(--navy)!important;border-radius:0!important;box-shadow:none!important}
+dialog::backdrop{background:rgba(16,28,98,.45)!important}
+.eyebrow{font-family:var(--mono);color:var(--orange)!important}
+li{border-top-color:#e8dcc4!important}
+#guest-form button{background:var(--orange)!important;border:2px solid var(--navy)}
+#guest-form input,#guest-form textarea{border:2px solid var(--navy)!important}
+#object-tooltip{background:var(--navy)!important;border-radius:0!important;font-family:var(--mono);box-shadow:none!important}
+#milli-bubble{position:fixed;z-index:7;transform:translate(-50%,calc(-100% - 10px));background:#fff;color:var(--navy);border:2px solid var(--navy);padding:7px 11px;font:600 13px/1.35 var(--mono);white-space:nowrap;pointer-events:none}
+#milli-bubble:after{content:'';position:absolute;left:50%;bottom:-7px;width:10px;height:10px;background:#fff;border-right:2px solid var(--navy);border-bottom:2px solid var(--navy);transform:translateX(-50%) rotate(45deg)}
+@media(max-width:1050px){header{flex-direction:column;align-items:flex-start!important;gap:8px!important}#room-toolbar{top:112px!important}}
+@media(max-width:700px){header{padding:14px 16px!important}#canvas{height:100%!important;top:0!important}#title-card{top:132px}#title-card h2{font-size:40px}#title-card p{font-size:9px;letter-spacing:.12em}.room-label{bottom:104px!important}#label-portfolio,#label-other{bottom:56px!important}footer{height:52px!important;padding:0 16px!important}.explore{font-size:0!important;top:auto!important;bottom:12px}.explore>*{font-size:12px}#room-toolbar{top:116px!important}}
+/* 房间内：顶部和底部加深色条，文字可读 */
+body.exploring header{background:var(--navy)}
+body.exploring footer{background:var(--navy);height:44px!important}
+body.exploring #room-controls{bottom:52px!important}
+#room-caption,#interaction-hint{display:inline-block;width:auto!important;background:var(--navy);padding:4px 8px}
+#interaction-hint:empty{display:none}
+@media(max-width:1050px){header nav{flex-wrap:nowrap!important;overflow-x:auto;width:100%;scrollbar-width:none}}
+@media(max-width:700px){#title-card{top:104px}nav button,#language-toggle,#time-toggle{font-size:12px!important;padding:6px 8px!important}
+.room-label,.room-label.left,.room-label.right{width:43%!important;left:5%!important;bottom:118px!important}#label-awards,#label-other{left:52%!important}#label-portfolio,#label-other{bottom:66px!important}
+.room-label button{width:100%;padding:8px 9px!important}.room-label span{font-size:10px!important;letter-spacing:.03em!important;white-space:normal!important}
+footer{height:50px!important}.explore{bottom:10px!important;white-space:nowrap}.explore>*{display:inline-block!important;margin:0 6px!important}#motion{display:none}
+body.exploring #room-controls{bottom:50px!important}}
+@media(max-width:700px){.explore>span{display:none!important}}
+/* 目录：分组标题 + 编号列表 */
+#detail h1{font-size:34px!important;margin:12px 0 10px}
+#detail-body>p:first-child{font-size:15px;margin:0 0 6px}
+#detail-body h2{font-family:var(--mono);font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--orange);margin:26px 0 6px}
+#detail-body ul{margin:0}
+#detail-body li{display:grid;grid-template-columns:34px 1fr auto;align-items:baseline;gap:6px;padding:13px 0;border-top:2px solid #eadfca!important}
+#detail-body li .dir-num{font-family:var(--mono);font-size:12px;color:#9aa0b8}
+#detail-body li a{text-decoration:none;font-size:16px;color:var(--navy)!important}
+#detail-body li a:hover{text-decoration:none;box-shadow:inset 0 -3px var(--amber)}
+#detail-body li small{margin:0;font-family:var(--mono);color:#8a8fa6}
+#detail .return{border:2px solid var(--navy)!important;padding:10px 14px!important;font-family:var(--mono)}
+#guestbook-dialog,#mailbox-dialog{inset:0!important;margin:auto!important;height:fit-content!important;max-height:86dvh!important}
+#mailbox-dialog h2{font-size:26px}.mailbox-row button{border:2px solid var(--navy)!important;border-radius:0!important;font-family:var(--mono);color:var(--navy)}.mailbox-row button:hover{background:var(--orange);color:#fff}.mailbox-row a{color:var(--navy)!important;font-family:var(--mono)}.mailbox-address{color:var(--navy)}
+#contact-dialog dd a{font-size:20px;color:var(--navy);text-decoration:none;box-shadow:inset 0 -3px var(--amber)}
+.xhs-id{display:block;margin-top:10px;font-family:var(--mono);font-size:13px;color:#6b7194}
+.xhs-qr{display:block;width:180px;height:180px;margin:22px 0 10px;border:3px solid var(--navy);image-rendering:pixelated}
+#contact-dialog .muted{font-size:14px;color:#6b7194}
