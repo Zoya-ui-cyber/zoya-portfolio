@@ -30,7 +30,7 @@ export default function Programs(){
      {/* eslint-disable-next-line @next/next/no-img-element */}
      <img src={`/projects/programs/${p.id}/interface.png`} width={p.size[0]} height={p.size[1]} alt={`${p.name} ${en?"interface":"程序界面"}`} loading={i===0?"eager":"lazy"} decoding="async"/>
     </figure>
-    <div className={s.download}>{p.exe?<a href={`/projects/programs/${p.id}/${p.exe}`} download={p.exe}>{en?"Download EXE ↓":"下载 EXE ↓"}<span>Windows · {p.mb}</span></a>:<button disabled>{en?"EXE coming soon":"EXE 安装包待补充"}</button>}</div>
+    <div className={s.download}>{p.exe?<a href={`https://github.com/Zoya-ui-cyber/zoya-portfolio/raw/main/downloads/programs/${p.exe}`} download={p.exe} rel="noopener">{en?"Download EXE ↓":"下载 EXE ↓"}<span>Windows · {p.mb}</span></a>:<button disabled>{en?"EXE coming soon":"EXE 安装包待补充"}</button>}</div>
    </section>)}
   </main><footer className={s.footer}><Link href={`/?lang=${en?"en":"zh"}`}>{en?"← Back to directory":"← 返回作品目录"}</Link></footer>
  </div>
