@@ -22,6 +22,7 @@ function attach(n) {
 }
 function detach(n) { clearInterval(n.sy?.beat); }
 function post(n, m) { const o = ORG[n.sy.kind]; if (o) try { n.fr.contentWindow.postMessage(n.sy.kind === 'yt' ? JSON.stringify(m) : m, o); } catch {} }
+function volume(n, v) { if (n.sy?.kind !== 'yt') return; n.sy.vol = v; yt(n, 'setVolume', [Math.round(v * 100)]); yt(n, v > 0 ? 'unMute' : 'mute'); }
 const yt = (n, func, args = []) => post(n, { event: 'command', func, args, id: 1, channel: 'widget' });
 
 /* 播放器报上来的真实状态 */
@@ -31,6 +32,7 @@ addEventListener('message', e => {
   let d = e.data; if (typeof d === 'string') try { d = JSON.parse(d); } catch { return; }
   if (s.kind === 'yt' && d?.info && (d.event === 'infoDelivery' || d.event === 'initialDelivery' || d.event === 'onStateChange')) {
     if (typeof d.info === 'object') { if (typeof d.info.playerState === 'number') s.ps = d.info.playerState; if (typeof d.info.currentTime === 'number') s.ct = d.info.currentTime; }
+    if (s.vol != null && !s.volOk) { s.volOk = true; volume(n, s.vol); }
     if (s.ps === 1 || s.ps === 2) real(n, s.ps === 1, s.ct || 0, '');
     else if (s.ps === 3 && s.real) real(n, s.real.playing, s.ct || 0, '');   // 缓冲中也认得出拖进度
   }
@@ -100,5 +102,5 @@ function changed(n) {   // 一起看开始或结束
   if (!n.sy || n.media) return; const g = grouped(n), key = g ? root(n) : ''; n.sbar.hidden = !g; if (n.sy.group === key) return; n.sy.group = key; if (!g) return; bar(n);
   if (n.with) setTimeout(() => { if (n.with && grouped(n)) api.send({ k: 'ask', g: root(n), u: n.u, url: n.url }); }, n.sy.kind === 'doc' ? 900 : 2200);
 }
-return { init: a => api = a, attach, detach, onMsg, changed };
+return { init: a => api = a, attach, detach, onMsg, changed, volume };
 })();

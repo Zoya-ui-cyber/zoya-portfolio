@@ -43,12 +43,17 @@ async function makeOwner() {
 
 /* ---------- 消息 ---------- */
 function send(type, data, to) { ch?.send({ type: 'broadcast', event: 'm', payload: { ...data, type, from: me, to } }); }
+/* 牌桌消息：直连通道只发给对方本人；还没连上时退回服务器（带收件人） */
+function game(d, to) {
+  if (!ch || !admitted) return; const s = JSON.stringify(d);
+  (to ? [peers.get(to)].filter(Boolean) : [...peers.values()]).forEach(p => { if (p.gc?.readyState === 'open') p.gc.send(s); else send('g', { d }, p.id); });
+}
 function fast(type, data) {   // 能走直连就不占用服务器
   const s = JSON.stringify({ ...data, type }); let rest = false;
   peers.forEach(p => { if (p.dc?.readyState === 'open') p.dc.send(s); else rest = true; });
   if (rest && Date.now() - (fast.t || 0) > 450) { fast.t = Date.now(); send(type, data); }
 }
-const myState = () => ({ name: api.name(), face: ME.faceIdx(), cam: !!ME.camTrack(), mic: !!mic, using: api.using(), media: show ? { name: show.name, kind: show.kind, u: show.u } : null, ...ME.pos() });
+const myState = () => ({ name: api.name(), face: ME.faceIdx(), cam: !!ME.camTrack(), mic: !!mic, using: api.using(), media: show ? { name: show.name, kind: show.kind, u: show.u } : null, own: !!owner, ...ME.pos() });
 function state(to) { if (ch && admitted) send('state', { s: myState() }, to); }
 let st = 0; function stateSoon() { clearTimeout(st); st = setTimeout(() => state(), 120); }
 
@@ -58,6 +63,7 @@ async function onMsg(m) {
   if (m.type === 'hello') { state(m.from); if (owner) pushRoom(m.from); return; }
   const p = peers.get(m.from); if (!p) return;
   if (m.type === 'sync') return api.sync(m);
+  if (m.type === 'g') return api.game?.(m.d, m.from);
   if (m.type === 'state') gotState(p, m.s || {});
   else if (m.type === 'pos') gotPos(p, m);
   else if (m.type === 'rtc') p.q = (p.q || Promise.resolve()).then(() => gotRtc(p, m)).catch(e => console.warn('rtc', e));
@@ -65,7 +71,7 @@ async function onMsg(m) {
 function gotPos(p, m) { const x = +m.x, y = +m.y; if (isFinite(x) && isFinite(y)) { p.tx = Math.min(15, Math.max(-1, x)); p.ty = Math.min(9, Math.max(-2, y)); if (p.x == null) { p.x = p.tx; p.y = p.ty; } glide(); } }
 function gotState(p, s) {
   const was = p.media?.name;
-  p.name = clean(s.name, 10) || '访客'; p.face = s.face | 0; p.cam = !!s.cam; p.mic = !!s.mic;
+  const nm = p.name; p.name = clean(s.name, 10) || '访客'; if (nm !== p.name) voice(p); p.face = s.face | 0; p.cam = !!s.cam; p.mic = !!s.mic; p.own = !!s.own;
   p.using = s.using && typeof s.using.u === 'string' ? { u: s.using.u.slice(0, 40), url: api.safeUrl(s.using.url), with: typeof s.using.with === 'string' ? s.using.with.slice(0, 40) : null, m: !!s.using.m, all: Array.isArray(s.using.all) ? s.using.all.slice(0, 20).map(String) : [] } : null;
   p.media = s.media ? { name: clean(s.media.name, 60), kind: ['screen', 'photo'].includes(s.media.kind) ? s.media.kind : 'video', u: clean(s.media.u, 24) } : null;
   gotPos(p, s); paint(p); api.peersChanged();
@@ -91,7 +97,7 @@ async function gotRoom(m) {
 
 /* ---------- 进出房间 ---------- */
 let libP = null;
-const lib = () => window.supabase ? Promise.resolve() : libP ||= new Promise((ok, no) => { const s = mk('script'); s.src = 'assets/supabase.js?v=11301930'; s.onload = ok; s.onerror = () => { libP = null; no(); }; document.head.append(s); });
+const lib = () => window.supabase ? Promise.resolve() : libP ||= new Promise((ok, no) => { const s = mk('script'); s.src = 'assets/supabase.js?v=12252153'; s.onload = ok; s.onerror = () => { libP = null; no(); }; document.head.append(s); });
 async function join(id) {
   if (!api.canOnline()) return api.toast('联机需要高级账号');
   const my = ++token; rid = id; rev = 0; tries = 0; status('正在连接…');
@@ -148,7 +154,7 @@ function addPeer(id) {
   b.onclick = () => p.media ? api.watchMedia(p) : p.using && api.joinUse(p.using.u, p.id, p.name);
   rtc(p); paint(p); api.peersChanged(); setTimeout(() => { if (peers.get(id) === p) { state(id); if (owner) pushRoom(id); } }, 900);
 }
-function drop(id) { const p = peers.get(id); if (!p) return; clearTimeout(p.bye); clearTimeout(p.retry); clearTimeout(p.dog); peers.delete(id); p.pc?.close(); p.el.remove(); api.dock(); api.mediaEnded(id); api.partnerMoved(id, p.name, []); api.peersChanged(); status(); fixUI(); }
+function drop(id) { const p = peers.get(id); if (!p) return; clearTimeout(p.bye); clearTimeout(p.retry); clearTimeout(p.dog); peers.delete(id); p.pc?.close(); try { p.gsrc?.disconnect(); p.gn?.disconnect(); } catch {} p.el.remove(); api.dock(); api.mediaEnded(id); api.partnerMoved(id, p.name, []); api.peersChanged(); status(); fixUI(); }
 function paint(p) {
   if (p.fface !== p.face) { p.fface = p.face; p.f.innerHTML = ME.faceSvg(p.face); } const live = p.cam && p.on; p.v.hidden = !live; p.f.hidden = live;
   const it = p.using && api.itemName(p.using.u);
@@ -156,7 +162,7 @@ function paint(p) {
   const same = p.using?.with === me; let t = '';
   if (p.media) t = { screen: '看屏幕', photo: '看照片' }[p.media.kind] || '看放映'; else if (it && !same) t = '一起看 ' + it;
   p.b.textContent = t; p.b.hidden = !t || api.alreadyWith(p.id, p); p.offer = p.b.hidden ? '' : `${p.name}：${t}`; api.dock();
-  place(); window.CAMS?.refresh();
+  place(); window.CAMS?.refresh(); window.SIDE?.refresh();
 }
 function place() { peers.forEach(p => { if (p.x == null) { p.el.hidden = true; return; } p.el.hidden = false; const q = api.screen(p.x, p.y), d = Math.max(54, Math.min(190, q.m * .85)); p.el.style.left = q.x + 'px'; p.el.style.top = q.y + 'px'; p.el.style.setProperty('--d', d + 'px'); }); }
 let gl = 0, gt = 0;
@@ -171,10 +177,12 @@ function rtc(p) {
   p.pc?.close(); const pc = p.pc = new RTCPeerConnection({ iceServers: ICE, bundlePolicy: 'max-bundle' }); p.offerer = me > p.id; p.cand = []; p.on = false;
   p.stream = new MediaStream(); p.show = new MediaStream(); p.dc = pc.createDataChannel('d', { negotiated: true, id: 0, ordered: false, maxRetransmits: 0 });
   p.dc.onmessage = e => { try { const m = JSON.parse(e.data); if (m.type === 'pos') gotPos(p, m); } catch {} };
+  p.gc = pc.createDataChannel('g', { negotiated: true, id: 1 });   // 牌桌：不丢、按顺序
+  p.gc.onmessage = e => { try { api.game?.(JSON.parse(e.data), p.id); } catch {} };
   pc.onicecandidate = e => e.candidate && send('rtc', { c: e.candidate.toJSON() }, p.id);
   pc.ontrack = e => {
     const i = pc.getTransceivers().indexOf(e.transceiver);
-    if (i === 0) { p.a.srcObject = new MediaStream([e.track]); hear(p); }
+    if (i === 0) { p.a.srcObject = new MediaStream([e.track]); hear(p); voice(p); }
     else if (i === 1) { p.stream.addTrack(e.track); p.v.srcObject = p.stream; p.v.play().catch(() => {}); }
     else { p.show.addTrack(e.track); if (p.media) api.mediaLive(p); }
   };
@@ -224,7 +232,31 @@ async function gotRtc(p, m) {
 async function kind(p) {
   try { const s = await p.pc.getStats(); let r = ''; s.forEach(x => { if (x.type === 'candidate-pair' && x.state === 'succeeded' && x.nominated) { const l = s.get(x.localCandidateId); r = l?.candidateType === 'relay' ? '中转' : '直连'; } }); p.el.title = r ? `${p.name}：${r}` : ''; } catch {}
 }
-/* 共享画面优先用 AV1 / VP9：同样网速下，文字比 VP8 清楚很多 */
+/* 共享画面用哪种编码：显卡能硬件编码的优先（AV1 > VP9 > H.264），都不行就用 H.264，CPU 压力最小。
+   以前固定 AV1/VP9，很多电脑只能用 CPU 硬算，开着 Adobe 之类的软件就会卡 */
+let hw = null, down = 1, busy = 0, calm = 0, told = false, info = {};
+(async () => {
+  const mc = navigator.mediaCapabilities, ok = async m => { try { const r = await mc.encodingInfo({ type: 'webrtc', video: { contentType: m, width: 1920, height: 1080, bitrate: 4e6, framerate: 30 } }); return r.supported && r.powerEfficient; } catch { return false; } };
+  let h = 'video/H264'; if (mc?.encodingInfo) for (const m of ['video/AV1', 'video/VP9', 'video/H264']) if (await ok(m)) { h = m; break; }
+  hw = h; peers.forEach(feed);
+})();
+function pickCodec(l) {
+  if (!hw || !l?.length) return null;
+  for (const m of [hw, 'video/H264', 'video/VP8']) { const c = l.find(c => c.mimeType === m && (m !== 'video/H264' || /packetization-mode=1/.test(c.sdpFmtpLine || ''))) || l.find(c => c.mimeType === m); if (c) return c; }
+  return null;
+}
+/* 电脑忙（编码受 CPU 限制）就先降分辨率，缓过来再升回去 */
+setInterval(async () => {
+  if (!show?.v || !peers.size) { busy = calm = 0; return; }
+  let cpu = false;
+  for (const p of peers.values()) {
+    const t = p.on && p.pc?.getTransceivers()[3]; if (!t) continue;
+    try { const r = await t.sender.getStats(); r.forEach(x => { if (x.type === 'outbound-rtp' && x.kind === 'video') { if (x.qualityLimitationReason === 'cpu') cpu = true; info = { codec: r.get(x.codecId)?.mimeType, enc: x.encoderImplementation, hw: x.powerEfficientEncoder, w: x.frameWidth, h: x.frameHeight, fps: x.framesPerSecond, why: x.qualityLimitationReason }; } }); } catch {}
+  }
+  if (cpu) { calm = 0; if (++busy >= 2 && down < 2) { down = down < 1.5 ? 1.5 : 2; busy = 0; feedAll(); if (!told) { told = true; api.toast('电脑有点忙，共享画面先降低一点清晰度'); } } }
+  else { busy = 0; if (down > 1 && ++calm >= 15) { down = down > 1.5 ? 1.5 : 1; calm = 0; feedAll(); } }
+}, 2000);
+/* 各种编码都要协商进去，实际用哪种由发送方按自己的显卡决定 */
 function codecs(t) {
   try {
     const l = RTCRtpReceiver.getCapabilities('video').codecs, w = c => ['video/AV1', 'video/VP9', 'video/VP8', 'video/H264'].indexOf(c.mimeType);
@@ -245,10 +277,29 @@ function feed(p) {
   put(0, mic); put(1, ME.camTrack(), 350e3); put(2, show?.a); put(3, show?.v);
   try {
     const s = t[3].sender, q = s.getParameters(), clear = show?.kind === 'photo' || show?.kind === 'screen' && show.mode !== 'video';
-    if (q.encodings?.length) { q.degradationPreference = 'maintain-resolution'; q.encodings[0].maxBitrate = Math.min(8e6, 16e6 / Math.max(1, peers.size)); q.encodings[0].maxFramerate = clear ? 15 : 30; s.setParameters(q).catch(() => {}); }
+    if (q.encodings?.length) {
+      const e = q.encodings[0], c = show?.v ? pickCodec(q.codecs) : null, set = { maxBitrate: Math.min(8e6, 16e6 / Math.max(1, peers.size)), maxFramerate: clear ? 15 : 30, scaleResolutionDownBy: show?.v ? down : 1 };
+      q.degradationPreference = 'maintain-resolution'; Object.assign(e, set); if (c) e.codec = c; else delete e.codec;
+      s.setParameters(q).catch(() => { try { const r = s.getParameters(); if (!r.encodings?.length) return; r.degradationPreference = 'maintain-resolution'; Object.assign(r.encodings[0], set); delete r.encodings[0].codec; s.setParameters(r).catch(() => {}); } catch {} });
+    }
   } catch {}
 }
 const feedAll = () => peers.forEach(feed);
+
+/* ---------- 每个人的语音音量（0–200%，按名字记在这台电脑上）。超过 100% 用音频节点放大 ---------- */
+const VK = 'kairos-vol'; let vols = {}, vac = null;
+try { vols = JSON.parse(localStorage.getItem(VK)) || {}; } catch {}
+const volOf = p => p ? (typeof vols[p.name] === 'number' ? vols[p.name] : 1) : 1;
+function setVol(p, v) { vols[p.name] = Math.max(0, Math.min(2, v)); try { localStorage.setItem(VK, JSON.stringify(vols)); } catch {} voice(p); }
+function voice(p) {
+  const v = volOf(p), s = p.a.srcObject;
+  if (v > 1 && s) try {
+    vac ||= new AudioContext(); if (vac.state === 'suspended') vac.resume().catch(() => {});
+    if (p.gs !== s) { try { p.gsrc?.disconnect(); p.gn?.disconnect(); } catch {} p.gsrc = vac.createMediaStreamSource(s); p.gn = vac.createGain(); p.gsrc.connect(p.gn).connect(vac.destination); p.gs = s; }
+    p.gn.gain.value = v; if (vac.state === 'running') { p.a.muted = true; return; }
+  } catch {}
+  if (p.gn) p.gn.gain.value = 0; p.a.muted = false; p.a.volume = Math.min(1, v);
+}
 
 /* ---------- 麦克风 ---------- */
 let mic = null;
@@ -264,7 +315,7 @@ function micUI() { const b = $('micBtn'); b.textContent = mic ? '关闭麦克风
 let show = null;
 function startShow(video, name, u, screen, mode, kind) {
   const s = screen || (video.captureStream ? video.captureStream() : video.mozCaptureStream?.()); if (!s) { if (rid) api.toast('这个浏览器不能把视频放给朋友，请用 Chrome 或 Edge'); return; }
-  show = { name, s, u, mode, kind: kind || (screen ? 'screen' : 'video') }; const grab = () => { if (!show || show.s !== s) return; show.v = s.getVideoTracks()[0]; show.a = s.getAudioTracks()[0]; feedAll(); };
+  down = 1; busy = calm = 0; told = false; show = { name, s, u, mode, kind: kind || (screen ? 'screen' : 'video') }; const grab = () => { if (!show || show.s !== s) return; show.v = s.getVideoTracks()[0]; show.a = s.getAudioTracks()[0]; feedAll(); };
   s.addEventListener('addtrack', grab); s.addEventListener('removetrack', grab); grab(); stateSoon();
 }
 function stopShow() { if (!show) return; show = null; feedAll(); stateSoon(); }
@@ -277,5 +328,5 @@ function init(a) {
   $('invCopy').onclick = async () => { try { await navigator.clipboard.writeText($('invLink').value); } catch { $('invLink').select(); document.execCommand('copy'); } $('invCopy').textContent = '已复制'; setTimeout(() => $('invCopy').textContent = '复制链接', 1800); };
   $('invClose').onclick = () => $('inv').close(); addEventListener('pagehide', () => { if (ch) leave(); });
 }
-return { micTrack: () => mic, sync: (d, to) => { if (ch && admitted && peers.size) send('sync', d, to); }, quality, init, join, leave, invite, place, urlRoom, status, pushRoom, stateSoon, startShow, stopShow, peers, isGuest: () => !!rid && !owner, inRoom: () => !!rid, meId: () => me, repaint: () => peers.forEach(paint) };
+return { game, isOwner: () => !!owner, voice: { get: volOf, set: setVol }, shareInfo: () => ({ ...info, down, pick: hw }), micTrack: () => mic, sync: (d, to) => { if (ch && admitted && peers.size) send('sync', d, to); }, quality, init, join, leave, invite, place, urlRoom, status, pushRoom, stateSoon, startShow, stopShow, peers, isGuest: () => !!rid && !owner, inRoom: () => !!rid, meId: () => me, repaint: () => peers.forEach(paint) };
 })();

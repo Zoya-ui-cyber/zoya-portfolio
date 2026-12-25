@@ -53,6 +53,36 @@ if (room.r < 2) {   // 加入平板、手机，笔记本改正面、椅子转到
   go('book', 9.55, 2.05, o => { o.x = 9.4; o.y = 2.1; }); go('book', 12.85, 3.95, o => { o.x = 13.1; o.y = 4.05; }); go('mug', 13.4, 3.85, o => { o.x = 13.5; o.y = 3.8; });
   for (const id of ['tablet', 'phone']) if (!has(id) && def(id)) room.items.push({ ...copy(def(id)), uid: 'n' + id });
 }
+/* 2026-12-25 牌桌：没设过牌桌的房间，把餐厅的圆餐桌设成牌桌（只做一次，房主可改回） */
+function cardsDefault(r) {
+  if ((r.r | 0) < 3) { r.r = 3; cardsTea(r); }
+  if ((r.r | 0) < 6) { r.r = 6; cardsSet(r); }
+  return r;
+}
+function cardsTea(r) {
+  if (!r.items.some(o => o.open === 'cards')) { const t = r.items.filter(o => o.id === 'teatable' && !o.url).sort((a, b) => Math.hypot(a.x - 9.35, a.y - 6.95) - Math.hypot(b.x - 9.35, b.y - 6.95))[0]; if (t) { t.open = 'cards'; t.name ||= '牌桌'; } }
+}
+/* 2026-12-26 方牌桌：沙发还在默认位置的房间，把沙发和前面的圆凳换成方牌桌 + 四个坐墩；圆餐桌如果是自动设的牌桌就改回去 */
+function cardsSet(r) {
+  const at = (o, id, x, y) => o.id === id && Math.abs(o.x - x) < .05 && Math.abs(o.y - y) < .05, mine = o => o.id === 'cardtable' || o.id.startsWith('pouf_');
+  const OLD = { cardtable: [6.55, 2.39], pouf_yellow: [6.55, 1.335], pouf_orange: [5.92, 1.985], pouf_cream: [7.18, 1.985], pouf_green: [6.55, 2.665] };   // 上一版（r=4）的默认位置
+  if (r.items.some(o => o.id === 'cardtable')) {
+    const NEW = K.layout.find(q => q.id === 'cardtable');
+    if (!r.items.some(o => at(o, 'cardtable', ...OLD.cardtable) || at(o, 'cardtable', NEW.x, NEW.y))) return;   // 牌桌被挪过，不动
+    r.items.filter(o => mine(o) && OLD[o.id] && at(o, o.id, ...OLD[o.id])).forEach(o => { const d = K.layout.find(q => q.id === o.id); o.x = d.x; o.y = d.y; });
+  } else {
+    if (!r.items.some(o => at(o, 'sofa', 6.5, 1.5))) return;
+    r.items = r.items.filter(o => !at(o, 'sofa', 6.5, 1.5) && !at(o, 'stool', 6.5, 2.75));
+    const used = new Set(r.items.map(o => o.uid));
+    K.layout.filter(mine).forEach(o => { const n = copy(o); if (used.has(n.uid)) n.uid = uid(); r.items.push(n); });
+    const t = r.items.find(o => o.id === 'teatable' && o.open === 'cards' && o.name === '牌桌' && !o.url); if (t) { delete t.open; delete t.name; }
+  }
+  r.items = r.items.filter(o => !at(o, 'armchair', 5.25, 3));   // 单人沙发去掉（家具库里还有）
+  r.items.filter(o => at(o, 'pouf', 7.95, 2.6)).forEach(o => { o.x = 7.75; });
+  if (!r.items.some(o => o.id === 'rug_card')) { const n = copy(K.layout.find(q => q.id === 'rug_card')); if (r.items.some(o => o.uid === n.uid)) n.uid = uid(); r.items.push(n); }   // 牌桌下的地毯
+}
+const freshRoom = () => cardsDefault({ ...fresh(), v: 2, r: 2 });
+room = cardsDefault(room);
 // 当前显示（编辑时是草稿）
 let saved = copy(room), hist = [], sel = null, view = 'home';
 
@@ -95,7 +125,7 @@ function draw() {
     const e = document.createElementNS(NS, 'image'), { w, h } = size(o);
     e.setAttribute('href', art(DEF[o.id])); e.setAttribute('width', w); e.setAttribute('height', h);
     e.setAttribute('transform', `translate(${(o.x + MX) * S} ${(o.y + MY) * S}) scale(${o.f || 1} 1) translate(${-w / 2} ${-h})`);
-    e.setAttribute('class', 'it' + (o.url || isDev(o) ? ' bound' : '') + (o.uid === sel ? ' sel' : ''));
+    e.setAttribute('class', 'it' + (o.url || o.open === 'cards' || isDev(o) ? ' bound' : '') + (o.uid === sel ? ' sel' : ''));
     e.dataset.u = o.uid; return e;
   }));
   const c = view === 'edit' && sel && byId(sel); if (c && DEF[c.id].custom) layer.append(grip(c));
@@ -135,8 +165,9 @@ function rectOf(o, part) {
 /* ---------- 标签 ---------- */
 const DOING = { screen: '共享屏幕', video: '放视频', photo: '放照片' };
 function drawTags() {
-  $('tags').replaceChildren(...room.items.filter(o => o.url || shareOn(o.uid)).map(o => {
-    const sh = shareOn(o.uid), b = mk('button', 'tag' + (sh ? ' live' : ''), sh ? `${sh.who}正在${DOING[sh.kind]}` : title(o)); b.dataset.u = o.uid;
+  const cards = window.TABLE?.live() || 0;
+  $('tags').replaceChildren(...room.items.filter(o => o.url || o.open === 'cards' || shareOn(o.uid)).map(o => {
+    const sh = shareOn(o.uid), card = o.open === 'cards' && cards, b = mk('button', 'tag' + (sh || card ? ' live' : ''), sh ? `${sh.who}正在${DOING[sh.kind]}` : card ? `${title(o)} · ${cards} 人在打牌` : title(o)); b.dataset.u = o.uid;
     b.setAttribute('aria-label', '打开' + title(o));
     if (view === 'edit') b.tabIndex = -1;
     b.onclick = () => tap(o.uid);
@@ -197,9 +228,17 @@ function openItem(u, at) {
   const tip = mk('div', 'tip');
   if (!isLocal(url)) { const a = mk('a', '', '在新标签页打开'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; tip.append(em ? `${em.by} 官方播放器` : '页面空白？这个网站可能不允许嵌入。', a); }
   const n = makeWin({ key: u, u, url, home: o.url, fr, name: title(o), sub: showUrl(url), tip, by: em?.by, wide: /^https:\/\/www\.bilibili\.com\/(?!video)/.test(url) && !em ? 1100 : 0 });
+  if (volMem.has(u)) SYNC.volume(n, volMem.get(u));
   const B = (t, f) => { const b = mk('button', 'btn', t); b.onclick = f; return b; };
   tip.append(mk('span', 'grow'), B('换网址', () => askUrl(n)));
   if (url !== o.url) { tip.append(B('返回', () => navTo(n, n.home))); if (!NET.isGuest() && !ACCT.guest()) tip.append(B('设为家具链接', async () => { const i = byId(n.u); if (!i) return; i.url = n.url; i.open = 'embed'; n.home = n.url; drawTags(); reopen(n, n.url); await save(); })); }
+}
+/* 牌桌：和其他家具一样是一扇窗口（展开 / 家具模式 / 隐藏），里面是 TABLE 画的牌桌 */
+function openCards(u) {
+  if (view !== 'room') return; const o = byId(u); if (!o) return;
+  const w = wins.get(u); if (w) { setMode(w, 'full'); return; }
+  const b = wrap.getBoundingClientRect(), W = Math.min(1040, b.width - 24), H = Math.min(700, b.height - 92);   // 下面留出摄像头、共享那一排按钮
+  makeWin({ key: u, u, fr: TABLE.element(), name: title(o), sub: '', cards: true, box: { x: b.left + (b.width - W) / 2, y: b.top + 10, w: W, h: H } });
 }
 /* 临时换网址：同一个窗口重新打开，一起看的人跟着换，不改家具绑定 */
 function reopen(n, url) {
@@ -231,8 +270,8 @@ function makeWin(n) {
   el.addEventListener('pointermove', () => wake(n)); hd.ondblclick = e => { if (!e.target.closest('button')) fullWin(n); };
   hd.append(mk('b', '', n.name), n.badge, mk('span', 'u', n.sub), ...(byId(n.u) ? [B(n.media ? '缩回屏幕' : '家具模式', () => setMode(n, 'mini'))] : []), fs, B('隐藏', () => setMode(n, 'hidden')), ...(n.from ? [] : [B(n.media ? (n.kind === 'video' ? '停止放映' : '停止共享') : '关闭', () => closeWin(n))]));
   const mc = mk('div', 'mc'); mc.append(B('放大', () => setMode(n, 'full')), B('隐藏', () => setMode(n, 'hidden')));
-  mc.onclick = () => setMode(n, 'full'); body.append(n.fr, mc); el.append(hd, body); if (n.tip) el.append(n.tip); if (!n.media) SYNC.attach(n);
-  n.box = spot(n.u, n.by, n.wide);
+  mc.onclick = () => setMode(n, 'full'); body.append(n.fr, mc); el.append(hd, body); if (n.tip) el.append(n.tip); if (!n.media && !n.cards) SYNC.attach(n);
+  n.box = n.box || spot(n.u, n.by, n.wide);
   const b = wrap.getBoundingClientRect();
   el.addEventListener('pointerdown', () => focusWin(n));
   let d = null;
@@ -244,7 +283,7 @@ function makeWin(n) {
 
 /* ---------- 一起看 ---------- */
 function joinUse(u, id, name) {
-  const o = byId(u); if (!o?.url) return;
+  const o = byId(u); if (o?.open === 'cards') { openCards(u); return; } if (!o?.url) return;
   const ps = NET.peers.get(id)?.using; if (ps?.u === u && ps.with && ps.with !== NET.meId()) { id = ps.with; name = NET.peers.get(id)?.name || name; }
   const rs = NET.peers.get(id)?.using, go2 = rs?.u === u && rs.url ? rs.url : o.url, had = wins.get(u);
   if (had && had.url !== go2) reopen(had, go2); else openItem(u, go2 !== o.url ? go2 : undefined);
@@ -281,6 +320,7 @@ function shareOn(u) {
 function tap(u) {   // 点家具：电子产品弹菜单，其它直接打开
   const o = byId(u); if (!o || view !== 'room') return;
   const sh = shareOn(u); if (sh?.n) return setMode(sh.n, 'full');
+  if (o.open === 'cards') return openCards(u);
   isDev(o) ? menu(o) : openItem(u);
 }
 function menu(o) {
@@ -366,7 +406,7 @@ function mediaLive(p) {
   let n = wins.get(key);
   if (!n) {
     const v = mk('video'); v.autoplay = v.playsInline = v.muted = true; v.srcObject = p.show;
-    n = makeWin({ key, media: true, kind, from: p.id, u, url: '', fr: v, name: p.name + { screen: '的屏幕', video: '的放映', photo: '的照片' }[kind], sub: kind === 'video' ? p.media.name : '', start: u ? 'mini' : 'hidden' });
+    n = makeWin({ key, media: true, kind, from: p.id, u, url: '', fr: v, name: p.name + { screen: '的屏幕', video: '的放映', photo: '的照片' }[kind], sub: kind === 'video' ? p.media.name : '', start: u ? 'mini' : 'hidden' }); v.volume = volMem.get(key) ?? 1;
     toast(`${p.name}开始${DOING[kind]}`);
   } else n.fr.srcObject = p.show;
   n.fr.play().catch(() => {}); drawTags();
@@ -383,7 +423,7 @@ function spot(u, by, wide) {
   const b = wrap.getBoundingClientRect(), W = by === 'Spotify' ? 420 : Math.min(wide ? 720 : 560, b.width * (wide ? .5 : .42)), H = by === 'Spotify' ? Math.min(434, b.height - 80) : Math.min(W * .74, b.height - 80);
   const keep = room.items.filter(o => o.url).map(o => { const r = rectOf(o); return { x: r.x - 8, y: r.y - 46, w: r.w + 16, h: r.h + 54, k: o.uid === u ? 6 : 4 }; });
   wins.forEach(w => w.mode === 'full' && keep.push({ x: w.el.offsetLeft, y: w.el.offsetTop, w: w.el.offsetWidth, h: w.el.offsetHeight, k: .8 }));
-  keep.push({ x: b.right - 270, y: b.bottom - 66, w: 270, h: 66, k: 3 }, { x: b.left, y: b.bottom - 62, w: 420, h: 62, k: 2 });
+  keep.push({ x: b.right - 270, y: b.bottom - 66, w: 270, h: 66, k: 3 }, { x: b.left + b.width / 2 - 270, y: b.bottom - 66, w: 540, h: 66, k: 2 });
   const o = byId(u), r = o ? rectOf(o) : b, cx = r.x + (r.w ?? r.width) / 2, cy = r.y + (r.h ?? r.height) / 2; let best = null;
   for (let i = 0; i <= 16; i++) for (let k = 0; k <= 10; k++) {
     const x = b.left + 16 + (b.width - W - 32) * i / 16, y = b.top + 14 + (b.height - H - 28) * k / 10;
@@ -400,7 +440,8 @@ function wake(n) { if (!n.media || !isFs(n)) return; n.el.classList.remove('idle
 function setMode(n, m) {
   if (m !== 'full' && isFs(n)) document.exitFullscreen();
   else if (n.mode === 'full' && m !== 'full' && n.el.offsetWidth) { n.box.w = n.el.offsetWidth; n.box.h = n.el.offsetHeight; }
-  n.mode = m; n.el.className = 'win ' + (m === 'hidden' ? 'gone' : m) + (n.media ? ' media' : '');
+  n.mode = m; n.el.className = 'win ' + (m === 'hidden' ? 'gone' : m) + (n.media ? ' media' : '') + (n.cards ? ' cards' : '');
+  if (n.cards) TABLE.show(m === 'hidden' ? null : m);
   if (n.from) { if (m === 'full' && !n.with) { n.with = n.from; setTimeout(() => { badges(); NET.repaint(); }); } n.fr.muted = !n.with; }
   if (n.media && m === 'full') n.fr.play?.().catch(() => {});
   if (m === 'full') {
@@ -431,12 +472,27 @@ function closeWin(n) {
   SYNC.detach(n);
   if (n.media && !n.from) { NET.stopShow(); n.end?.(); n.fr.onerror = null; n.fr.pause(); n.stream?.getTracks().forEach(t => { t.onended = null; t.stop(); }); n.fr.srcObject = null; if (n.src) { n.fr.removeAttribute('src'); n.fr.load(); URL.revokeObjectURL(n.src); } }
   if (n.from) n.fr.srcObject = null;
+  if (n.cards) TABLE.show(null);
   n.el.remove(); wins.delete(n.key); if (n.media) { drawTags(); shareUI(); } NET.stateSoon(); setTimeout(NET.repaint); if (cur === n) cur = null; dock(); place(); }
+/* 打开的网页列在左侧面板；YouTube、放映的视频、朋友共享的声音能单独调音量 */
+const volMem = new Map();
+function volOf(n) {
+  const keep = (k, f) => ({ v: volMem.get(k) ?? 1, set: v => { volMem.set(k, v); f(v); } });
+  if (n.media) {
+    if (n.kind === 'photo' || (!n.from && n.kind === 'screen')) return null;
+    const r = keep(n.key, v => { n.fr.volume = v; }); if (n.from && n.fr.muted) r.note = '缩小时静音，放大后有声音'; return r;
+  }
+  const k = n.sy?.kind;
+  if (k === 'yt') return keep(n.u, v => SYNC.volume(n, v));
+  if (k === 'sp') return { note: 'Spotify 播放器不能单独调音量，可以在播放器里暂停' };
+  if (n.by) return { note: '音量在播放器里调' };
+  return null;
+}
 function dock() {
-  $('dock').replaceChildren(...[...wins.values()].map(n => {
-    const o = byId(n.u), b = mk('button', 'btn' + (cur === n ? ' cur' : ''), (n.media ? n.name : o ? title(o) : '') + ({ full: '', mini: n.media ? '' : ' · 家具模式', hidden: ' · 已隐藏' })[n.mode]);
-    b.dataset.s = n.mode; b.onclick = () => setMode(n, 'full'); return b;
-  }), ...[...NET.peers.values()].filter(p => p.offer && !wins.has('m:' + p.id)).map(p => { const b = mk('button', 'btn offer', p.offer); b.onclick = () => p.b.click(); return b; }));
+  SIDE.wins([...wins.values()].map(n => {
+    const o = byId(n.u), v = volOf(n);
+    return { key: n.key, name: n.media ? n.name : o ? title(o) : n.name, state: { full: '', mini: n.media ? '在产品屏幕上' : '家具模式', hidden: '已隐藏' }[n.mode], cur: cur === n && n.mode === 'full', go: () => setMode(n, 'full'), vol: v?.set ? v : null, note: v?.note || '' };
+  }));
 }
 
 /* ---------- 指针：拖视角 / 点家具 / 编辑拖家具 ---------- */
@@ -529,7 +585,7 @@ $('pUrl').onchange = () => {
 };
 $('pUrl').oninput = () => { $('pErr').textContent = ''; badUrl = false; };
 [$('pUrl'), $('pName')].forEach(i => i.onkeydown = e => { if (e.key === 'Enter') i.blur(); });
-$('pOpen').onchange = () => { const o = byId(sel); change(() => o.open = $('pOpen').value); };
+$('pOpen').onchange = () => { const o = byId(sel); change(() => o.open = $('pOpen').value); drawTags(); };
 $('pTest').onclick = () => { const o = byId(sel); if (o?.url) window.open(o.url, '_blank', 'noopener'); };
 $('pUnlink').onclick = () => { const o = byId(sel); change(() => { delete o.url; }); panel(); };
 $('pFlip').onclick = () => { const o = byId(sel); change(() => o.f = -(o.f || 1)); };
@@ -575,7 +631,7 @@ function lib() {
 }
 $('libQ').oninput = lib;
 $('undo').onclick = () => { if (!hist.length) return; room = JSON.parse(hist.pop()); if (!byId(sel)) sel = null; draw(); panel(); state(); };
-$('resetRoom').onclick = async () => { if (await ask('把家具、铺装和链接都恢复成默认？保存前可以撤销。', '恢复默认') === 'yes') { sel = null; change(() => room = { ...fresh(), v: 2, r: 2 }); panel(); } };
+$('resetRoom').onclick = async () => { if (await ask('把家具、铺装和链接都恢复成默认？保存前可以撤销。', '恢复默认') === 'yes') { sel = null; change(() => room = freshRoom()); panel(); } };
 /* 云端保存：先存本机，再传服务器；别的设备存过更新的就先问 */
 let rev = 0, sync = Promise.resolve();
 const CK = () => 'kairos-room-' + ACCT.me.id, cache = d => store(CK(), JSON.stringify({ room: saved, rev, dirty: d }));
@@ -627,7 +683,7 @@ let tt; function toast(s) { $('toast').textContent = s; $('toast').classList.add
 function go(v) {
   view = v; document.body.dataset.view = v; sel = null; hoverU(null);
   $('menu').hidden = true;
-  if (v === 'home') { V.z = 1; [...wins.values()].forEach(closeWin); if (NET.inRoom()) NET.leave(); $('homeNote').textContent = NET.urlRoom() ? '你打开的是共享房间的链接，进入后会看到正在房间里的人。' : '演示版：房间改动只保存在这台电脑的浏览器里。'; homeNote(); }
+  if (v === 'home') { V.z = 1; [...wins.values()].forEach(closeWin); TABLE.reset(); if (NET.inRoom()) NET.leave(); $('homeNote').textContent = NET.urlRoom() ? '你打开的是共享房间的链接，进入后会看到正在房间里的人。' : '演示版：房间改动只保存在这台电脑的浏览器里。'; homeNote(); }
   document.body.classList.remove('picked', 'roomset'); if (v === 'edit') { hist = []; lib(); panel(); state(); }
   if (v === 'room') {   // 绑定改过或删掉的，关掉旧窗口
     [...wins.values()].forEach(n => { if (n.media) { if (n.u && !byId(n.u)) setMode(n, 'full'); return; } const o = byId(n.u); if (o?.url && o.open !== 'tab' && n.url === o.url && n.home !== o.url) { n.home = o.url; reopen(n, o.url); }
@@ -672,20 +728,21 @@ function safeRoom(d) {
     if (DEF[o.id].custom && o.w != null) n.w = ACCT.clampW(o.w, ...DEF[o.id].px);
     if (typeof o.name === 'string' && o.name) n.name = o.name.slice(0, 16);
     if (typeof o.url === 'string') { const u = normUrl(o.url.slice(0, 2000)); if (u.url) { n.url = u.url; n.open = o.open === 'tab' ? 'tab' : 'embed'; } }
+    if (o.open === 'cards') n.open = 'cards';
     return n;
   });
-  return { items, floors: pick(d?.floors, k => k in K.rooms), walls: pick(d?.walls, k => /^[012]$/.test(k)), v: 2, r: 2 };
+  return cardsDefault({ items, floors: pick(d?.floors, k => k in K.rooms), walls: pick(d?.walls, k => /^[012]$/.test(k)), v: 2, r: Math.min(6, Math.max(2, d?.r | 0)) });
 }
 function swapRoom(r) { room = r; saved = copy(room); hist = []; if (view !== 'home') go('room'); else draw(); NET.repaint(); }
 NET.init({
-  name: () => nick, dock, using, toast, joinUse, watchMedia, peersChanged: () => { badges(); NET.status(); CAMS.refresh(); },
+  name: () => nick, dock, using, toast, joinUse, watchMedia, peersChanged: () => { badges(); NET.status(); CAMS.refresh(); SIDE.refresh(); TABLE.peersChanged(); },
   screen: (x, y) => screenAt(x, y), itemName: u => { const o = byId(u); return o?.url ? title(o) : ''; },
   alreadyWith: (id, p) => [...wins.values()].some(n => n.with === id && (p.media ? n.media && n.mode === 'full' : n.u === p.using?.u)),
-  mediaLive, sync: m => SYNC.onMsg(m), safeUrl: u => { if (typeof u !== 'string' || u.length > 2000) return ''; const r = normUrl(u); return r.err || isLocal(r.url) ? '' : r.url; },
-  roomData: () => ({ items: saved.items, floors: saved.floors, walls: saved.walls, defs: [...new Set(saved.items.map(o => o.id))].map(i => DEF[i]).filter(d => d?.custom).map(d => ({ id: d.fid, path: d.path, layer: d.layer, name: d.name, px_w: d.px[0], px_h: d.px[1], w: d.w })) }),
+  mediaLive, sync: m => SYNC.onMsg(m), game: (d, from) => TABLE.got(d, from), safeUrl: u => { if (typeof u !== 'string' || u.length > 2000) return ''; const r = normUrl(u); return r.err || isLocal(r.url) ? '' : r.url; },
+  roomData: () => ({ items: saved.items, floors: saved.floors, walls: saved.walls, r: saved.r, defs: [...new Set(saved.items.map(o => o.id))].map(i => DEF[i]).filter(d => d?.custom).map(d => ({ id: d.fid, path: d.path, layer: d.layer, name: d.name, px_w: d.px[0], px_h: d.px[1], w: d.w })) }),
   canOnline: () => ACCT.pro(),
   applyRoom: d => swapRoom(safeRoom(d)),
-  roleChanged: mine => { $('toEdit').hidden = !mine; if (!mine && !own) { own = copy(room); swapRoom({ ...fresh(), v: 2, r: 2 }); } else if (mine && own) { const o = own; own = null; swapRoom(o); } },
+  roleChanged: mine => { $('toEdit').hidden = !mine; if (!mine && !own) { own = copy(room); swapRoom(freshRoom()); } else if (mine && own) { const o = own; own = null; swapRoom(o); } },
   mediaEnded: id => { const w = wins.get('m:' + id); if (w) { closeWin(w); toast(`${w.name}结束了`); } },
   partnerMoved: endWith,
   full: () => { go('home'); $('homeNote').textContent = '这个房间已经满 4 人了，稍后再试。'; toast('房间已满'); },
@@ -701,7 +758,9 @@ go('home');
 
 CAMS.init({ name: () => nick, micOn: () => !!NET.micTrack(), micTrack: () => NET.micTrack() });
 { const c = ME.hooks.cam, f = ME.hooks.face; ME.hooks.cam = () => { c?.(); CAMS.refresh(); }; ME.hooks.face = () => { f?.(); CAMS.refresh(); }; }
-$('micBtn').addEventListener('click', () => setTimeout(CAMS.refresh, 600));
+$('micBtn').addEventListener('click', () => setTimeout(() => { CAMS.refresh(); SIDE.refresh(); }, 600));
+SIDE.init({ name: () => nick, micOn: () => !!NET.micTrack() });
+TABLE.init({ name: () => nick, toast, changed: drawTags, cam: id => { if (id === 'me') return ME.camTrack() || null; const p = NET.peers.get(id); return p && p.cam && p.on && p.stream?.getVideoTracks().length ? p.stream : null; } });
 
 /* ---------- 账号 ---------- */
 const OWN = 'kairos-owner', MARK = 'kairos-uid', wipe = k => { try { localStorage.removeItem(k); } catch {} };
@@ -711,7 +770,7 @@ ACCT.init({
   async login(me) {
     me.furniture.forEach(f => addDef(f)); const first = !load(MARK); let legacy = toured && JSON.stringify(room) !== tour0 ? copy(room) : null; toured = false; try { const t = JSON.parse(load('kairos-tour')); if (!legacy && t?.items) legacy = t; } catch {} wipe('kairos-tour');
     if (first && load(KEY)) legacy = copy(room);   // 这台电脑上没账号时布置过的房间，带进新账号
-    rev = me.rev; let r = me.room ? safeRoom(me.room) : legacy ? safeRoom(legacy) : { ...fresh(), v: 2, r: 2 };
+    rev = me.rev; let r = me.room ? safeRoom(me.room) : legacy ? safeRoom(legacy) : freshRoom();
     let c = null; try { c = JSON.parse(load('kairos-room-' + me.id)); } catch {}
     let push = !me.room && !!legacy;
     if (c?.dirty && c.room) {   // 上次断网没传上去的
@@ -724,7 +783,7 @@ ACCT.init({
     store(MARK, me.id); $('nick').value = me.nick || load(NICK) || ''; if (me.nick || me.face) ME.setFace(me.face);
     if (push) await cloud(copy(saved)); else cache(false);
   },
-  logout() { wipe('kairos-tour'); if (view !== 'home') { saved = copy(room); go('home'); } wipe(OWN); wipe(NICK); $('nick').value = ''; K.items.length && Object.keys(DEF).forEach(k => DEF[k].custom && delete DEF[k]); room = { ...fresh(), v: 2, r: 2 }; saved = copy(room); hist = []; own = null; tour0 = ''; draw(); },
+  logout() { wipe('kairos-tour'); if (view !== 'home') { saved = copy(room); go('home'); } wipe(OWN); wipe(NICK); $('nick').value = ''; K.items.length && Object.keys(DEF).forEach(k => DEF[k].custom && delete DEF[k]); room = freshRoom(); saved = copy(room); hist = []; own = null; tour0 = ''; draw(); },
   furniture(f, isNew) { const id = addDef(f); lib(); draw(); if (isNew) { tab = 'mine'; lib(); put(id); toast('已放进我的家具，拖动可换位置'); } else { panel(); toast('已修改'); if (saved.items.some(o => o.id === id)) NET.pushRoom(); } },
 });
 })();

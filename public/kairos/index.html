@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>共此刻 KAIROS</title>
-<link rel="stylesheet" href="assets/style.css?v=11301930">
+<link rel="stylesheet" href="assets/style.css?v=12252153">
 </head>
 <body data-view="home">
 
@@ -40,14 +40,21 @@
   <div id="tags"></div>
   <div id="peers"></div>
   <div id="me"><div id="meFace"></div><video id="meCam" autoplay muted playsinline hidden></video><span id="meName"></span></div>
-  <div id="ctl"><button class="btn" id="camBtn" aria-pressed="false">打开摄像头</button><button class="btn" id="micBtn" aria-pressed="false" hidden>打开麦克风</button><button class="btn primary" id="fixBtn" hidden>重新连接</button><button class="btn" id="showBtn">共享</button><input id="showFile" type="file" accept="video/*" hidden><input id="showPics" type="file" accept="image/*" multiple hidden><button class="btn" id="camsBtn" aria-pressed="false">成员画面</button><button class="btn" id="faceBtn" aria-expanded="false">换头像</button><div id="facePop" hidden></div></div>
+  <div id="ctl"><button class="btn" id="micBtn" aria-pressed="false" hidden>打开麦克风</button><button class="btn" id="camBtn" aria-pressed="false">打开摄像头</button><button class="btn primary" id="fixBtn" hidden>重新连接</button><button class="btn" id="showBtn">共享</button><input id="showFile" type="file" accept="video/*" hidden><input id="showPics" type="file" accept="image/*" multiple hidden><button class="btn" id="camsBtn" aria-pressed="false">成员画面</button><button class="btn narrow" id="sideBtn" aria-pressed="false">面板</button></div>
   <div id="zoom">
     <button class="btn" id="zo" aria-label="缩小">－</button><span id="zv"></span><button class="btn" id="zi" aria-label="放大">＋</button><button class="btn" id="zf">看全屋</button>
   </div>
   <div id="spot" hidden><video id="spotV" autoplay muted playsinline></video><div id="spotF"></div><div class="sh"><b id="spotN"></b><span class="grow"></span><button class="btn" id="spotAuto" aria-pressed="false">跟随说话的人</button><button class="btn" id="spotFull">全屏</button><button class="btn" id="spotClose">回到房间</button></div></div>
   <div id="menu" role="menu" hidden></div>
-  <div id="dock" aria-label="已打开的网页"></div>
 </main>
+
+<aside id="side" aria-label="房间面板">
+  <div class="chd"><b>房间</b><span class="grow"></span><button class="btn" id="sideClose">收起</button></div>
+  <section class="sg"><h3>在场的人 <span id="sideN"></span></h3><div id="ppl"></div></section>
+  <section class="sg"><h3>打开的网页</h3><div id="playing"></div><p class="hint" id="playEmpty">点房间里带标签的家具，网页会出现在这里。</p></section>
+  <section class="sg"><h3>我的头像</h3><button class="btn" id="faceBtn" aria-expanded="false">换头像</button><div id="facePop" hidden></div></section>
+</aside>
+<button class="btn" id="sideOpen" hidden>展开面板</button>
 
 <aside id="cams" aria-label="成员画面"><div class="chd"><b>成员画面</b><span id="camN"></span><span class="grow"></span><button class="btn" id="camClose">收起</button></div><div id="camList"></div><p class="hint">点一个人放大，双击全屏。</p></aside>
 <aside id="props" aria-label="属性">
@@ -60,7 +67,7 @@
     <p class="err" id="pErr" role="alert"></p>
     <p class="hint" id="pTipB" style="margin:0"></p>
     <label>展示方式
-      <select id="pOpen"><option value="embed">在房间里打开</option><option value="tab">新标签页打开</option></select>
+      <select id="pOpen"><option value="embed">在房间里打开</option><option value="tab">新标签页打开</option><option value="cards">当牌桌（一起打牌）</option></select>
     </label>
     <p class="hint">有些网站不允许嵌入，会显示空白，这时改用新标签页。</p>
     <div class="row"><button class="btn" id="pTest">预览链接</button><button class="btn" id="pUnlink">解除绑定</button></div>
@@ -124,14 +131,17 @@
 <div id="toast" role="status"></div>
 <dialog id="ask"><p id="askT"></p><div class="row"><button class="btn" id="askNo">取消</button><button class="btn" id="askMid"></button><button class="btn primary" id="askYes"></button></div></dialog>
 
-<script src="assets/i18n.js?v=11301930"></script>
-<script src="assets/data.js?v=11301930"></script>
-<script src="assets/me.js?v=11301930"></script>
-<script src="assets/net-config.js?v=11301930"></script>
-<script src="assets/acct.js?v=11301930"></script>
-<script src="assets/net.js?v=11301930"></script>
-<script src="assets/sync.js?v=11301930"></script>
-<script src="assets/cams.js?v=11301930"></script>
-<script src="assets/app.js?v=11301930"></script>
+<script src="assets/i18n.js?v=12252153"></script>
+<script src="assets/data.js?v=12252153"></script>
+<script src="assets/me.js?v=12252153"></script>
+<script src="assets/net-config.js?v=12252153"></script>
+<script src="assets/acct.js?v=12252153"></script>
+<script src="assets/net.js?v=12252153"></script>
+<script src="assets/sync.js?v=12252153"></script>
+<script src="assets/cams.js?v=12252153"></script>
+<script src="assets/side.js?v=12252153"></script>
+<script src="assets/cards.js?v=12252153"></script>
+<script src="assets/table.js?v=12252153"></script>
+<script src="assets/app.js?v=12252153"></script>
 </body>
 </html>

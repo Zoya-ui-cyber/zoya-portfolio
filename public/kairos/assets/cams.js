@@ -49,9 +49,9 @@ function listen(id, stream) {
   try { ac ||= new AudioContext(); const a = ac.createAnalyser(); a.fftSize = 512; ac.createMediaStreamSource(stream).connect(a); level.set(id, { s: stream, a, d: new Uint8Array(a.fftSize) }); } catch {}
 }
 setInterval(() => {
-  if (!on || !api) return; if (ac?.state === 'suspended') ac.resume().catch(() => {}); let loud = null, top = 0; const t = performance.now();
+  if (!api || !(on || document.body.classList.contains('side') || document.body.classList.contains('carding'))) return; if (ac?.state === 'suspended') ac.resume().catch(() => {}); let loud = null, top = 0; const t = performance.now();
   level.forEach((x, id) => { x.a.getByteTimeDomainData(x.d); let s = 0; for (const v of x.d) s += (v - 128) ** 2; const r = Math.sqrt(s / x.d.length); if (r > 4) { talk.set(id, t); if (r > top && id !== 'me') { top = r; loud = id; } } });
-  tiles.forEach((x, id) => x.el.classList.toggle('talk', t - (talk.get(id) || 0) < 700));
+  tiles.forEach((x, id) => x.el.classList.toggle('talk', t - (talk.get(id) || 0) < 700)); window.SIDE?.talk(id => t - (talk.get(id) || 0) < 700); window.TABLE?.talk?.(id => t - (talk.get(id) || 0) < 700);
   if (auto && loud && loud !== spot && t - (auto.t || 0) > 2500) { auto.t = t; show(loud); }
 }, 150);
 function toggle(v) { on = v ?? !on; try { localStorage.setItem(KEY, on ? '1' : '0'); } catch {} document.body.classList.toggle('cams', on); $('camsBtn').setAttribute('aria-pressed', on); if (!on) show(null); refresh(); }
