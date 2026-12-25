@@ -26,9 +26,11 @@ const cardEl = id => isU() ? UNO.face(id) : CARDS.face(id, V.cfg.lv);
 let unoCall = false, colPick = false, unoSeen = '', hintI = 0;
 /* 快捷语：只能选固定的话，发给房间里每个人，在说话人的座位上冒个气泡 */
 const SAYS = ['快点快点，等得花都谢了', '好牌！', '这把稳了', '手滑了，不好意思', '我想想…', '别走，决战到天亮', '厉害厉害', '再来一局！', '哈哈哈哈', '你是机器人吗'];
-let sayOpen = false, lastSay = 0; const says = new Map();
+/* 机器人专用的几句（故意挑衅），排在 SAYS 后面，面板里不显示 */
+const BSAYS = ['就这？', '炸！服不服', '接好了～', 'Uno！就剩一张咯', '这把我赢定了', '你确定要出这张？', '我在等你哦'], ALLSAY = [...SAYS, ...BSAYS], BS = k => SAYS.length + k;
+let sayOpen = false, lastSay = 0, botSaid = 0, idleT = 0; const says = new Map();
 function sayShow(id, k) {
-  const t = SAYS[k]; if (!t) return; says.set(id, { t, until: Date.now() + 3200 }); sfx('pick');
+  const t = ALLSAY[k]; if (!t) return; says.set(id, { t, until: Date.now() + 3200 }); sfx('pick');
   if (!V?.seats.some(x => x && x.id === id)) api.toast(`${id === myId() ? '我' : nameOf(id)}：${t}`);
   render(); setTimeout(() => { const v = says.get(id); if (v && v.until <= Date.now()) { says.delete(id); render(); } }, 3300);
 }
@@ -134,8 +136,33 @@ function newBot() {
   return { id: 'bot-' + rid(), name: '机器人' + nm, face: pick(6), bot: 1 };
 }
 /* 轮到机器人（或要它进贡、还贡）就等一会儿替它出；新一局先等发牌动画放完 */
+/* 机器人说话：裁判替它发；最多 6 秒一句 */
+function botSay(id, list, p = 1) {
+  if (!id || Date.now() - botSaid < 6000 || Math.random() > p) return; botSaid = Date.now();
+  const k = list[pick(list.length)]; NET.game({ t: 'say', k, b: id }); sayShow(id, k);
+}
+function botReact(s, d, x) {
+  const id = x.id, h = S.hands[s] || [];
+  if (S.mode === 'uno') {
+    if (d.t !== 'play') return; const v = UNO.info(d.c).v;
+    if (!h.length) return botSay(id, [BS(4), BS(0), 8]);
+    if (h.length === 1) return botSay(id, [BS(3)], .8);
+    if (v === 'd2' || v === 'w4') return botSay(id, [BS(2), BS(0), 8], .6);
+  } else {
+    if (d.t !== 'play') return;
+    if (!h.length && S.done[0] === s) return botSay(id, [BS(4), BS(0), 2], .8);
+    if (S.top && S.top.seat === s && S.top.combo?.bomb) return botSay(id, [BS(1), BS(0), 8], .6);
+  }
+  botSay(id, [BS(0), BS(5), 2, 8, 1], .07);
+}
+/* 真人想太久：随便一个机器人催一下 */
+function idleWatch() {
+  clearTimeout(idleT); if (!iAmRef() || !S || S.phase !== 'play' || S.turn < 0) return;
+  const t = S.seats[S.turn]; if (!t || t.bot) return; const key = S.gid + ':' + S.hist.length;
+  idleT = setTimeout(() => { if (!iAmRef() || !S || S.gid + ':' + S.hist.length !== key) return; const bots = S.seats.filter(x => x && x.bot); if (bots.length) botSay(bots[pick(bots.length)].id, [0, BS(6)]); }, 15000 + pick(5000));
+}
 function botPlan() {
-  clearTimeout(botT); botT = 0; if (!iAmRef() || !S || !window.BOT) return;
+  clearTimeout(botT); botT = 0; idleWatch(); if (!iAmRef() || !S || !window.BOT) return;
   if (S.gid !== botGid) { botGid = S.gid; botWait = LIVE.includes(S.phase) ? Date.now() + 4600 : 0; }
   const dec = S.mode === 'uno' ? UNO.decide : BOT.decide, s = S.seats.findIndex(x => x && x.bot && dec(viewFor(x.id)));
   if (s < 0) return;
@@ -143,7 +170,7 @@ function botPlan() {
   botT = setTimeout(() => {
     botT = 0; const x = S && S.seats[s]; if (!iAmRef() || !x || !x.bot) return;
     const d = dec(viewFor(x.id)); if (!d) return botPlan();
-    botBad = false; const g = pushN; act(d, x.id);
+    botBad = false; const g = pushN; act(d, x.id); if (pushN !== g && !botBad) botReact(s, d, x);
     if (botBad || pushN === g) {   // 万一出错：能不出就不出，否则出最小的一张
       botBad = false; if (S.mode === 'uno') act(S.u?.drawn != null ? { t: 'pass' } : { t: 'draw' }, x.id); else act(S.top && S.top.seat !== s ? { t: 'pass' } : { t: 'play', c: [CARDS.sortPower(S.hands[s], S.cfg.lv)[0]] }, x.id);
       if (pushN === g) setTimeout(botPlan, 2500);
@@ -237,7 +264,7 @@ function okView(v) {
 }
 function got(d, from) {
   if (!d || typeof d.t !== 'string' || !api) return;
-  if (d.t === 'say') { if (Number.isInteger(d.k) && from !== myId()) sayShow(from, d.k); return; }
+  if (d.t === 'say') { if (!Number.isInteger(d.k) || from === myId()) return; if (d.b) { if (from === refId && isBot(d.b)) sayShow(d.b, d.k); } else if (d.k < SAYS.length) sayShow(from, d.k); return; }
   if (d.t === 'view') {
     if (!okView(d.v) || from === myId()) return;
     if (iAmRef()) { if (beatsV(viewFor(myId()), d.v, myId(), from) > 0) { NET.game({ t: 'view', v: viewFor(from) }, from); return; } S = null; api.toast(`牌桌改由${d.v.refName || '朋友'}当裁判`); }
