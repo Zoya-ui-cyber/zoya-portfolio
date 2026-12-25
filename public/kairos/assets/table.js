@@ -476,11 +476,14 @@ function drawHand() {
 function layoutHand() {
   if (!shown || !ui.hand) return;
   const cs = [...ui.hand.querySelectorAll('.pk')]; if (!cs.length) return;
-  const W = ui.hand.clientWidth, cw = cs[0].offsetWidth || 64, L = cs.length;
-  const step = L > 1 ? Math.min(cw * .6, (W - cw - 8) / (L - 1)) : 0, x0 = Math.max(4, (W - cw - step * (L - 1)) / 2);
-  lay = { x0, step, cw }; const pos = new Map(order.map((id, i) => [id, i]));
+  const W = ui.hand.clientWidth, cw = cs[0].offsetWidth || 64, ch = cs[0].offsetHeight || 94, L = cs.length;
+  /* 牌太挤（多半是手机上打掼蛋）就分两行：前一半在上排，露出上半截的点数 */
+  const two = L >= 12 && (W - cw - 8) / (L - 1) < cw * .36, per = two ? Math.ceil(L / 2) : L, up = Math.round(ch * .52);
+  ui.hand.classList.toggle('two', two); ui.hand.style.setProperty('--up', up + 'px');
+  const step = per > 1 ? Math.min(cw * .6, (W - cw - 8) / (per - 1)) : 0, x0 = Math.max(4, (W - cw - step * (per - 1)) / 2);
+  lay = { x0, step, cw, ch, per, two, up }; const pos = new Map(order.map((id, i) => [id, i]));
   const last = drag?.moved ? Math.max(...drag.g.map(id => pos.get(id) ?? -1)) : Infinity;   // 拖动时右边的牌让开一点，像 hover 一样
-  cs.forEach((e, k) => { const i = pos.get(+e.dataset.id) ?? k; e.style.left = x0 + i * step + 'px'; e.style.zIndex = i + 1; e.classList.toggle('pushr', i > last); });
+  cs.forEach((e, k) => { const i = pos.get(+e.dataset.id) ?? k, top = two && i < per, j = two && !top ? i - per : i; e.style.left = x0 + j * step + 'px'; e.style.bottom = top ? 4 + up + 'px' : ''; e.style.zIndex = i + 1; e.classList.toggle('pushr', i > last && (!two || (i < per) === (last < per))); });
 }
 const picked = () => order.filter(x => sel.has(x));
 /* 出牌区：只在轮到自己时出现；掼蛋里实时显示选中的是什么牌型 */
@@ -554,7 +557,8 @@ function handInput() {
     if (!drag) return;
     if (!drag.moved) { if (Math.abs(e.clientX - drag.x) < 10) return; drag.moved = true; drag.g = sel.has(drag.id) ? picked() : [drag.id]; h.classList.add('dragging'); h.querySelectorAll('.pk').forEach(e => e.classList.toggle('drag', drag.g.includes(+e.dataset.id))); layoutHand(); }
     const rest = order.filter(x => !drag.g.includes(x)), r = h.getBoundingClientRect();
-    const k = Math.max(0, Math.min(rest.length, Math.round((e.clientX - r.left - lay.x0 - lay.cw / 2) / (lay.step || 1)) - (drag.g.length - 1) / 2 | 0));
+    const col = Math.round((e.clientX - r.left - lay.x0 - lay.cw / 2) / (lay.step || 1)) - (drag.g.length - 1) / 2 | 0, row = lay.two && e.clientY < r.bottom - 4 - lay.ch ? 0 : 1;
+    const k = Math.max(0, Math.min(rest.length, lay.two ? (row ? lay.per + col : Math.min(col, lay.per - 1)) : col));
     const next = [...rest.slice(0, k), ...drag.g, ...rest.slice(k)]; if (next.join() !== order.join()) { order = next; layoutHand(); }   // 只挪位置，牌会滑过去，不重画
   };
   h.onpointerup = h.onpointercancel = e => {
@@ -645,7 +649,7 @@ async function dealShow(v) {
     if (!alive()) return;
     let tx, ty, sc = .42, idx = -1;
     if (st === v.you) {
-      idx = mineSent++; const h = rel(ui.hand); tx = h.x + lay.x0 + idx * lay.step; ty = h.y + h.h - 4 - ch; sc = 1;
+      idx = mineSent++; const he = ui.hand.querySelectorAll('.pk')[idx]; if (he) { const q = rel(he); tx = q.x; ty = q.y; } else { const h = rel(ui.hand); tx = h.x + lay.x0 + idx * lay.step; ty = h.y + h.h - 4 - ch; } sc = 1;
     } else {
       const a = seatEls.get(V.seats[st]?.id)?.querySelector('.av'); if (!a) { D.got[st]++; continue; }
       const r2 = rel(a); tx = r2.x + r2.w / 2 - cw / 2; ty = r2.y + r2.h / 2 - ch / 2;

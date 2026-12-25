@@ -428,3 +428,4 @@ body{--sw:0px}[data-view=room].side{--lw:0px}
 .kcenter.ku{top:calc(50% + 34px)}
 .hand .pk.uk.dim{filter:saturate(.5);opacity:.62}
 .seat.off.turn .vid{filter:none;opacity:.8}
+.hand.two{height:calc(122px + var(--up,48px))}@media(max-width:720px){.hand.two{height:calc(96px + var(--up,38px))}}
