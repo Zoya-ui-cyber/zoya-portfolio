@@ -1,7 +1,7 @@
-/* 2–4 人联机：Supabase Realtime 只做进房与牵线，画面、声音、位置走浏览器直连 */
+/* 2–6 人联机：Supabase Realtime 只做进房与牵线，画面、声音、位置走浏览器直连 */
 window.NET = (() => {
 'use strict';
-const $ = id => document.getElementById(id), MAX = 4, OWN = 'kairos-owner';
+const $ = id => document.getElementById(id), MAX = 6, OWN = 'kairos-owner';
 const cfg = window.KAIROS_NET || {};
 let ICE = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.miwifi.com:3478', 'stun:stun.l.google.com:19302'] }, ...(cfg.turn || [])];
 const STUN = ICE; let iceEnd = 0;
@@ -97,7 +97,7 @@ async function gotRoom(m) {
 
 /* ---------- 进出房间 ---------- */
 let libP = null;
-const lib = () => window.supabase ? Promise.resolve() : libP ||= new Promise((ok, no) => { const s = mk('script'); s.src = 'assets/supabase.js?v=12252153'; s.onload = ok; s.onerror = () => { libP = null; no(); }; document.head.append(s); });
+const lib = () => window.supabase ? Promise.resolve() : libP ||= new Promise((ok, no) => { const s = mk('script'); s.src = 'assets/supabase.js?v=12252238'; s.onload = ok; s.onerror = () => { libP = null; no(); }; document.head.append(s); });
 async function join(id) {
   if (!api.canOnline()) return api.toast('联机需要高级账号');
   const my = ++token; rid = id; rev = 0; tries = 0; status('正在连接…');

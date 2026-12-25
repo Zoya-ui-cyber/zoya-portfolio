@@ -385,3 +385,46 @@ body{--sw:0px}[data-view=room].side{--lw:0px}
 .krtr{flex-direction:column;align-items:flex-start;gap:10px}.krtr .kchip{background:var(--white);border:1.5px solid var(--ink);color:var(--ink)}.krtr .pk{width:44px;height:62px;font-size:14px;border-radius:6px}.krtr .pk .cs{font-size:1.4em;right:4px;bottom:4px}
 .krnote{font-size:12px;color:var(--soft)}
 @media(max-width:820px){.krb{padding:4px 12px 30px}.krset{gap:12px 16px;padding:10px}.krh{padding:8px 10px}}
+/* ===== Uno：牌面是剪纸拼贴——彩纸底、斜着贴一块奶油色纸片、描边和纸片错开一点 ===== */
+.pk.uk{--uc:#3A2415;background:var(--uc) repeating-linear-gradient(-35deg,#FFFFFF12 0 2px,transparent 2px 8px);border:1.5px solid #3A2415;color:#FFFDF6;font-family:"Arial Black","Microsoft YaHei",sans-serif;overflow:hidden}
+.pk.u0{--uc:#E8662A}.pk.u1{--uc:#F5BE34}.pk.u2{--uc:#7FA83A}.pk.u3{--uc:#3E63A8}.pk.uw{--uc:#3A2415}
+.pk.uk .uc{position:absolute;z-index:2;left:.28em;top:.22em;font-size:.82em;font-weight:900;line-height:1;text-shadow:1px 1px 0 #3A2415}
+.pk.uk .uc.ur{left:auto;top:auto;right:.28em;bottom:.22em;transform:rotate(180deg)}
+.pk.uk .uc svg{display:block;width:.95em;height:.95em;filter:drop-shadow(1px 1px 0 #3A2415)}
+.pk.u1 .uc{color:#3A2415;text-shadow:none}.pk.u1 .uc svg{filter:none}
+.pk.uk .ub{position:absolute;left:12%;right:12%;top:18%;bottom:18%;display:flex;align-items:center;justify-content:center;background:#FFF8E8;border-radius:52% 48% 44% 56%/58% 50% 50% 42%;transform:rotate(-14deg)}
+.pk.uk .ub::before{content:"";position:absolute;inset:0;border:1.5px solid #3A2415;border-radius:inherit;transform:translate(2px,2px);pointer-events:none}
+.pk.uk .ub b{position:relative;transform:rotate(14deg);color:var(--uc);font-size:1.85em;font-weight:900;line-height:1;-webkit-text-stroke:1.3px #3A2415;paint-order:stroke fill}
+.pk.uk.ua .ub b{font-size:1.5em}
+.pk.uk .ub b svg{display:block;width:1.35em;height:1.35em;filter:drop-shadow(1px 1px 0 #3A2415)}
+.pk.uw .ub{background:conic-gradient(from 25deg,#E8662A 0 25%,#F5BE34 0 50%,#7FA83A 0 75%,#3E63A8 0)}
+.pk.uw .ub b{color:#FFFDF6}
+.pk.uk.uback{background:#6B431F repeating-linear-gradient(-35deg,#FFFFFF10 0 2px,transparent 2px 8px)}
+.pk.uback i{position:absolute;width:44%;height:31%;border:1.5px solid #3A2415;border-radius:55% 45% 50% 50%/50% 55% 45% 50%}
+.pk.uback i:nth-child(1){left:12%;top:20%;background:#E8662A;transform:rotate(-12deg)}.pk.uback i:nth-child(2){right:10%;top:28%;background:#F5BE34;transform:rotate(9deg)}
+.pk.uback i:nth-child(3){left:18%;bottom:22%;background:#7FA83A;transform:rotate(7deg)}.pk.uback i:nth-child(4){right:14%;bottom:16%;background:#3E63A8;transform:rotate(-8deg)}
+.seat.su .cnt{background:radial-gradient(circle at 34% 38%,#E8662A 0 20%,transparent 21%),radial-gradient(circle at 66% 64%,#3E63A8 0 20%,transparent 21%) #6B431F}
+.rk.uno1{background:var(--orange2);color:#fff}
+.uslot.btn{position:absolute;z-index:2;transform:translate(-50%,-50%);width:30px;height:30px;padding:0;border:2px dashed #3A241566;border-radius:50%;background:#FFFFFF8C;color:var(--soft);font:bold 18px/1 sans-serif;opacity:.75}
+.uslot.btn:hover,.uslot.btn:focus-visible{opacity:1;background:var(--white);border-color:var(--ink);color:var(--ink)}
+.utable{display:flex;align-items:center;gap:26px;pointer-events:auto}
+.upile{position:relative;padding:0;border:0;background:none;cursor:pointer;transition:transform .14s}
+.upile:not(:disabled):hover{transform:translateY(-6px)}.upile:disabled{cursor:default}
+.upile .pk{box-shadow:2px 2px 0 #6B431F,4px 4px 0 #3A2415}
+.upile .un{position:absolute;left:50%;bottom:-24px;transform:translateX(-50%);font-size:12px;color:var(--soft)}
+.upile:not(:disabled) .pk{outline:3px solid var(--yellow);outline-offset:3px}
+.udisc{position:relative;width:66px;height:94px}
+.udisc .pk{position:absolute;left:0;top:0;transform:rotate(var(--r,0deg))}
+.udisc .pk.land{animation:kland .34s cubic-bezier(.2,.8,.3,1)}
+.uinfo{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:14px}
+.ucol,.udir,.upend{display:inline-flex;align-items:center;gap:5px;font-size:13px;line-height:1;padding:5px 10px;border-radius:999px;background:#FFFFFFB3}
+.upend{background:var(--orange2);color:#fff;font-weight:bold}
+.udot{display:inline-block;width:12px;height:12px;border-radius:50%;border:1.5px solid #3A2415;flex:none}
+.kact .btn.uno{background:var(--yellow);font-weight:bold}.kact .btn.uno.on{background:var(--orange2);color:#fff}
+.kact .btn.ucolb{display:inline-flex;align-items:center;gap:6px;min-width:0}
+.pc.upc{gap:6px}.pc.upc .pk{margin-left:0}
+@media(max-width:720px){.udisc{width:50px;height:72px}.utable{gap:18px}}
+@media(prefers-reduced-motion:reduce){.udisc .pk.land{animation:none}}
+.kcenter.ku{top:calc(50% + 34px)}
+.hand .pk.uk.dim{filter:saturate(.5);opacity:.62}
+.seat.off.turn .vid{filter:none;opacity:.8}

@@ -745,7 +745,7 @@ NET.init({
   roleChanged: mine => { $('toEdit').hidden = !mine; if (!mine && !own) { own = copy(room); swapRoom(freshRoom()); } else if (mine && own) { const o = own; own = null; swapRoom(o); } },
   mediaEnded: id => { const w = wins.get('m:' + id); if (w) { closeWin(w); toast(`${w.name}结束了`); } },
   partnerMoved: endWith,
-  full: () => { go('home'); $('homeNote').textContent = '这个房间已经满 4 人了，稍后再试。'; toast('房间已满'); },
+  full: () => { go('home'); $('homeNote').textContent = '这个房间已经满 6 人了，稍后再试。'; toast('房间已满'); },
 });
 const screenAt = (x, y) => { const m = svg.getScreenCTM(), b = wrap.getBoundingClientRect(), q = new DOMPoint((x + MX) * S, (y + MY) * S).matrixTransform(m); return { x: q.x - b.left, y: q.y - b.top, m: m.a * S }; };
 window.ME.init({
