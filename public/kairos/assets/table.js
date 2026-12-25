@@ -230,10 +230,23 @@ function got(d, from) {
     refId = from; clearTimeout(waitT); apply(d.v); return;
   }
   if (d.t === 'err') { if (from === refId && typeof d.m === 'string') api.toast(d.m.slice(0, 60)); return; }
+  if (d.t === 'ref') {   // 裁判换人：新裁判收到整桌状态接着当，其他人改认新裁判
+    if (from !== refId || typeof d.id !== 'string') return;
+    if (d.id === myId()) { if (!valid(d.s)) return; refId = myId(); S = { ...d.s, hist: [] }; api.toast('你现在是裁判'); push(); }
+    else { refId = d.id; api.toast(`${nameOf(d.id)}现在是裁判`); render(); }
+    return;
+  }
   if (d.t === 'ask') { if (iAmRef()) NET.game({ t: 'view', v: (rebind(), viewFor(from)) }, from); else if (!refId && NET.isOwner()) becomeRef(); return; }
   if (iAmRef()) act(d, from);
 }
 const ask = d => iAmRef() ? act(d, myId()) : refId && NET.game(d, refId);
+/* 把裁判交给房间里的另一个人：整桌状态（不带撤回记录）发给他，自己不再保存这一桌 */
+function handoff(id) {
+  if (!iAmRef() || !NET.peers.has(id)) return;
+  NET.game({ t: 'ref', id, s: { ...S, hist: [] } }, id); NET.game({ t: 'ref', id });
+  clearTimeout(botT); botT = 0; try { localStorage.removeItem(KEYS()); } catch {}
+  refId = id; S = null; api.toast(`${nameOf(id)}现在是裁判`); render();
+}
 
 /* ================= 自己这边 ================= */
 function apply(v) {
@@ -433,6 +446,8 @@ function drawSettings(ref, G, live) {
   const seg = mk('div', 'kseg'); [['guandan', '掼蛋'], ['free', '自由出牌'], ['uno', 'Uno']].forEach(([m, t]) => { const b = B(t, () => ask({ t: 'cfg', mode: m }), V.mode === m ? 'on' : ''); b.disabled = live; seg.append(b); });
   const sel_ = (opts, val, f, dis) => { const s = mk('select'); opts.forEach(([v, t]) => s.add(new Option(t, v))); s.value = val; s.disabled = !!dis; s.onchange = () => f(s.value); return s; };
   const out = [row('玩法', seg)];
+  const ppl = [...NET.peers.entries()].filter(([id]) => !isBot(id));
+  if (ppl.length) { const who = sel_(ppl.map(([id, p]) => [id, p.name || '朋友']), ppl[0][0], () => {}); out.push(row('裁判', who, B('交给他', () => { setOpen = false; handoff(who.value); }, 'ghost'))); }
   if (V.mode === 'uno') {
     const ck = (k, t) => { const cb = mk('input'); cb.type = 'checkbox'; cb.checked = !!c[k]; cb.disabled = live; cb.onchange = () => ask({ t: 'cfg', [k]: cb.checked }); const l = mk('label', 'kcheck'); l.append(cb, t); return l; };
     out.push(mk('p', 'kl2', '2 到 10 人，随时坐下、离开、换位置；9 人以上自动用两副牌。'), row('玩法', ck('stack', '可以叠加 +2 / +4')), row('', ck('till', '摸到能出为止')));
