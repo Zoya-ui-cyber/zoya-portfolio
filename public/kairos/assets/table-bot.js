@@ -42,5 +42,17 @@ function decide(v) {
   }
   return { t: 'pass' };
 }
-return { decide };
+/* 提示：列出现在能出的几种牌（机器人会出的排第一），给玩家一种一种地看 */
+function hints(v) {
+  const lv = v.cfg.lv, h = v.hand, top = v.top && v.top.seat !== v.you ? v.topCombo : null, gs = groups(h, lv), cand = [];
+  const d = decide(v); if (d && d.t === 'play') cand.push(d.c);
+  gs.forEach(g => { for (let k = 1; k <= Math.min(3, g.length); k++) cand.push(g.slice(0, k)); });
+  gs.filter(g => g.length >= 3).forEach(g => { const pr = gs.find(x => x !== g && x.length >= 2); if (pr) cand.push([...g.slice(0, 3), ...pr.slice(0, 2)]); });
+  gs.filter(g => g.length >= 4).forEach(g => cand.push(g));
+  const jk = h.filter(id => C.info(id).joker); if (jk.length === 4) cand.push(jk);
+  const seen = new Set(), out = [];
+  cand.forEach(c => { const k = c.slice().sort((a, b) => a - b).join(); if (seen.has(k)) return; seen.add(k); if (C.analyze(c, lv).some(x => C.beats(x, top))) out.push(c); });
+  return out;
+}
+return { decide, hints };
 })();
