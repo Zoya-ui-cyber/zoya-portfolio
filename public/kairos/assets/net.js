@@ -19,7 +19,7 @@ const un64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')),
 const enc = s => new TextEncoder().encode(s), clean = (s, n) => String(s ?? '').replace(/[\u0000-\u001f]/g, '').slice(0, n);
 const ALG = { name: 'ECDSA', namedCurve: 'P-256' }, SIG = { name: 'ECDSA', hash: 'SHA-256' };
 
-let api, sb = null, ch = null, me = null, rid = null, owner = null, admitted = false, rev = 0, token = 0, tries = 0;
+let api, sb = null, ch = null, me = null, dev = null, hel = new Set(), rid = null, owner = null, admitted = false, rev = 0, token = 0, tries = 0;
 const peers = new Map();
 const urlRoom = () => { const r = new URLSearchParams(location.search).get('room'); return /^[\w-]{22}$/.test(r || '') ? r : null; };
 
@@ -53,14 +53,14 @@ function fast(type, data) {   // 能走直连就不占用服务器
   peers.forEach(p => { if (p.dc?.readyState === 'open') p.dc.send(s); else rest = true; });
   if (rest && Date.now() - (fast.t || 0) > 450) { fast.t = Date.now(); send(type, data); }
 }
-const myState = () => ({ name: api.name(), face: ME.faceIdx(), cam: !!ME.camTrack(), mic: !!mic, using: api.using(), media: show ? { name: show.name, kind: show.kind, u: show.u } : null, own: !!owner, ...ME.pos() });
+const myState = () => ({ name: api.name(), face: ME.faceIdx(), cam: !!ME.camTrack(), mic: !!mic, using: api.using(), media: show ? { name: show.name, kind: show.kind, u: show.u } : null, own: !!owner, dev, ...ME.pos() });
 function state(to) { if (ch && admitted) send('state', { s: myState() }, to); }
 let st = 0; function stateSoon() { clearTimeout(st); st = setTimeout(() => state(), 120); }
 
 async function onMsg(m) {
   if (!m || m.from === me || (m.to && m.to !== me) || !admitted) return;
   if (m.type === 'room') return gotRoom(m);
-  if (m.type === 'hello') { state(m.from); if (owner) pushRoom(m.from); return; }
+  if (m.type === 'hello') { hel.add(m.from); state(m.from); if (owner) pushRoom(m.from); return; }
   const p = peers.get(m.from); if (!p) return;
   if (m.type === 'sync') return api.sync(m);
   if (m.type === 'g') return api.game?.(m.d, m.from);
@@ -71,7 +71,8 @@ async function onMsg(m) {
 function gotPos(p, m) { const x = +m.x, y = +m.y; if (isFinite(x) && isFinite(y)) { p.tx = Math.min(15, Math.max(-1, x)); p.ty = Math.min(9, Math.max(-2, y)); if (p.x == null) { p.x = p.tx; p.y = p.ty; } glide(); } }
 function gotState(p, s) {
   const was = p.media?.name;
-  const nm = p.name; p.name = clean(s.name, 10) || '访客'; if (nm !== p.name) voice(p); p.face = s.face | 0; p.cam = !!s.cam; p.mic = !!s.mic; p.own = !!s.own;
+  const nm = p.name; p.name = clean(s.name, 10) || '访客'; if (nm !== p.name) voice(p); p.face = s.face | 0; p.cam = !!s.cam; p.mic = !!s.mic; p.own = !!s.own; p.dev = typeof s.dev === 'string' ? s.dev.slice(0, 16) : null;
+  if (dev && p.dev === dev && hel.has(p.id) && !p.took) { p.took = 1; api.replaced?.(p.id); }   // 同一账号在新设备进来：这台让位
   p.using = s.using && typeof s.using.u === 'string' ? { u: s.using.u.slice(0, 40), url: api.safeUrl(s.using.url), with: typeof s.using.with === 'string' ? s.using.with.slice(0, 40) : null, m: !!s.using.m, all: Array.isArray(s.using.all) ? s.using.all.slice(0, 20).map(String) : [] } : null;
   p.media = s.media ? { name: clean(s.media.name, 60), kind: ['screen', 'photo'].includes(s.media.kind) ? s.media.kind : 'video', u: clean(s.media.u, 24) } : null;
   gotPos(p, s); paint(p); api.peersChanged();
@@ -97,7 +98,7 @@ async function gotRoom(m) {
 
 /* ---------- 进出房间 ---------- */
 let libP = null;
-const lib = () => window.supabase ? Promise.resolve() : libP ||= new Promise((ok, no) => { const s = mk('script'); s.src = 'assets/supabase.js?v=2612260011'; s.onload = ok; s.onerror = () => { libP = null; no(); }; document.head.append(s); });
+const lib = () => window.supabase ? Promise.resolve() : libP ||= new Promise((ok, no) => { const s = mk('script'); s.src = 'assets/supabase.js?v=2612260052'; s.onload = ok; s.onerror = () => { libP = null; no(); }; document.head.append(s); });
 async function join(id) {
   if (!api.canOnline()) return api.toast('联机需要高级账号');
   const my = ++token; rid = id; rev = 0; tries = 0; status('正在连接…');
@@ -105,7 +106,9 @@ async function join(id) {
   await ice(); owner = await loadOwner(id); if (my !== token) return;
   document.body.classList.toggle('guest', !owner); api.roleChanged(!!owner);
   const priv = !!cfg.account?.private; if (priv) { sb = ACCT.client; await sb.realtime.setAuth(ACCT.token); if (my !== token) return; }
-  me = crypto.randomUUID(); sb ||= window.supabase.createClient(cfg.url, cfg.key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
+  me = crypto.randomUUID(); hel.clear(); dev = null;
+  if (ACCT.me?.id) { try { dev = b64(await crypto.subtle.digest('SHA-256', enc(ACCT.me.id + '.' + id))).slice(0, 16); } catch {} if (my !== token) return; }   // 账号+房间的指纹，不外传账号本身
+  sb ||= window.supabase.createClient(cfg.url, cfg.key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
   const c = ch = sb.channel('kairos-' + id, { config: { private: priv, broadcast: { self: false }, presence: { key: me } } });
   let first = true;
   const sync = () => {
@@ -328,5 +331,5 @@ function init(a) {
   $('invCopy').onclick = async () => { try { await navigator.clipboard.writeText($('invLink').value); } catch { $('invLink').select(); document.execCommand('copy'); } $('invCopy').textContent = '已复制'; setTimeout(() => $('invCopy').textContent = '复制链接', 1800); };
   $('invClose').onclick = () => $('inv').close(); addEventListener('pagehide', () => { if (ch) leave(); });
 }
-return { game, isOwner: () => !!owner, voice: { get: volOf, set: setVol }, shareInfo: () => ({ ...info, down, pick: hw }), micTrack: () => mic, sync: (d, to) => { if (ch && admitted && peers.size) send('sync', d, to); }, quality, init, join, leave, invite, place, urlRoom, status, pushRoom, stateSoon, startShow, stopShow, peers, isGuest: () => !!rid && !owner, inRoom: () => !!rid, meId: () => me, repaint: () => peers.forEach(paint) };
+return { game, isOwner: () => !!owner, voice: { get: volOf, set: setVol }, shareInfo: () => ({ ...info, down, pick: hw }), micTrack: () => mic, sync: (d, to) => { if (ch && admitted && peers.size) send('sync', d, to); }, quality, init, join, leave, invite, place, urlRoom, status, pushRoom, stateSoon, startShow, stopShow, peers, isGuest: () => !!rid && !owner, inRoom: () => !!rid, sameDev: id => !!dev && peers.get(id)?.dev === dev, meId: () => me, repaint: () => peers.forEach(paint) };
 })();

@@ -186,6 +186,8 @@ function act(d, from) {
     case 'sit': { const s = d.s | 0; if (s < 0 || s >= n) return; const o = S.seats[s];
       if (o && seat < 0 && (o.bot || !present().has(o.id))) { S.seats[s] = { id: from, name: nameOf(from), face: faceOf(from) }; S.note = `${nameOf(from)}接手了${o.name}的座位`; break; }   // 旁观的人接手离线的座位（连同手牌）
       if (o || live) return; if (seat >= 0) S.seats[seat] = null; S.seats[s] = { id: from, name: nameOf(from), face: faceOf(from) }; break; }
+    case 'give': { const to = String(d.to || ''), a = NET.peers.get(from)?.dev;   // 同一账号换设备：座位连手牌交给新设备
+      if (seat < 0 || !a || NET.peers.get(to)?.dev !== a || seatOf(to) >= 0) return; remap(from, to); break; }
     case 'stand': if (seat < 0 || live) return; S.seats[seat] = null; break;
     case 'bot': {   // 裁判在空位加机器人；离线的人的座位也能换成机器人（连同手牌）
       if (!me) return; const ss = d.s === 'all' ? S.seats.map((x, i) => x ? -1 : i).filter(i => i >= 0) : [d.s | 0];
@@ -274,7 +276,7 @@ function got(d, from) {
   }
   if (d.t === 'err') { if (from === refId && typeof d.m === 'string') api.toast(d.m.slice(0, 60)); return; }
   if (d.t === 'ref') {   // 裁判换人：新裁判收到整桌状态接着当，其他人改认新裁判
-    if (from !== refId || typeof d.id !== 'string') return;
+    if (typeof d.id !== 'string' || (from !== refId && !(d.id === myId() && NET.sameDev(from)))) return;
     if (d.id === myId()) { if (!valid(d.s)) return; refId = myId(); S = { ...d.s, hist: [] }; api.toast('你现在是裁判'); push(); }
     else { refId = d.id; api.toast(`${nameOf(d.id)}现在是裁判`); render(); }
     return;
@@ -284,6 +286,13 @@ function got(d, from) {
 }
 const ask = d => iAmRef() ? act(d, myId()) : refId && NET.game(d, refId);
 /* 把裁判交给房间里的另一个人：整桌状态（不带撤回记录）发给他，自己不再保存这一桌 */
+/* 同一账号在新设备进房间：这台把座位（是裁判的话连整桌）交过去，然后退出 */
+function remap(a, b) { S = JSON.parse(JSON.stringify(S).split(JSON.stringify(a)).join(JSON.stringify(b))); }
+function yieldTo(id) {
+  if (iAmRef() && S) { remap(myId(), id); handoff(id); return true; }
+  if (refId && V && V.you >= 0) NET.game({ t: 'give', to: id }, refId);
+  return false;
+}
 function handoff(id) {
   if (!iAmRef() || !NET.peers.has(id)) return;
   NET.game({ t: 'ref', id, s: { ...S, hist: [] } }, id); NET.game({ t: 'ref', id });
@@ -387,7 +396,8 @@ function render() {
   drawSettings(ref, G, live); drawFelt(); drawSay();
   /* 桌面：别人坐四周（自己的画面在手牌左边）；旁观时从 1 号位的角度看 */
   if (plGid !== V.gid) { plGid = V.gid; plSeen = null; }
-  const plNow = [], view0 = me >= 0 ? me : 0, items = []; let plSound = ''; seatEls.clear(); const narrowFelt = ui.felt.clientWidth > 0 && ui.felt.clientWidth < 560, shortFelt = ui.felt.clientHeight > 0 && ui.felt.clientHeight < 300;   // 横屏手机桌面很矮
+  const plNow = [], view0 = me >= 0 ? me : 0, items = []; let plSound = ''; seatEls.clear(); const narrowFelt = ui.felt.clientWidth > 0 && ui.felt.clientWidth < 560, shortFelt = ui.felt.clientHeight > 0 && ui.felt.clientHeight < 300;
+  ui.felt.classList.toggle('bigc', ui.felt.clientWidth >= 600 && matchMedia('(pointer:coarse)').matches);   // iPad 这类大触屏：桌上出的牌放大   // 横屏手机桌面很矮
   V.seats.forEach((x, s) => {
     const r = (s - view0 + n) % n, a = Math.PI / 2 - r * 2 * Math.PI / n, cx = Math.cos(a), cy = Math.sin(a);
     if (s !== me) {
@@ -398,7 +408,8 @@ function render() {
       items.push(st);
     }
     const pl = U ? null : V.plays[s]; if (pl) {
-      const z = mk('div', 'pl' + (V.top && V.top.seat === s ? ' top' : '')); z.style.left = 50 + cx * 25 + '%'; z.style.top = 50 + cy * (shortFelt ? (cy > 0 ? 20 : 2) : (cy > 0 ? 13 : 10)) + '%';
+      const z = mk('div', 'pl' + (V.top && V.top.seat === s ? ' top' : '')); const side = !narrowFelt && Math.abs(cx) > .35; if (side) z.classList.add(cx > 0 ? 'sr' : 'sl');   // 左右两家的牌朝桌心排开，张数多也不压头像
+      z.style.left = 50 + cx * (side ? 30 : 25) + '%'; z.style.top = 50 + cy * (shortFelt ? (cy > 0 ? 20 : 2) : (cy > 0 ? 13 : 10)) + '%';
       const k = pl.p ? 'p' : pl.c.join(); plNow[s] = k;
       if (plSeen && plSeen[s] !== k && shown === 'full') { if (!calm()) { z.classList.add('land'); z.style.setProperty('--fx', cx * 140 + 'px'); z.style.setProperty('--fy', cy * 90 + 'px'); } plSound = pl.p ? 'pass' : 'play'; }
       if (pl.p) z.append(mk('span', 'pass', '不出')); else { const g = mk('div', 'pc'); pl.c.forEach(id => g.append(CARDS.face(id, c.lv))); z.append(g); if (pl.name) z.append(mk('span', 'pn', pl.name)); }
@@ -781,5 +792,5 @@ function drawRules() {
 }
 
 function init(a) { api = a; }
-return { init, element, show, talk, got, peersChanged, reset, live: () => V && LIVE.includes(V.phase) ? V.seats.filter(Boolean).length : 0, isOpen };
+return { init, element, show, talk, got, peersChanged, reset, yieldTo, live: () => V && LIVE.includes(V.phase) ? V.seats.filter(Boolean).length : 0, isOpen };
 })();

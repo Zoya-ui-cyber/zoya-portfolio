@@ -477,3 +477,8 @@ body{--sw:0px}[data-view=room].side{--lw:0px}
 /* 版本不一致的提示条 */
 .kver{display:flex;align-items:center;justify-content:center;gap:12px;padding:6px 12px;background:var(--yellow);border-bottom:2px solid var(--ink);font-size:14px;color:var(--ink)}
 .kver .btn{padding:2px 14px;font-size:13px}
+
+/* 出牌：左右两家朝桌心排开；iPad 等大触屏上出的牌放大 */
+.pl.sr{transform:translate(-100%,-50%);align-items:flex-end}.pl.sl{transform:translate(0,-50%);align-items:flex-start}
+.kf.bigc .pc:not(.upc) .pk{width:60px;height:84px;font-size:19px;border-radius:7px;margin-left:-28px}.kf.bigc .pc:not(.upc) .pk:first-child{margin-left:0}.kf.bigc .pc .pk .lv{top:41px;font-size:11px}.kf.bigc .pc .pk .art{inset:4px 3px 4px 21px}
+.kf.bigc .pl .pn{font-size:14px}.kf.bigc .pl .pass{font-size:16px}

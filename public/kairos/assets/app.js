@@ -745,6 +745,7 @@ NET.init({
   roleChanged: mine => { $('toEdit').hidden = !mine; if (!mine && !own) { own = copy(room); swapRoom(freshRoom()); } else if (mine && own) { const o = own; own = null; swapRoom(o); } },
   mediaEnded: id => { const w = wins.get('m:' + id); if (w) { closeWin(w); toast(`${w.name}结束了`); } },
   partnerMoved: endWith,
+  replaced: id => { const ref = TABLE.yieldTo(id); toast('你在另一台设备上打开了这个房间'); setTimeout(() => { go('home'); $('homeNote').textContent = '你在另一台设备上打开了这个房间，这里已退出' + (ref ? '，牌局和裁判已交给那台设备。' : '，牌桌座位已交给那台设备。') + '想回到这台设备，重新进入房间就行。'; }, 1200); },
   full: () => { go('home'); $('homeNote').textContent = '这个房间已经满 6 人了，稍后再试。'; toast('房间已满'); },
 });
 const screenAt = (x, y) => { const m = svg.getScreenCTM(), b = wrap.getBoundingClientRect(), q = new DOMPoint((x + MX) * S, (y + MY) * S).matrixTransform(m); return { x: q.x - b.left, y: q.y - b.top, m: m.a * S }; };
