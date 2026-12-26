@@ -206,9 +206,10 @@ function act(d, from) {
         const was = S.mode; S.mode = ['free', 'uno', 'rummy'].includes(d.mode) ? d.mode : 'guandan'; S.r = null;
         if (S.mode === 'uno') { UNO.enter(S); S.note = '随时坐下，2 到 10 人都能玩'; break; }
         if (was === 'uno') { Object.assign(c, { decks: 2, jokers: true, n: Math.max(2, Math.min(MAXN, S.seats.length || 4)), lv: '2' }); S.u = null; S.turn = -1; }
-        if (S.mode === 'guandan') Object.assign(c, { decks: 2, jokers: true, n: 4, lv: R[S.match.lv[S.match.cur]] }); if (S.mode === 'rummy') Object.assign(c, { decks: 1, jokers: true, n: 4, lv: '2', open30: S.cfg.open30 !== false }); S.phase = 'seat'; S.done = []; S.note = ''; }
+        if (S.mode === 'guandan') Object.assign(c, { decks: 2, jokers: true, n: 4, lv: R[S.match.lv[S.match.cur]] }); if (S.mode === 'rummy') Object.assign(c, { decks: 1, jokers: true, n: 4, lv: '2', open30: S.cfg.open30 !== false, hint: S.cfg.hint === true }); S.phase = 'seat'; S.done = []; S.note = ''; }
       if (S.mode === 'uno') { if (!live) { if (typeof d.stack === 'boolean') S.cfg.stack = d.stack; if (typeof d.till === 'boolean') S.cfg.till = d.till; } break; }
       if (S.mode === 'rummy' && !live && typeof d.open30 === 'boolean') c.open30 = d.open30;
+      if (S.mode === 'rummy' && typeof d.hint === 'boolean') c.hint = d.hint;   // 提示按钮开不开，打到一半也能改
       if (S.mode === 'free') {
         if (d.lv && CARDS.LEVELS.includes(d.lv)) c.lv = d.lv;
         if (!live) { if (d.decks) c.decks = Math.min(4, Math.max(1, d.decks | 0)); if (typeof d.jokers === 'boolean') c.jokers = d.jokers; if (d.n) c.n = Math.min(MAXN, Math.max(2, d.n | 0)); }
@@ -583,7 +584,8 @@ function drawSettings(ref, G, live) {
     if (!live && V.uno.score.length) out.push(row('', B('分数清零', () => ask({ t: 'newmatch' }), 'ghost')));
   } else if (V.mode === 'rummy') {
     const cb = mk('input'); cb.type = 'checkbox'; cb.checked = c.open30 !== false; cb.disabled = live; cb.onchange = () => ask({ t: 'cfg', open30: cb.checked }); const l = mk('label', 'kcheck'); l.append(cb, '第一次出牌要满 30 分');
-    out.push(mk('p', 'kl2', '一副 106 张（1–13 四种颜色各两张，加 2 张百搭），2 到 4 人，每人 14 张。有人出完后其他人接着打，按名次记分，多局累加。'), row('规则', l));
+    const hb = mk('input'); hb.type = 'checkbox'; hb.checked = c.hint === true; hb.onchange = () => ask({ t: 'cfg', hint: hb.checked }); const hl = mk('label', 'kcheck'); hl.append(hb, '可以用「提示」按钮');
+    out.push(mk('p', 'kl2', '一副 106 张（1–13 四种颜色各两张，加 2 张百搭），2 到 4 人，每人 14 张。有人出完后其他人接着打，按名次记分，多局累加。'), row('规则', l), row('', hl));
     if (!live && V.rummy.score.length) out.push(row('', B('分数清零', () => ask({ t: 'newmatch' }), 'ghost')));
   } else if (G) {
     out.push(mk('p', 'kl2', '两副牌带王，四人，对面坐的是一队。从 2 打到 A，打 A 要头游且对家不是末游，三次不过回到 2。'));
@@ -775,7 +777,7 @@ function rAct(out) {
   const what = !W ? (first ? '第一次出牌要凑满 30 分' : '摆好后点「完成」') : res.err || `出 ${res.extra.length} 张` + (first ? `，${res.value} 分` : '') + '，可以完成了';
   out.push(mk('span', 'kwhat' + (res?.err ? ' bad' : ''), what));
   const base = new Set(R.table.flat()); if (sel.size && [...sel].some(id => W && !base.has(id) && W.table.some(t => t.includes(id)))) out.push(B('放回手里', () => rMove('hand'), 'ghost'));
-  else out.push(B('提示', rHint, 'ghost'));
+  else if (V.cfg.hint === true) out.push(B('提示', rHint, 'ghost'));   // 裁判在设置里打开才有
   if (W) out.push(B('撤回本轮', rReset, 'ghost'));
   out.push(B(R.pool ? '摸一张' : '不出', () => { W = null; sel.clear(); ask({ t: 'rdraw' }); }));
   const ok = B('完成', () => ask({ t: 'rdone', table: W.table }), 'primary'); ok.disabled = !W || !!res?.err; out.push(ok);

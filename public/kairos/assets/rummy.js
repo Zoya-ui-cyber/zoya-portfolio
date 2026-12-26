@@ -167,9 +167,60 @@ function plan(hand, table, opened, open30) {
   }
   return rest.length < hand.length ? t : null;
 }
+/* 重新拼整张桌子：桌上所有牌必须用上，手里的牌尽量多放。
+   任何一种摆法都能拆成「3–4 张的同数组」和「3–5 张的顺子组」（长顺子可以切开），所以只在这些小组里找。
+   先保证桌上每张牌都有组（最难放的先放），再把手里剩下的牌自己组组；限时，找到的最好结果就用。 */
+const CANDS = (() => {
+  const out = [];
+  for (let n = 1; n <= 13; n++) for (let m = 1; m < 16; m++) {   // 同数组：颜色组合 + 百搭补齐到 3 或 4 张
+    const cs = [0, 1, 2, 3].filter(c => m >> c & 1), tl = cs.map(c => [c, n]);
+    for (let size = 3; size <= 4; size++) { const j = size - cs.length; if (j >= 0 && j <= 2 && cs.length >= 1) out.push({ tl, j }); }
+  }
+  for (let c = 0; c < 4; c++) for (let a = 1; a <= 11; a++) for (let len = 3; len <= 5 && a + len - 1 <= 13; len++) {   // 顺子组：中间可以有百搭
+    const pos = Array.from({ length: len }, (_, i) => a + i);
+    for (let jm = 0; jm < 1 << len; jm++) { const j = pos.filter((_, i) => jm >> i & 1).length; if (j > 2 || j === len) continue; out.push({ tl: pos.filter((_, i) => !(jm >> i & 1)).map(n => [c, n]), j }); }
+  }
+  const by = new Map(); out.forEach(x => x.tl.forEach(([c, n]) => { const k = c * 14 + n; if (!by.has(k)) by.set(k, []); by.get(k).push(x); }));
+  return { all: out, by, jk: out.filter(x => x.j > 0) };
+})();
+function solve(table, hand, budget = 200) {
+  const t0 = Date.now(), M = new Int8Array(56), O = new Int8Array(56), ids = new Map(); let mJ = 0, oJ = 0; const tJ = [], hJ = [];
+  const add = (id, mine) => { if (isJ(id)) { (mine ? hJ : tJ).push(id); mine ? oJ++ : mJ++; return; } const x = info(id), k = x.c * 14 + x.n; (mine ? O : M)[k]++; if (!ids.has(k)) ids.set(k, { t: [], h: [] }); ids.get(k)[mine ? 'h' : 't'].push(id); };
+  table.flat().forEach(id => add(id, false)); hand.forEach(id => add(id, true));
+  let best = null, nodes = 0; const pick = [];
+  const fits = x => x.j <= mJ + oJ && x.tl.every(([c, n]) => M[c * 14 + n] + O[c * 14 + n] > 0);
+  /* 把选好的小组换成具体的牌（同一种牌先用桌上的），手里剩下的牌再自己组组，算这一种摆法能放几张手牌 */
+  function finish() {
+    const pool = new Map([...ids].map(([k, v]) => [k, [...v.t, ...v.h]])), js = [...tJ, ...hJ], sets = pick.map(x => [...x.tl.map(([c, n]) => pool.get(c * 14 + n).shift()), ...js.splice(0, x.j)]);
+    const left = hand.filter(id => !sets.some(s => s.includes(id))), more = findSets(left).sets, all = sets.concat(more), used = hand.length - findSets(left).left.length;
+    const pts = all.flat().filter(id => hand.includes(id)).reduce((a, id) => a + (isJ(id) ? 30 : info(id).n), 0);
+    if (!best || used > best.used || (used === best.used && pts > best.pts)) best = { used, pts, table: all.map(tidy) };
+  }
+  function dfs() {
+    if (++nodes > 60000 || Date.now() - t0 > budget || (best && best.used === hand.length)) return;
+    let k = -1, ck = null, cn = 1e9;
+    for (let i = 0; i < 56; i++) if (M[i] > 0) { const l = CANDS.by.get(i) || [], f = l.filter(fits); if (f.length < cn) { cn = f.length; ck = f; k = i; if (!cn) return; } }
+    if (k < 0) { if (mJ > 0) { ck = CANDS.jk.filter(fits); if (!ck.length) return; } else return finish(); }
+    ck = ck.slice().sort((a, b) => score(b) - score(a));
+    for (const x of ck) {
+      const took = []; x.tl.forEach(([c, n]) => { const q = c * 14 + n; if (M[q] > 0) { M[q]--; took.push([q, 'm']); } else { O[q]--; took.push([q, 'o']); } });
+      const jm = Math.min(x.j, mJ), jo = x.j - jm; mJ -= jm; oJ -= jo; pick.push(x);
+      dfs();
+      pick.pop(); mJ += jm; oJ += jo; took.forEach(([q, w]) => w === 'm' ? M[q]++ : O[q]++);
+      if (Date.now() - t0 > budget) return;
+    }
+  }
+  /* 先试用得上手牌的小组，少用百搭 */
+  const score = x => x.tl.reduce((a, [c, n]) => a + (M[c * 14 + n] > 0 ? 2 : O[c * 14 + n] > 0 ? 3 : 0), 0) - x.j * 2 + Math.random() * .5;
+  dfs();
+  return best;
+}
 function decide(v) {
   const me = v.you, R = v.rummy; if (!R || me < 0 || v.phase !== 'play' || v.turn !== me) return null;
-  const t = plan(v.hand, R.table, !!R.opened[me], R.open30);
+  const opened = !!R.opened[me] || !R.open30, left = t => t ? v.hand.filter(id => !t.some(s => s.includes(id))).length : v.hand.length;
+  let t = plan(v.hand, R.table, !!R.opened[me], R.open30);
+  if (opened) { const s = solve(R.table, v.hand); if (s && s.used > 0 && v.hand.length - s.used < left(t) && !check(R.table, s.table, v.hand, true, false).err) t = s.table; }   // 拆桌上的组重拼，能多放就用
+  else { const s = solve([], v.hand, 120); if (s && s.used > 0) { const val = s.table.reduce((a, g) => a + judge(g).value, 0); if (val >= 30 && (!t || s.used > v.hand.length - left(t))) t = R.table.concat(s.table); } }
   return t ? { t: 'rdone', table: t } : { t: 'rdraw' };
 }
 
@@ -178,11 +229,11 @@ const T = (c, n) => c * 13 + n - 1;
 const RULES = [
   { id: 'win', h: '怎么赢', body: [['p', '一副 106 张：1 到 13 四种颜色各两张，再加 2 张百搭。2 到 4 人，每人 14 张。'], ['p', '轮流出牌，把手里的牌全部摆到桌上就出完了。有人出完后其他人接着打，直到只剩一个人，按出完的先后排名。']] },
   { id: 'set', h: '两种组', body: [['ex', [['同数字、不同颜色，3 或 4 张', [T(0, 7), T(1, 7), T(2, 7)]], ['同颜色、数字连着，至少 3 张', [T(2, 3), T(2, 4), T(2, 5), T(2, 6)]]]], ['ex', [['百搭可以顶替任意一张', [T(1, 9), 104, T(1, 11)]]]], ['p', '1 不能接在 13 后面。']] },
-  { id: 'open', h: '第一次出牌', body: [['p', '第一次出牌要用自己手里的牌组成新组，数字加起来至少 30 分（百搭按它顶替的数字算）。凑够之前不能动桌上的牌。'], ['ex', [['10+10+10 = 30 分，可以', [T(0, 10), T(1, 10), T(3, 10)]]]], ['p', '裁判可以在「设置」里关掉这条。']] },
+  { id: 'open', h: '第一次出牌', body: [['p', '第一次出牌要用自己手里的牌组成新组，数字加起来至少 30 分（百搭按它顶替的数字算）。凑够之前不能动桌上的牌。'], ['ex', [['10+10+10 = 30 分，可以', [T(0, 10), T(1, 10), T(3, 10)]]]], ['p', '裁判可以在「设置」里关掉这条，也可以打开「提示」按钮（默认关）。']] },
   { id: 'turn', h: '轮到你时', body: [['ol', ['从手里拿牌组成新组，或者接到桌上已有的组里。', '桌上的组可以随便拆开重新拼，只要你点「完成」时桌上每一组都成立，并且至少出了一张自己的牌。', '桌上的牌不能拿回手里，百搭被换下来也要留在桌上用掉。', '摆不出来或者不想出，点「摸一张」，这一轮就结束了（摆了一半的牌会退回手里）。']]] },
   { id: 'how', h: '怎么摆', body: [['ol', ['点一下牌选中（可以选好几张，手里的和桌上的都行），再点要放进去的组、「新的一组」，或者点手牌区放回手里。', '也可以直接按住一张牌拖过去。', '摆乱了点「撤回本轮」，桌面回到这一轮开始的样子。', '红框的组还不成立，要改好才能完成。']]] },
   { id: 'score', h: '排名和计分', body: [['p', '每局按名次记分：第 1 名得（人数 − 1）分，往后每名少 1 分，最后一名 0 分，多局累加。'], ['p', '牌堆摸完、大家都出不了时，这一局结束，没出完的人按手里剩的分从少到多排名（百搭算 30 分）。']] },
 ];
 
-return { HAND, COL, ACTS, info, label, isJ, sortColor, sortNum, face, back, judge, tidy, check, deal, act, view, decide, plan, RULES };
+return { solve, HAND, COL, ACTS, info, label, isJ, sortColor, sortNum, face, back, judge, tidy, check, deal, act, view, decide, plan, RULES };
 })();
