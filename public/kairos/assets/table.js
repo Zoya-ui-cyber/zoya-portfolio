@@ -28,17 +28,34 @@ let unoCall = false, colPick = false, unoSeen = '', hintI = 0;
 /* 快捷语：只能选固定的话，发给房间里每个人，在说话人的座位上冒个气泡 */
 const SAYS = ['快点快点，等得花都谢了', '好牌！', '这把稳了', '手滑了，不好意思', '我想想…', '别走，决战到天亮', '厉害厉害', '再来一局！', '哈哈哈哈', '你是机器人吗'];
 /* 机器人专用的几句（故意挑衅），排在 SAYS 后面，面板里不显示 */
-const BSAYS = ['就这？', '炸！服不服', '接好了～', 'Uno！就剩一张咯', '这把我赢定了', '你确定要出这张？', '我在等你哦'], ALLSAY = [...SAYS, ...BSAYS], BS = k => SAYS.length + k;
+const BSAYS = ['就这？', '炸！服不服', '接好了～', 'Uno！就剩一张咯', '这把我赢定了', '你确定要出这张？', '我在等你哦'], SAYS2 = ['就这？你行不行啊', '这牌也敢出？', '炸弹留着过年吗？', '投降吧，给你留点面子', '下家，我盯着你呢', '队友，靠你了！', '让你三招都赢不了', '慢慢想，我不急（才怪）'], ALLSAY = [...SAYS, ...BSAYS, ...SAYS2], BS = k => SAYS.length + k, S2 = SAYS.length + BSAYS.length;
 let sayOpen = false, lastSay = 0, botSaid = 0, idleT = 0; const says = new Map();
 function sayShow(id, k) {
   const t = ALLSAY[k]; if (!t) return; says.set(id, { t, until: Date.now() + 3200 }); sfx('pick');
   if (!V?.seats.some(x => x && x.id === id)) api.toast(`${id === myId() ? '我' : nameOf(id)}：${t}`);
   render(); setTimeout(() => { const v = says.get(id); if (v && v.until <= Date.now()) { says.delete(id); render(); } }, 3300);
 }
+/* 扔番茄：点番茄按钮，再点一个人；大家都看到番茄飞过去砸在头像上。机器人被砸了有时会扔回来 */
+const TOM = '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 9.5c9-1.2 15.8 5 15.4 13.2C35 31 28.3 36 19.6 35.6 11 35.3 4.7 29.5 5.1 21.3 5.5 13.8 11.5 10.2 20 9.5z" fill="#E0452B" stroke="#3A2415" stroke-width="2.3" stroke-linejoin="round"/><path d="M11.5 17.5c1.8-2.7 4.6-4.3 7.6-4.6" fill="none" stroke="#FFFDF6" stroke-width="2.2" stroke-linecap="round" opacity=".75"/><path d="M20.3 11.6l-5.8-3 4.9.1L20 3.8l1.7 4.6 5-.9-4.6 3.9 3.9 2.5-5.4-.6z" fill="#7FA83A" stroke="#3A2415" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+const SPLAT = '<svg viewBox="0 0 80 80" aria-hidden="true"><path d="M41 11c5 .3 5.6 8.6 9.8 7.6s7.5-7.4 11-3.6-2.6 9.4.4 12.3 11.3.4 11.2 5.8-9 5.3-8.2 9.5 7.6 8.6 3.4 12-8.1-3.2-11-.3-1.6 11.4-7 11.4-5.2-8.3-9.4-7.4-6.6 8.5-11 5.6.8-9.3-2.1-12.2-11.5 1.6-11.6-3.8 8-6.2 7.1-10.3-8.5-6.6-5.5-10.9 9 .4 11-3-4.6-10 .2-12.2 8 5.2 11 2.2 3.2-8.6 8.7-8.5z" fill="#E0452B" stroke="#3A2415" stroke-width="2.4" stroke-linejoin="round"/><g fill="#F5BE34" stroke="#3A2415" stroke-width="1.1"><ellipse cx="33" cy="37" rx="2.7" ry="1.8" transform="rotate(-20 33 37)"/><ellipse cx="47" cy="45" rx="2.7" ry="1.8" transform="rotate(25 47 45)"/><ellipse cx="39" cy="51" rx="2.5" ry="1.7"/><ellipse cx="48" cy="33" rx="2.5" ry="1.7" transform="rotate(40 48 33)"/></g><path d="M29 29c3-3.2 7-4.3 10.4-3.4" fill="none" stroke="#FFFDF6" stroke-width="2.3" stroke-linecap="round" opacity=".6"/></svg>';
+let aim = false, lastTom = 0;
+function tomBtn() { const b = B('', () => { aim = !aim; sayOpen = setOpen = feltOpen = false; render(); if (aim) api.toast('点一个人，把番茄扔过去'); }, 'ktom' + (aim ? ' on' : '')); b.innerHTML = TOM; b.title = '扔番茄'; b.setAttribute('aria-label', '扔番茄'); b.setAttribute('aria-pressed', aim); return b; }
+function throwTom(to) { aim = false; if (Date.now() - lastTom < 1200) { render(); return api.toast('手酸了，歇一下'); } lastTom = Date.now(); NET.game({ t: 'tom', to }); tomFly(myId(), to); render(); }
+function tomFly(from, to) {
+  if (iAmRef() && isBot(to) && !isBot(from) && Math.random() < .5) setTimeout(() => { if (!iAmRef() || !V?.seats.some(x => x && x.id === to)) return; NET.game({ t: 'tom', to: from, b: to }); tomFly(to, from); if (Math.random() < .5) botSay(to, [0, 1, 4].map(BS)); }, 900 + pick(900));   // 机器人有一半机会扔回来
+  if (!shown || !el || !ui.fx) return; const dst = seatEls.get(to)?.querySelector('.av'); if (!dst || !el.contains(dst)) return;
+  const src = seatEls.get(from)?.querySelector('.av'), b = rel(dst), a = src && el.contains(src) ? rel(src) : { x: el.offsetWidth / 2 - 20, y: el.offsetHeight - 60, w: 40, h: 40 };
+  const x0 = a.x + a.w / 2 - 18, y0 = a.y + a.h / 2 - 18, x1 = b.x + b.w / 2 - 18, y1 = b.y + b.h / 2 - 18, up = Math.min(140, Math.hypot(x1 - x0, y1 - y0) * .35);
+  const splat = () => { sfx('splat'); const p = mk('div', 'ksplat'); p.innerHTML = SPLAT; p.style.left = b.x + b.w / 2 - 40 + 'px'; p.style.top = b.y + b.h / 2 - 40 + 'px'; ui.fx.append(p); setTimeout(() => p.classList.add('go'), 2400); setTimeout(() => p.remove(), 3000); };
+  if (calm()) return splat();
+  const t = mk('div', 'ktomf'); t.innerHTML = TOM; t.style.left = x0 + 'px'; t.style.top = y0 + 'px'; ui.fx.append(t); sfx('whoosh');
+  const mx = (x1 - x0) / 2, my = (y1 - y0) / 2 - up;
+  t.animate([{ transform: 'translate(0,0) rotate(0) scale(.8)' }, { transform: `translate(${mx}px,${my}px) rotate(300deg) scale(1.15)`, offset: .5 }, { transform: `translate(${x1 - x0}px,${y1 - y0}px) rotate(620deg) scale(1)` }], { duration: 620, easing: 'cubic-bezier(.3,.1,.7,1)' }).onfinish = () => { t.remove(); splat(); };
+}
 function say(k) { if (Date.now() - lastSay < 1500) return api.toast('说慢一点'); lastSay = Date.now(); sayOpen = false; NET.game({ t: 'say', k }); sayShow(myId(), k); }
 function drawSay() {
   ui.sp.hidden = !sayOpen; if (!sayOpen) return;
-  const g = mk('div', 'ksays'); SAYS.forEach((t, k) => g.append(B(t, () => say(k), 'ghost')));
+  const g = mk('div', 'ksays'); SAYS.forEach((t, k) => g.append(B(t, () => say(k), 'ghost'))); SAYS2.forEach((t, k) => g.append(B(t, () => say(S2 + k), 'ghost hot')));
   ui.sp.replaceChildren(mk('p', 'kl2', '点一句发给大家'), g);
 }
 
@@ -77,8 +94,8 @@ function viewFor(id) {
   return { ver: VER, gid: S.gid, ref: myId(), refName: api.name(), own: !!NET.isOwner(), mode: S.mode, cfg: S.cfg, phase: S.phase, turn: S.turn, done: S.done, rest: S.rest.length, note: S.note,
     top: S.top && { seat: S.top.seat, name: S.top.combo?.name || '' }, match: S.match,
     trib: S.trib && { give: S.trib.give, back: S.trib.back, recv: S.trib.recv },
-    seats: S.seats.map((x, i) => x && { id: x.id, name: x.name, face: x.face, n: S.hands[i].length, on: !!x.bot || here.has(x.id), bot: !!x.bot }), plays: S.plays, you, hand: you >= 0 ? S.hands[you] : [],
-    uno: S.mode === 'uno' ? UNO.view(S, you) : null, rummy: S.mode === 'rummy' ? RUMMY.view(S, you) : null, need: need(you), undo: !!last && (id === myId() || last.who === id), topCombo: S.top?.combo || null };
+    seats: S.seats.map((x, i) => x && { id: x.id, name: x.name, face: x.face, n: S.hands[i].length, on: !!x.bot || here.has(x.id), bot: !!x.bot, auto: !!x.auto }), plays: S.plays, you, hand: you >= 0 ? S.hands[you] : [],
+    uno: S.mode === 'uno' ? UNO.view(S, you) : null, rummy: S.mode === 'rummy' ? RUMMY.view(S, you) : null, left: ['over', 'match'].includes(S.phase) ? S.seats.map((x, i) => x && S.hands[i]?.length ? { s: i, c: S.hands[i].slice() } : null).filter(Boolean) : null, need: need(you), undo: !!last && (id === myId() || last.who === id), topCombo: S.top?.combo || null };
 }
 function push() {
   if (!iAmRef()) return; rebind(); pushN++;
@@ -162,25 +179,25 @@ function botReact(s, d, x) {
 /* 真人想太久：随便一个机器人催一下 */
 function idleWatch() {
   clearTimeout(idleT); if (!iAmRef() || !S || S.phase !== 'play' || S.turn < 0) return;
-  const t = S.seats[S.turn]; if (!t || t.bot) return; const key = S.gid + ':' + S.hist.length;
+  const t = S.seats[S.turn]; if (!t || t.bot || t.auto) return; const key = S.gid + ':' + S.hist.length;
   idleT = setTimeout(() => { if (!iAmRef() || !S || S.gid + ':' + S.hist.length !== key) return; const bots = S.seats.filter(x => x && x.bot); if (bots.length) botSay(bots[pick(bots.length)].id, [0, BS(6)]); }, 15000 + pick(5000));
 }
 function botPlan() {
   if (botAnim) return;   /* 机器人正在一张张摆牌，摆完再说 */
   clearTimeout(botT); botT = 0; idleWatch(); if (!iAmRef() || !S || !window.BOT) return;
   if (S.gid !== botGid) { botGid = S.gid; botWait = LIVE.includes(S.phase) ? Date.now() + 4600 : 0; }
-  const dec = S.mode === 'uno' ? UNO.decide : S.mode === 'rummy' ? RUMMY.decide : BOT.decide, s = S.seats.findIndex(x => x && x.bot && dec(viewFor(x.id)));
+  const dec = S.mode === 'uno' ? UNO.decide : S.mode === 'rummy' ? RUMMY.decide : BOT.decide, s = S.seats.findIndex(x => x && (x.bot || x.auto) && dec(viewFor(x.id)));
   if (s < 0) return;
   const t = Math.max(700 + pick(900) + (S.mode === 'rummy' ? 900 : 0) + (dec(viewFor(S.seats[s].id))?.t === 'catch' ? 1800 : 0), botWait - Date.now());
   botT = setTimeout(() => {
-    botT = 0; const x = S && S.seats[s]; if (!iAmRef() || !x || !x.bot) return;
+    botT = 0; const x = S && S.seats[s]; if (!iAmRef() || !x || !(x.bot || x.auto)) return;
     const d = dec(viewFor(x.id)); if (!d) return botPlan();
     if (S.mode === 'rummy' && d.t === 'rdone') return botSlow(s, x, d);
     botDo(s, x, d);
   }, t);
 }
 function botDo(s, x, d) {
-  botBad = false; const g = pushN; act(d, x.id); if (pushN !== g && !botBad) botReact(s, d, x);
+  botBad = false; const g = pushN; act(d, x.id); if (pushN !== g && !botBad && x.bot) botReact(s, d, x);   /* 托管的真人不替他说挑衅话 */
   if (botBad || pushN === g) {   // 万一出错：能不出就不出，否则出最小的一张
     botBad = false; if (S.mode === 'uno') act(S.u?.drawn != null ? { t: 'pass' } : { t: 'draw' }, x.id); else if (S.mode === 'rummy') act({ t: 'rdraw' }, x.id); else act(S.top && S.top.seat !== s ? { t: 'pass' } : { t: 'play', c: [CARDS.sortPower(S.hands[s], S.cfg.lv)[0]] }, x.id);
     if (pushN === g) setTimeout(botPlan, 2500);
@@ -189,7 +206,7 @@ function botDo(s, x, d) {
 /* 以色列麻将：机器人一张张把牌摆上桌，大家都看得到过程 */
 function botSlow(s, x, d) {
   const fr = RUMMY.steps(S.r.table, d.table), gid = S.gid, gap = Math.min(700, Math.max(320, 5200 / (fr.length || 1))); let i = 0;
-  const alive = () => iAmRef() && S && S.gid === gid && S.mode === 'rummy' && S.phase === 'play' && S.turn === s && S.seats[s] === x;
+  const alive = () => iAmRef() && S && S.gid === gid && S.mode === 'rummy' && S.phase === 'play' && S.turn === s && S.seats[s] === x && (x.bot || x.auto);
   botAnim = true;
   const tick = () => {
     botT = 0; if (!alive()) { botAnim = false; return botPlan(); }
@@ -216,6 +233,7 @@ function act(d, from) {
         S.seats[q] = newBot(); if (o) S.note = `${S.seats[q].name}接手了${o.name}的座位`; }
       break;
     }
+    case 'auto': { const q = seatOf(from); if (q < 0 || !S.seats[q] || S.seats[q].bot) return; S.seats[q].auto = !!d.on; S.note = `${S.seats[q].name}${d.on ? '开了机器人托管' : '取消了托管'}`; break; }   // 机器人托管：自己的座位让机器人代打
     case 'kick': if (!me || live) return; if (S.seats[d.s | 0]) S.seats[d.s | 0] = null; break;
     case 'cfg': {
       if (!me) return; const c = { ...S.cfg };
@@ -290,7 +308,8 @@ function okView(v) {
 }
 function got(d, from) {
   if (!d || typeof d.t !== 'string' || !api) return;
-  if (d.t === 'say') { if (!Number.isInteger(d.k) || from === myId()) return; if (d.b) { if (from === refId && isBot(d.b)) sayShow(d.b, d.k); } else if (d.k < SAYS.length) sayShow(from, d.k); return; }
+  if (d.t === 'say') { if (!Number.isInteger(d.k) || from === myId()) return; if (d.b) { if (from === refId && isBot(d.b)) sayShow(d.b, d.k); } else if (d.k < SAYS.length || (d.k >= S2 && d.k < ALLSAY.length)) sayShow(from, d.k); return; }
+  if (d.t === 'tom') { if (from === myId() || typeof d.to !== 'string') return; if (d.b) { if (from === refId && isBot(d.b)) tomFly(d.b, d.to); } else tomFly(from, d.to); return; }
   if (d.t === 'view') {
     if (!okView(d.v) || from === myId()) return;
     if (iAmRef()) { if (beatsV(viewFor(myId()), d.v, myId(), from) > 0) { NET.game({ t: 'view', v: viewFor(from) }, from); return; } S = null; api.toast(`牌桌改由${d.v.refName || '朋友'}当裁判`); }
@@ -333,7 +352,7 @@ function apply(v) {
   if (V && (V.turn !== v.turn || V.phase !== v.phase || V.hand.length !== v.hand.length)) hintI = 0;
   if (V && (V.turn !== v.turn || V.phase !== v.phase)) { colPick = false; if (v.hand.length !== 2) unoCall = false; }
   const was = V; V = v; verWarn(v.ver);
-  if (W && (!(v.mode === 'rummy' && v.phase === 'play' && v.you >= 0 && v.turn === v.you) || v.gid !== W.gid || JSON.stringify(v.rummy.table) !== W.base)) { W = null; sel.clear(); }
+  if (W && (!(v.mode === 'rummy' && v.phase === 'play' && v.you >= 0 && v.turn === v.you && !v.seats[v.you]?.auto) || v.gid !== W.gid || JSON.stringify(v.rummy.table) !== W.base)) { W = null; sel.clear(); }
   prevH = { you: v.you, gid: v.gid, ids: new Set(v.hand) };
   if (v.mode === 'rummy') { syncOrder(); if (was?.rummy && was.gid === v.gid && JSON.stringify(was.rummy.table) !== JSON.stringify(v.rummy.table) && shown === 'full') sfx('play'); }
   const dealt = was && was.gid !== v.gid && v.phase !== 'seat' && shown === 'full' && !calm();
@@ -387,14 +406,14 @@ function build() {
   ui.head = mk('div', 'kh'); ui.set = mk('div', 'kset'); ui.felt = mk('div', 'kf'); ui.foot = mk('div', 'kfoot');
   ui.fp = mk('div', 'kset kfp'); ui.fp.hidden = true; paintFelt(); ui.sp = mk('div', 'kset ksp'); ui.sp.hidden = true;
   ui.act = mk('div', 'kact'); ui.hand = mk('div', 'hand'); ui.tools = mk('div', 'ktools'); ui.me = mk('div', 'kme'); ui.main = mk('div', 'kmain');
-  ui.main.append(ui.act, ui.hand, ui.tools); ui.foot.append(ui.me, ui.main); ui.stage = mk('div', 'kstage'); ui.stage.append(ui.felt, ui.head, ui.set, ui.fp, ui.sp);
-  ui.fx = mk('div', 'kfx'); ui.rules = mk('div', 'krules'); ui.rules.hidden = true; el.append(ui.stage, ui.foot, ui.rules, ui.fx);
+  ui.qs = mk('div', 'kqs'); ui.main.append(ui.act, ui.qs, ui.hand, ui.tools); ui.foot.append(ui.me, ui.main); ui.stage = mk('div', 'kstage'); ui.stage.append(ui.felt, ui.head, ui.set, ui.fp, ui.sp);
+  ui.park = mk('div', 'kpark'); ui.fx = mk('div', 'kfx'); ui.rules = mk('div', 'krules'); ui.rules.hidden = true; el.append(ui.stage, ui.foot, ui.rules, ui.fx, ui.park);
   el.addEventListener('pointerdown', () => { if (sfxOn) ac(); }, true);
   setInterval(() => { if (shown) vids.forEach((t, id) => feed(t, id)); }, 1500);
   new ResizeObserver(() => layoutHand()).observe(ui.hand);
   handInput(); feltInput();
   addEventListener('keydown', e => { if (shown !== 'full' || document.querySelector('dialog[open]') || /INPUT|SELECT/.test(e.target.tagName)) return; if (e.key === 'Escape' && rulesOpen) { rulesOpen = false; drawRules(); render(); } else if (e.key === 'Escape' && (setOpen || feltOpen || sayOpen)) { setOpen = feltOpen = sayOpen = false; render(); } });
-  el.addEventListener('pointerdown', e => { if ((setOpen || feltOpen || sayOpen) && !e.target.closest('.kset,.kgear,.kfbtn,.ksbtn')) { setOpen = feltOpen = sayOpen = false; render(); } });
+  el.addEventListener('pointerdown', e => { if ((setOpen || feltOpen || sayOpen) && !e.target.closest('.kset,.kgear,.kfbtn,.ksbtn')) { setOpen = feltOpen = sayOpen = false; render(); } if (aim && !e.target.closest('.seat.aimable,.ktom')) { aim = false; render(); } });
 }
 const chip = (t, cls) => mk('span', 'kchip' + (cls ? ' ' + cls : ''), t);
 function render() {
@@ -417,7 +436,9 @@ function render() {
   if (V.undo) Hd.push(B('撤回', () => ask({ t: 'undo' })));
   { const q = B('规则', () => { rulesOpen = !rulesOpen; setOpen = feltOpen = false; drawRules(); render(); }, 'krbtn'); q.setAttribute('aria-expanded', rulesOpen); q.title = U ? 'Uno 规则' : Rm ? '以色列麻将规则' : '掼蛋规则和牌型图示'; Hd.push(q); }
   { const m = B('音效', () => { sfxOn = !sfxOn; try { localStorage.setItem('kairos-sfx', sfxOn ? '1' : '0'); } catch {} if (sfxOn) sfx('pick'); render(); }, 'ksfx' + (sfxOn ? '' : ' off')); m.setAttribute('aria-pressed', sfxOn); m.title = sfxOn ? '音效已开（只影响你自己）' : '音效已关'; Hd.push(m); }
-  { const q = B('快捷语', () => { sayOpen = !sayOpen; setOpen = feltOpen = false; render(); }, 'ksbtn'); q.setAttribute('aria-expanded', sayOpen); Hd.push(q); }
+  { const q = B('快捷语', () => { sayOpen = !sayOpen; aim = setOpen = feltOpen = false; render(); }, 'ksbtn'); q.setAttribute('aria-expanded', sayOpen); const others = V.seats.some((x, i) => x && i !== V.you), qs = others ? [q, tomBtn()] : [q];
+    if (G) { ui.qs.replaceChildren(...qs); } else { ui.qs.replaceChildren(); Hd.push(...qs); }   /* 掼蛋：快捷语和番茄放右下角、手牌上方 */
+    el.classList.toggle('kgd', G); ui.sp.classList.toggle('low', G); if (!others) aim = false; }
   { const f = B('桌布', () => { feltOpen = !feltOpen; sayOpen = false; setOpen = false; render(); }, 'kfbtn'); f.setAttribute('aria-expanded', feltOpen); Hd.push(f); }
   if (ref) { const g = B('设置', () => { setOpen = !setOpen; feltOpen = sayOpen = false; render(); }, 'kgear'); g.setAttribute('aria-expanded', setOpen); Hd.push(g); }
   ui.head.replaceChildren(...Hd);
@@ -463,9 +484,10 @@ function render() {
   plSeen = plNow; if (plSound) sfx(plSound);
   if (Rm && V.phase === 'play') items.push(rTable());
   items.push(...centerBox(ref, G));
+  const meEl = me >= 0 ? seatEl(V.seats[me], me, live, ref) : null; vPark();
   ui.felt.replaceChildren(...items);
   if (Rm) { const rt = ui.felt.querySelector('.rtable'); if (rt) rt.style.top = Math.max(headB, ...[...ui.felt.querySelectorAll('.seat')].map(e => e.offsetTop + e.offsetHeight)) + 6 + 'px'; }
-  ui.me.replaceChildren(...(me >= 0 ? [seatEl(V.seats[me], me, live, ref)] : []));
+  ui.me.replaceChildren(...(meEl ? [meEl] : [])); vPlace();
   [...vids.keys()].forEach(id => { if (!V.seats.some(x => x && x.id === id)) { vids.get(id).v.srcObject = null; vids.delete(id); } });
   if (talkF) talk(talkF);
   drawHand(); drawAct(); drawTools(live); placeSlots(); placeSays(); clearTimeout(spT); spT = setTimeout(placeSays, 320);   // 气泡冒出的动画结束后再挑一次位置
@@ -503,11 +525,13 @@ function seatEl(x, s, live, ref) {
   const me = V.you, G = V.mode === 'guandan';
   const st = mk('div', 'seat' + (V.mode === 'uno' ? ' su' : '') + (s === me ? ' mine' : '') + (V.turn === s || (V.trib && pending(s)) ? ' turn' : '') + (x && !x.on ? ' off' : '') + (!x ? ' empty' : ''));
   if (!x) { st.append(live ? mk('span', 'nm dim', '空位') : B(me >= 0 ? '换到这里' : '坐这里', () => ask({ t: 'sit', s }), 'sitb')); if (ref) st.append(B('加机器人', () => ask({ t: 'bot', s }), 'link')); return st; }
-  const av = mk('div', 'av'); av.append(tile(x.id, x.face).el); if (V.phase !== 'seat') { const n = mk('span', 'cnt'); const cnt = D && D.got[s] != null ? D.got[s] : x.n; n.append(mk('b', '', cnt)); n.title = `剩 ${cnt} 张`; av.append(n); }
+  const av = mk('div', 'av'); putVid(av, tile(x.id, x.face)); if (V.phase !== 'seat') { const n = mk('span', 'cnt'); const cnt = D && D.got[s] != null ? D.got[s] : x.n; n.append(mk('b', '', cnt)); n.title = `剩 ${cnt} 张`; av.append(n); }
   if (V.mode === 'uno' && V.phase === 'play' && V.uno) { const n = V.seats.length, k = (((s - V.turn) * V.uno.dir) % n + n) % n; const o = mk('span', 'ord' + (k ? '' : ' now'), k + 1); o.title = k ? `再过 ${k} 个人轮到` : '正在出牌'; av.append(o); }   // 出牌顺序号：1 是正在出的人
   st.append(av, mk('span', 'nm', s === me ? '我' : x.name)); seatEls.set(x.id, st);
   { const sy = says.get(x.id); if (sy && sy.until > Date.now()) st.append(mk('div', 'ksay', sy.t)); }
+  if (aim && s !== me) { st.classList.add('aimable'); st.addEventListener('click', e => { e.stopPropagation(); throwTom(x.id); }); }
   const d = V.done.indexOf(s); if (d >= 0) av.append(mk('span', 'rk tagb', V.mode === 'rummy' ? `第${d + 1}名` : rankName(d, V.cfg.n)));   // 头游/二游也贴在头像下沿，不压对面出的牌
+  else if (x.auto) av.append(mk('span', 'tag2 tagb auto', '托管中'));
   else if (G && me >= 0 && s === (me + 2) % 4) av.append(mk('span', 'tag2 tagb', '对家'));   // 标签贴在头像下沿，不另占一行
   else if (V.mode === 'uno' && V.phase === 'play' && x.n === 1) av.append(mk('span', 'rk tagb uno1', 'Uno!'));
   else if (x.bot) av.append(mk('span', 'tag2 tagb', '机器人'));
@@ -517,6 +541,11 @@ function seatEl(x, s, live, ref) {
   if (ref && (!live || V.mode === 'uno') && s !== me) st.append(B('请离', () => ask({ t: 'kick', s }), 'link'));
   return st;
 }
+/* 摄像头画面换位置：支持 moveBefore 的浏览器整段搬过去不暂停；其他浏览器照常 append */
+const canMove = typeof Element !== 'undefined' && 'moveBefore' in Element.prototype; let vPend = [];
+function putVid(av, t) { if (canMove && t.el.isConnected && !t.v.hidden) { const ph = mk('div', 'vid vph'); av.append(ph); vPend.push([ph, t]); } else av.append(t.el); }
+function vPark() { if (!vPend.length) return; vPend.forEach(([, t]) => { if (t.el.isConnected && ui.park.isConnected) try { ui.park.moveBefore(t.el, null); } catch {} }); }
+function vPlace() { vPend.forEach(([ph, t]) => { const p = ph.parentNode; if (!p) return; if (p.isConnected && t.el.isConnected) { try { p.moveBefore(t.el, ph); } catch { p.insertBefore(t.el, ph); } } else p.insertBefore(t.el, ph); ph.remove(); if (t.v.paused && t.v.srcObject) t.v.play().catch(() => {}); }); vPend = []; }
 function tile(id, face) {
   let t = vids.get(id);
   if (!t) { const e = mk('div', 'vid'), v = mk('video'), f = mk('div', 'vf'); v.muted = v.autoplay = v.playsInline = true; e.append(f, v); t = { el: e, v, f, face: -1 }; vids.set(id, t); }
@@ -526,14 +555,25 @@ function tile(id, face) {
 function feed(t, id) {
   const src = api.cam?.(id === myId() ? 'me' : id) || null; let s = src;
   if (typeof MediaStreamTrack !== 'undefined' && src instanceof MediaStreamTrack) s = t.ms?.getVideoTracks()[0] === src ? t.ms : (t.ms = new MediaStream([src]));
+  if (s) t.gone = 0;
+  else if (t.v.srcObject) { if (!t.gone) { t.gone = Date.now(); setTimeout(() => { if (shown) render(); }, 1600); } if (Date.now() - t.gone < 1500) return; t.gone = 0; }   // 摄像头短暂断开：先停在最后一帧，别马上闪回头像
   if (t.v.srcObject !== s) t.v.srcObject = s;
   if (s && t.v.paused) t.v.play().catch(() => {});
-  t.v.hidden = !s; t.el.classList.toggle('mirror', !!s && id === myId());
+  t.v.hidden = !s; t.f.hidden = !!s; t.el.classList.toggle('on', !!s); t.el.classList.toggle('mirror', !!s && id === myId());
 }
 function talk(f) { talkF = f; seatEls.forEach((e, id) => e.classList.toggle('talk', !!f(id === myId() ? 'me' : id))); }
 const teamNameV = t => [t, t + 2].map(s => V.seats[s]?.name).filter(Boolean).join('和') || (t ? '东西' : '南北');
 const pending = s => (V.phase === 'tribute' && V.trib.give.some(e => e.from === s && e.card < 0)) || (V.phase === 'return' && V.trib.back.some(e => e.from === s && e.card < 0));
 /* 桌子中间：发牌、进贡、一局结束；出牌时的提示放在桌布下沿 */
+function leftBox() {
+  const U = V.mode === 'uno', R = V.mode === 'rummy', w = mk('div', 'kleft'); w.append(mk('p', 'kl2', '没出完的牌'));
+  V.left.forEach(({ s, c }) => {
+    const ids = U ? UNO.sortColor(c) : R ? RUMMY.sortColor(c) : CARDS.sortPower(c, V.cfg.lv), r = mk('div', 'klrow'), g = mk('div', 'pc' + (U ? ' upc' : R ? ' rpc' : ''));
+    ids.forEach(id => g.append(U ? UNO.face(id) : R ? RUMMY.face(id) : CARDS.face(id, V.cfg.lv)));
+    r.append(mk('span', 'kln', `${s === V.you ? '我' : V.seats[s]?.name || ''} ${c.length} 张`), g); w.append(r);
+  });
+  return w;
+}
 function centerBox(ref, G) {
   const box = mk('div', 'kcenter'), seated = V.seats.filter(Boolean).length, nm = s => V.seats[s]?.name || '', out = [box];
   const idle = V.phase === 'seat' || V.phase === 'over' || V.phase === 'match';
@@ -544,6 +584,7 @@ function centerBox(ref, G) {
     V.trib.back.forEach(e => { const r = mk('div', 'tr'); r.append(`${nm(e.from)} 还给 ${nm(e.to)}`); if (e.card >= 0) r.append(CARDS.face(e.card, V.cfg.lv)); else r.append(mk('span', 'wait', '选牌中')); l.append(r); });
     box.append(l);
   }
+  if (idle && V.left?.length) out.push(leftBox());   /* 一局结束：亮出没出完的人手里剩的牌 */
   if (V.mode === 'uno') return unoCenter(box, out, ref, idle, seated);
   if (idle) {
     if (V.phase === 'over' && !G && V.mode !== 'rummy') box.append(mk('p', 'knote', V.done.map((s, i) => `${rankName(i, V.cfg.n)} ${nm(s)}`).join('　')));
@@ -659,6 +700,10 @@ function drawAct() {
     if (iAmRef()) { out.push(B('换机器人', () => ask({ t: 'bot', s: V.turn }), 'primary')); if (isU()) out.push(B('请离', () => ask({ t: 'kick', s: V.turn }), 'ghost')); }
     ui.act.replaceChildren(...out); ui.act.classList.add('on'); return;
   }
+  if (V.you >= 0 && V.seats[V.you]?.auto && LIVE.includes(V.phase)) {   // 托管中：只留「取消托管」
+    out.push(mk('span', 'kwhat', '机器人正在帮你出牌'), B('取消托管', () => ask({ t: 'auto', on: false }), 'primary'));
+    ui.act.replaceChildren(...out); ui.act.classList.add('on'); return;
+  }
   if (isU()) return unoAct(myTurn, out);
   if (isR()) return rAct(out);
   if (V.need) {
@@ -714,6 +759,8 @@ function drawTools(live) {
     if (sel.size) b.push(B(`取消选择（${sel.size}）`, () => { sel.clear(); drawHand(); drawAct(); drawTools(live); }, 'link'));
   }
   b.push(mk('span', 'grow'));
+  if (V.you >= 0 && !live && V.seats[V.you]?.auto) b.push(B('取消托管', () => ask({ t: 'auto', on: false }), 'link'));   // 两局之间也能取消
+  if (V.you >= 0 && live && !V.seats[V.you]?.auto) { const a = B('托管', () => ask({ t: 'auto', on: true }), 'link'); a.title = '让机器人替你出牌，随时可以取消'; b.push(a); }
   if (V.you >= 0 && (!live || isU())) b.push(B(live ? '离开牌局' : '离座', () => ask({ t: 'stand' }), 'link'));
   ui.tools.replaceChildren(...b);
 }
@@ -745,7 +792,7 @@ function handInput() {
 
 /* ================= 以色列麻将：自己这一轮在本地随便摆（W），点「完成」才交给裁判检查 ================= */
 let prevH = null, newIds = new Set(), newTm = 0, W = null, wkT = 0, wkLast = 0, rdrag = null, gh = null;
-const myRTurn = () => isR() && V.phase === 'play' && V.you >= 0 && V.turn === V.you;
+const myRTurn = () => isR() && V.phase === 'play' && V.you >= 0 && V.turn === V.you && !V.seats[V.you]?.auto;
 function ensureW() { if (!W) W = { gid: V.gid, base: JSON.stringify(V.rummy.table), table: V.rummy.table.map(t => t.slice()) }; }
 /* 手牌顺序去掉已经摆到桌上的，新回来的排在后面 */
 function syncOrder() {
@@ -823,7 +870,11 @@ function feltInput() {
     ensureW(); sel.has(d.id) ? sel.delete(d.id) : sel.add(d.id); sfx(sel.has(d.id) ? 'pick' : 'drop'); render();
   };
   f.addEventListener('pointerup', up); f.addEventListener('pointercancel', up);
-  f.addEventListener('click', e => { if (!isR() || !myRTurn() || e.target.closest('.pk')) return; const row = e.target.closest('.rset'); if (row && sel.size) rMove(row.dataset.k); });
+  f.addEventListener('click', e => {
+    if (e.target.closest('.pk, button, a, input, select, label, .seat, .kset, .pc, .kh, .ksay')) return;
+    const row = e.target.closest('.rset'); if (isR() && myRTurn() && row && sel.size) return rMove(row.dataset.k);
+    if (!row && sel.size) { sel.clear(); sfx('drop'); render(); }   /* 点桌面空白处：取消选择（各种玩法都一样） */
+  });
 }
 function ghostStart(ids, x, y) {
   gh?.remove(); gh = mk('div', 'rghost'); ids.forEach(id => { gh.append(RUMMY.face(id)); el.querySelectorAll(`.hand .pk[data-id="${id}"], .rtable .pk[data-id="${id}"]`).forEach(e => e.classList.add('lift')); });
@@ -872,7 +923,9 @@ function knock(t, f, dur, vol) {
 }
 const SFX = {
   pick: t => { hiss(t, .03, 3400, 1.4, .2); knock(t, 900, .025, .05); },                 // 选中：清脆一下
-  drop: t => hiss(t, .03, 2200, 1.4, .13),                                                  // 放下：低一点
+  drop: t => hiss(t, .03, 2200, 1.4, .13),
+  whoosh: t => hiss(t, .32, 2400, .6, .1),
+  splat: t => { hiss(t, .18, 700, .5, .55, 'lowpass'); knock(t, 80, .14, .35); hiss(t + .02, .08, 2600, 1, .12); },                                                  // 放下：低一点
   play: t => { hiss(t, .09, 1500, .7, .38, 'lowpass'); hiss(t, .04, 3800, 1, .12); knock(t, 140, .09, .22); },   // 出牌拍在桌上
   pass: t => { knock(t, 210, .07, .16); knock(t + .11, 190, .07, .12); },                  // 不出：敲两下桌子
   deal: t => hiss(t, .045, 3600 + Math.random() * 1600, 1.6, .11),                          // 发一张
