@@ -100,7 +100,7 @@ function trick(l) {
   if (n === 4 && active((l + 2) % 4)) { S.turn = (l + 2) % 4; if (S.mode === 'guandan') S.note = `没人要，${S.seats[S.turn].name}接风先出`; return; }
   for (let k = 1; k <= n; k++) if (active((l + k) % n)) { S.turn = (l + k) % n; return; }
 }
-const team = s => s % 2, teamName = t => [t, t + 2].map(s => S.seats[s]?.name || '').join('和');
+const team = s => s % 2, teamName = t => [t, t + 2].map(s => S.seats[s]?.name).filter(Boolean).join('和');
 /* 一局结束：头游那队升级（对家二游 +3、三游 +2、末游 +1）。打 A 要头游且对家不是末游才算过，三次不过回到 2 */
 function endRound() {
   const order = [...S.done, ...[0, 1, 2, 3].filter(s => !S.done.includes(s))], w = team(order[0]), p = order.indexOf((order[0] + 2) % 4), up = [0, 3, 2, 1][p];
@@ -337,14 +337,15 @@ function start() {
 const isOpen = () => shown === 'full';
 function element() { build(); return el; }
 /* 窗口很大（全屏）时整张牌桌按比例放大，和普通窗口里看到的比例一样；小屏不缩（手机有自己的布局） */
-let fitObs = null;
+let fitObs = null, reT = 0;
 function fit() {
   const p = el?.parentElement; if (!p || !p.clientWidth) return;
   const port = p.clientHeight > p.clientWidth * 1.15, z = Math.round(Math.max(1, Math.min(2, p.clientWidth / (port ? 720 : 1050), p.clientHeight / (port ? 960 : 700))) * 20) / 20;
   if ((+el.style.zoom || 1) !== z) { el.style.zoom = z === 1 ? '' : z; layoutHand(); }
+  placeSlots(); placeSays();
 }
 const zoomOf = () => { const r = ui.hand.getBoundingClientRect(); return r.width / (ui.hand.offsetWidth || 1) || 1; };
-function show(m) { shown = m || null; document.body.classList.toggle('carding', !!shown); if (shown !== 'full') stopDeal(); if (!shown) { setOpen = feltOpen = false; return; } if (!refId) start(); if (!fitObs && el.parentElement) { fitObs = new ResizeObserver(fit); fitObs.observe(el.parentElement); } fit(); render(); }
+function show(m) { shown = m || null; document.body.classList.toggle('carding', !!shown); if (shown !== 'full') stopDeal(); if (!shown) { setOpen = feltOpen = false; return; } if (!refId) start(); if (!fitObs && el.parentElement) { fitObs = new ResizeObserver(() => { fit(); clearTimeout(reT); reT = setTimeout(() => { if (shown && V) render(); }, 160); });   /* 转屏、窗口变大小后座位重新排 */ fitObs.observe(el.parentElement); } fit(); render(); }
 function peersChanged() {
   if (!api) return;
   if (refId && !iAmRef() && !NET.peers.has(refId)) { refId = null; V = null; gid = null; render(); if (shown) { api.toast('裁判离开了，正在重新开桌'); setTimeout(() => { if (!refId) start(); }, 1500); } return; }
@@ -397,19 +398,27 @@ function render() {
   /* 桌面：别人坐四周（自己的画面在手牌左边）；旁观时从 1 号位的角度看 */
   if (plGid !== V.gid) { plGid = V.gid; plSeen = null; }
   const plNow = [], view0 = me >= 0 ? me : 0, items = []; let plSound = ''; seatEls.clear(); const narrowFelt = ui.felt.clientWidth > 0 && ui.felt.clientWidth < 560, shortFelt = ui.felt.clientHeight > 0 && ui.felt.clientHeight < 300;
-  ui.felt.classList.toggle('bigc', ui.felt.clientWidth >= 600 && matchMedia('(pointer:coarse)').matches);   // iPad 这类大触屏：桌上出的牌放大   // 横屏手机桌面很矮
+  const headB = ui.head.offsetTop + ui.head.offsetHeight - ui.felt.offsetTop;   // 按钮行在桌布上的下沿
+  ui.felt.classList.toggle('short', shortFelt && !narrowFelt); ui.felt.classList.toggle('bigc', ui.felt.clientWidth >= 600 && ui.felt.clientHeight >= 360 && matchMedia('(pointer:coarse)').matches);   // iPad 这类大触屏：桌上出的牌放大   // 横屏手机桌面很矮
+  /* Uno：别人沿桌子上沿排成一道弧（从右下经上方到左下），顺序一眼看得出；掼蛋仍是四周 */
+  const FH = ui.felt.clientHeight, arc = U && n > 2 && ui.felt.clientWidth > FH * 1.2, cTop = Math.max(headB, (() => { const k = ui.head.querySelector('.kref'); return k && k.offsetParent ? (k.getBoundingClientRect().bottom - ui.felt.getBoundingClientRect().top) / zoomOf() : 0; })()) + 12, cEnd = Math.max(cTop + 12, FH * .36);   /* 座位上沿：中间几位贴着按钮行下面，两头沿两边往下 */
+  const uPos = r => { const m = n - 1, u = Math.max(-1.08, Math.min(1.08, m === 1 ? 1 - r : 1 - 2 * (r - 1) / (m - 1))); return { u, x: 50 + u * 42, y: cTop + (cEnd - cTop) * Math.min(1, u ** 4) }; };   // 横向桌布上 Uno 的别人从右到左等距排成一道浅弧
+  const ang = rr => Math.PI / 2 - rr * 2 * Math.PI / n;
   V.seats.forEach((x, s) => {
-    const r = (s - view0 + n) % n, a = Math.PI / 2 - r * 2 * Math.PI / n, cx = Math.cos(a), cy = Math.sin(a);
+    const r = (s - view0 + n) % n, a = ang(r), cx = Math.cos(a), cy = Math.sin(a);
     if (s !== me) {
       const st = seatEl(x, s, live, ref);
       st.style.left = 50 + cx * (narrowFelt ? 36 : 42) + '%';
-      if (cx > .35) st.classList.add('at-r'); else if (cx < -.35) st.classList.add('at-l');   // 气泡朝桌子中间冒
-      if (cy < -.5) { st.classList.add('at-t'); st.style.top = narrowFelt || ui.felt.clientHeight > ui.felt.clientWidth ? '86px' : '14px'; } else if (cy > .5) { st.classList.add('at-b'); st.style.top = 'calc(100% - 14px)'; } else st.style.top = 50 + cy * 34 + '%';
+      if (cy >= -.5) { if (cx > .35) st.classList.add('at-r'); else if (cx < -.35) st.classList.add('at-l'); }   // 气泡朝桌子中间冒
+      if (cy < -.5) { st.classList.add('at-t'); if (cx > .12) st.classList.add('at-tr');   // 上方的人：不正中的或桌布窄/高时，排到按钮行下面
+        st.style.top = narrowFelt || ui.felt.clientHeight > ui.felt.clientWidth || Math.abs(cx) > .12 ? Math.max(14, headB + 22) + 'px' : '14px'; } else if (cy > .5) { st.classList.add('at-b'); st.style.top = 'calc(100% - 14px)'; } else st.style.top = cy < 0 ? `max(${50 + cy * 34}%, ${headB + 40}px)` : 50 + cy * 34 + '%';   // 偏上的左右座位不顶到按钮行
+      if (arc && r) { const q = uPos(r); st.classList.remove('at-t', 'at-tr', 'at-l', 'at-r', 'at-b'); st.classList.add('arc'); if (q.u > .5) st.classList.add('at-r'); else if (q.u < -.5) st.classList.add('at-l'); st.style.left = q.x + '%'; st.style.top = q.y + 'px'; }
       items.push(st);
     }
     const pl = U ? null : V.plays[s]; if (pl) {
-      const z = mk('div', 'pl' + (V.top && V.top.seat === s ? ' top' : '')); const side = !narrowFelt && Math.abs(cx) > .35; if (side) z.classList.add(cx > 0 ? 'sr' : 'sl');   // 左右两家的牌朝桌心排开，张数多也不压头像
-      z.style.left = 50 + cx * (side ? 30 : 25) + '%'; z.style.top = 50 + cy * (shortFelt ? (cy > 0 ? 20 : 2) : (cy > 0 ? 13 : 10)) + '%';
+      const z = mk('div', 'pl' + (V.top && V.top.seat === s ? ' top' : '')); const side = Math.abs(cx) > .35; if (side) z.classList.add(cx > 0 ? 'sr' : 'sl');   // 左右两家的牌朝桌心排开，张数多也不压头像
+      z.style.left = 50 + cx * (side ? (narrowFelt ? 23 : 30) : 25) + '%'; z.style.top = 50 + cy * (shortFelt ? (cy > 0 ? 29 : 2) : (cy > 0 ? 13 : 10)) + '%';
+      if (shortFelt && !narrowFelt && cy < -.5 && x && seatEls.get(x.id)) { const t = seatEls.get(x.id), r = cx > .12; z.classList.add(r ? 'sr' : 'sl'); z.style.left = `calc(${t.style.left} ${r ? '-' : '+'} 52px)`; z.style.top = `calc(${t.style.top} + 30px)`; }   // 矮桌布：上方的人出的牌放在头像旁边，不压头像
       const k = pl.p ? 'p' : pl.c.join(); plNow[s] = k;
       if (plSeen && plSeen[s] !== k && shown === 'full') { if (!calm()) { z.classList.add('land'); z.style.setProperty('--fx', cx * 140 + 'px'); z.style.setProperty('--fy', cy * 90 + 'px'); } plSound = pl.p ? 'pass' : 'play'; }
       if (pl.p) z.append(mk('span', 'pass', '不出')); else { const g = mk('div', 'pc'); pl.c.forEach(id => g.append(CARDS.face(id, c.lv))); z.append(g); if (pl.name) z.append(mk('span', 'pn', pl.name)); }
@@ -418,9 +427,9 @@ function render() {
   });
   if (U && n < UNO.MAX && n > 0) for (let k = 0; k <= n; k++) {   // 座位之间的 +：坐下或换位置
     if (me >= 0 && (k === me || k === me + 1)) continue; if (k === n) continue;   // 第 n 个和第 0 个是同一个空档
-    const r = ((k - .5 - view0) % n + n) % n, a = Math.PI / 2 - r * 2 * Math.PI / n, b = B('+', () => ask({ t: 'sit', at: k }), 'uslot');
+    const r = ((k - .5 - view0) % n + n) % n, a = ang(r), b = B('+', () => ask({ t: 'sit', at: k }), 'uslot');
     b.title = me >= 0 ? '换到这里' : '坐这里'; b.setAttribute('aria-label', b.title);
-    b.style.left = 50 + Math.cos(a) * (narrowFelt ? 26 : 30) + '%'; b.style.top = 50 + Math.sin(a) * 27 + '%'; items.push(b);   // 放在座位圈里面一点，不压头像
+    if (arc) { const q = uPos(r); b.dataset.cx = (q.x - 50) * .94; b.dataset.cy = (q.y + 40 - FH / 2) / FH * 100; } else { b.dataset.cx = Math.cos(a) * (narrowFelt ? 26 : 30); b.dataset.cy = Math.sin(a) * 27; } b.style.left = 50 + +b.dataset.cx + '%'; b.style.top = 50 + +b.dataset.cy + '%'; items.push(b);   // 放在座位圈里面一点，不压头像
   }
   plSeen = plNow; if (plSound) sfx(plSound);
   items.push(...centerBox(ref, G));
@@ -428,7 +437,35 @@ function render() {
   ui.me.replaceChildren(...(me >= 0 ? [seatEl(V.seats[me], me, live, ref)] : []));
   [...vids.keys()].forEach(id => { if (!V.seats.some(x => x && x.id === id)) { vids.get(id).v.srcObject = null; vids.delete(id); } });
   if (talkF) talk(talkF);
-  drawHand(); drawAct(); drawTools(live);
+  drawHand(); drawAct(); drawTools(live); placeSlots(); placeSays(); clearTimeout(spT); spT = setTimeout(placeSays, 320);   // 气泡冒出的动画结束后再挑一次位置
+}
+/* 快捷语气泡：上、左上、右上、右、左、下几个位置挨个试，挑压住头像、张数、按钮、出的牌最少的那个 */
+/* 座位之间的 +：压到头像、名字就往桌心挪一点 */
+function placeSlots() {
+  const ss = el ? [...el.querySelectorAll('.uslot')] : []; if (!ss.length) return;
+  const obs = [...el.querySelectorAll('.seat .av, .seat .cnt, .seat .nm, .seat .btn, .utable, .uinfo, .kcenter > *')].map(e => e.getBoundingClientRect()), pad = 3;
+  const bad = r => obs.some(o => r.left < o.right + pad && r.right > o.left - pad && r.top < o.bottom + pad && r.bottom > o.top - pad);
+  for (const b of ss) for (const k of [1, .9, .8, .7, .6, 1.1]) { b.style.left = 50 + b.dataset.cx * k + '%'; b.style.top = 50 + b.dataset.cy * k + '%'; if (!bad(b.getBoundingClientRect())) break; if (k === 1.1) { b.style.left = 50 + +b.dataset.cx + '%'; b.style.top = 50 + +b.dataset.cy + '%'; } }
+}
+let spT = 0; const SP = ['sp-up', 'sp-upl', 'sp-upr', 'sp-r', 'sp-l', 'sp-dn'];
+function placeSays() {
+  const bs = el ? [...el.querySelectorAll('.ksay')] : []; if (!bs.length) return;
+  const R = el.getBoundingClientRect(), box = e => e.getBoundingClientRect();
+  const obs = [...el.querySelectorAll('.seat .av, .seat .cnt, .seat .nm, .seat .btn, .uslot, .kh .btn, .kh .kchip, .kh .kref, .pl .pc, .pl .pass, .pl .pn, .kcenter > *, .uinfo > *, .hand, .kact .btn, .kwhat, .kpill')].map(box).filter(r => r.width && r.height);
+  const hit = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)), placed = [];
+  for (const b of bs) {
+    const st = b.closest('.seat'), c = st?.classList;
+    const order = !c ? SP : c.contains('at-t') ? (c.contains('at-tr') ? ['sp-l', 'sp-r', 'sp-dn', 'sp-upl', 'sp-upr'] : ['sp-r', 'sp-l', 'sp-dn', 'sp-upr', 'sp-upl'])
+      : c.contains('at-l') ? ['sp-upl', 'sp-up', 'sp-r', 'sp-upr', 'sp-dn', 'sp-l'] : c.contains('at-r') ? ['sp-upr', 'sp-up', 'sp-l', 'sp-upl', 'sp-dn', 'sp-r'] : ['sp-upl', 'sp-up', 'sp-r', 'sp-upr', 'sp-l'];
+    let best = null;
+    for (const k of order) {
+      b.classList.remove(...SP); b.classList.add(k); const r = box(b);
+      let sc = (Math.max(0, R.left - r.left) + Math.max(0, r.right - R.right)) * r.height * 3 + (Math.max(0, R.top - r.top) + Math.max(0, r.bottom - R.bottom)) * r.width * 3;
+      for (const o of obs) sc += hit(r, o); for (const o of placed) sc += hit(r, o) * 2;
+      if (!best || sc < best.sc) best = { k, sc, r }; if (!sc) break;
+    }
+    b.classList.remove(...SP); b.classList.add(best.k); placed.push(best.r);
+  }
 }
 /* 一个座位：摄像头画面（没开就是头像）、剩几张、名字和名次 */
 function seatEl(x, s, live, ref) {
@@ -436,11 +473,12 @@ function seatEl(x, s, live, ref) {
   const st = mk('div', 'seat' + (V.mode === 'uno' ? ' su' : '') + (s === me ? ' mine' : '') + (V.turn === s || (V.trib && pending(s)) ? ' turn' : '') + (x && !x.on ? ' off' : '') + (!x ? ' empty' : ''));
   if (!x) { st.append(live ? mk('span', 'nm dim', '空位') : B(me >= 0 ? '换到这里' : '坐这里', () => ask({ t: 'sit', s }), 'sitb')); if (ref) st.append(B('加机器人', () => ask({ t: 'bot', s }), 'link')); return st; }
   const av = mk('div', 'av'); av.append(tile(x.id, x.face).el); if (V.phase !== 'seat') { const n = mk('span', 'cnt'); const cnt = D && D.got[s] != null ? D.got[s] : x.n; n.append(mk('b', '', cnt)); n.title = `剩 ${cnt} 张`; av.append(n); }
+  if (V.mode === 'uno' && V.phase === 'play' && V.uno) { const n = V.seats.length, k = (((s - V.turn) * V.uno.dir) % n + n) % n; const o = mk('span', 'ord' + (k ? '' : ' now'), k + 1); o.title = k ? `再过 ${k} 个人轮到` : '正在出牌'; av.append(o); }   // 出牌顺序号：1 是正在出的人
   st.append(av, mk('span', 'nm', s === me ? '我' : x.name)); seatEls.set(x.id, st);
   { const sy = says.get(x.id); if (sy && sy.until > Date.now()) st.append(mk('div', 'ksay', sy.t)); }
-  const d = V.done.indexOf(s); if (d >= 0) st.append(mk('span', 'rk', rankName(d, V.cfg.n)));
+  const d = V.done.indexOf(s); if (d >= 0) av.append(mk('span', 'rk tagb', rankName(d, V.cfg.n)));   // 头游/二游也贴在头像下沿，不压对面出的牌
   else if (G && me >= 0 && s === (me + 2) % 4) av.append(mk('span', 'tag2 tagb', '对家'));   // 标签贴在头像下沿，不另占一行
-  else if (V.mode === 'uno' && V.phase === 'play' && x.n === 1) st.append(mk('span', 'rk uno1', 'Uno!'));
+  else if (V.mode === 'uno' && V.phase === 'play' && x.n === 1) av.append(mk('span', 'rk tagb uno1', 'Uno!'));
   else if (x.bot) av.append(mk('span', 'tag2 tagb', '机器人'));
   else if (!x.on) av.append(mk('span', 'tag2 tagb', '离线'));
   if ((!x.on || x.bot) && me < 0) st.append(B('接手', () => ask({ t: 'sit', s }), 'link'));
@@ -462,7 +500,7 @@ function feed(t, id) {
   t.v.hidden = !s; t.el.classList.toggle('mirror', !!s && id === myId());
 }
 function talk(f) { talkF = f; seatEls.forEach((e, id) => e.classList.toggle('talk', !!f(id === myId() ? 'me' : id))); }
-const teamNameV = t => [t, t + 2].map(s => V.seats[s]?.name || '').join('和') || (t ? '东西' : '南北');
+const teamNameV = t => [t, t + 2].map(s => V.seats[s]?.name).filter(Boolean).join('和') || (t ? '东西' : '南北');
 const pending = s => (V.phase === 'tribute' && V.trib.give.some(e => e.from === s && e.card < 0)) || (V.phase === 'return' && V.trib.back.some(e => e.from === s && e.card < 0));
 /* 桌子中间：发牌、进贡、一局结束；出牌时的提示放在桌布下沿 */
 function centerBox(ref, G) {

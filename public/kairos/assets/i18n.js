@@ -103,7 +103,7 @@ const W = {
   '只在这个窗口里换，家具绑定的链接不变。': 'Changes only this window. The furniture link stays the same.', '请粘贴一个网页地址': 'Please paste a web address',
   '短链接打不开，请先在浏览器里打开它，再复制完整地址': 'Short links don’t work. Open it in your browser first, then copy the full address', '已经是这个网页': 'Already on this page',
   '只支持 http 或 https 网页链接': 'Only http or https links are supported', '这个链接不完整，例如 example.com': 'This link is incomplete, e.g. example.com', '本地演示内容': 'Demo content',
-  '缩回屏幕': 'Back to screen', '家具模式': 'Furniture mode', '隐藏': 'Hide', '关闭': 'Close', '已隐藏': 'hidden', '已打开的网页': 'Open pages', '这个浏览器不支持全屏': 'This browser doesn’t support full screen',
+  '缩回屏幕': 'Back to screen', '家具模式': 'Furniture mode', '隐藏': 'Hide', '关闭': 'Close', '已隐藏': 'hidden', '已打开的网页': 'Open pages', '这个浏览器不支持全屏': 'This browser doesn’t support full screen', 'iPhone 网页不能直接全屏：点地址栏里的「aA」或「…」选「隐藏工具栏」；或者「分享 → 添加到主屏幕」，从主屏幕图标打开就是全屏。': 'iPhone web pages can’t go full screen. Tap “aA” or “…” in the address bar and choose Hide Toolbar, or use Share → Add to Home Screen and open it from the icon for full screen.',
   '退出一起看': 'Stop watching together', '已退出，继续自己看': 'Left. Keep watching on your own', '电视、电脑、平板、手机都在用': 'The TV, laptop, tablet and phone are all in use',
   '共享这个网页': 'Share this page', '别的网站不让我们读取画面，需要你打开它再选一次。': 'Other sites don’t let us read their content. Open it, then pick it again.', '1. 打开网页': '1. Open page', '2. 选它来共享': '2. Pick it to share',
   '第 2 步选“标签页”里的这个网页，要声音就勾上“共享音频”。': 'In step 2 choose this page under “Tab”. Tick “Share audio” for sound.',

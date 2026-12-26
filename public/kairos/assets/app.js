@@ -242,7 +242,7 @@ function openCards(u) {
 }
 /* 临时换网址：同一个窗口重新打开，一起看的人跟着换，不改家具绑定 */
 function reopen(n, url) {
-  const k = { with: n.with, box: n.box, mode: n.mode }; if (n.mode === 'full' && n.el.offsetWidth && document.fullscreenElement !== n.el) Object.assign(k.box, { w: n.el.offsetWidth, h: n.el.offsetHeight });
+  const k = { with: n.with, box: n.box, mode: n.mode }; if (n.mode === 'full' && n.el.offsetWidth && document.fullscreenElement !== n.el && !pinned(n)) Object.assign(k.box, { w: n.el.offsetWidth, h: n.el.offsetHeight });
   closeWin(n); openItem(n.u, url); const w = wins.get(n.u); if (!w) return null;
   w.with = k.with; w.box = k.box; setMode(w, k.mode); badges(); return w;
 }
@@ -265,7 +265,7 @@ function makeWin(n) {
   const B = (t, f) => { const b = mk('button', 'btn', t); b.onclick = e => { e.stopPropagation(); f(); }; return b; };
   new ResizeObserver(() => fitWide(n)).observe(body);
   n.badge = mk('span', 'badge'); n.badge.hidden = true;
-  const fs = B('全屏', () => fullWin(n)); fs.hidden = !document.fullscreenEnabled; n.fsBtn = fs;
+  const fs = B('全屏', () => fullWin(n)); fs.hidden = !document.fullscreenEnabled && !(n.cards && !navigator.standalone); n.fsBtn = fs;   // iPhone 网页不能全屏：牌桌仍给按钮，点了告诉怎么藏起浏览器工具栏
   el.addEventListener('fullscreenchange', () => { const on = isFs(n); fs.textContent = on ? '退出全屏' : '全屏'; el.classList.remove('idle'); if (on) wake(n); });
   el.addEventListener('pointermove', () => wake(n)); hd.ondblclick = e => { if (!e.target.closest('button')) fullWin(n); };
   hd.append(mk('b', '', n.name), n.badge, mk('span', 'u', n.sub), ...(byId(n.u) ? [B(n.media ? '缩回屏幕' : '家具模式', () => setMode(n, 'mini'))] : []), fs, B('隐藏', () => setMode(n, 'hidden')), ...(n.from ? [] : [B(n.media ? (n.kind === 'video' ? '停止放映' : '停止共享') : '关闭', () => closeWin(n))]));
@@ -435,20 +435,26 @@ function spot(u, by, wide) {
 }
 /* 全屏：整个窗口铺满显示器，保留标题栏；看画面时标题栏自动收起 */
 const isFs = n => document.fullscreenElement === n.el;
-function fullWin(n) { if (isFs(n)) document.exitFullscreen(); else n.el.requestFullscreen?.().catch(() => toast('这个浏览器不支持全屏')); }
+function fullWin(n) { if (!document.fullscreenEnabled) { toast('iPhone 网页不能直接全屏：点地址栏里的「aA」或「…」选「隐藏工具栏」；或者「分享 → 添加到主屏幕」，从主屏幕图标打开就是全屏。', 7000); return; } if (isFs(n)) document.exitFullscreen(); else n.el.requestFullscreen?.().catch(() => toast('这个浏览器不支持全屏')); }
 function wake(n) { if (!n.media || !isFs(n)) return; n.el.classList.remove('idle'); clearTimeout(n.idle); n.idle = setTimeout(() => isFs(n) && n.el.classList.add('idle'), 2500); }
+/* 手机上牌桌窗口被样式钉满屏幕时，不把那个尺寸记成窗口大小（否则转回竖屏窗口比屏幕还宽） */
+const pinned = n => getComputedStyle(n.el).position === 'fixed';
+function boxIn(n) {
+  const b = wrap.getBoundingClientRect(), q = n.box;
+  q.w = Math.min(q.w, innerWidth - 16); q.h = Math.min(q.h, b.height - 8);
+  q.x = Math.min(innerWidth - Math.min(q.w, 200), Math.max(q.x, 8 - q.w + 200)); q.y = Math.min(innerHeight - 60, Math.max(b.top, q.y));
+  Object.assign(n.el.style, { left: q.x + 'px', top: q.y + 'px', width: q.w + 'px', height: q.h + 'px' });
+}
+let boxT; addEventListener('resize', () => { clearTimeout(boxT); boxT = setTimeout(() => wins.forEach(n => { if (n.mode === 'full' && !isFs(n) && n.el.offsetWidth) boxIn(n); }), 200); });   // 转屏、窗口变小后把窗口收回屏幕里
 function setMode(n, m) {
   if (m !== 'full' && isFs(n)) document.exitFullscreen();
-  else if (n.mode === 'full' && m !== 'full' && n.el.offsetWidth) { n.box.w = n.el.offsetWidth; n.box.h = n.el.offsetHeight; }
+  else if (n.mode === 'full' && m !== 'full' && n.el.offsetWidth && !pinned(n)) { n.box.w = n.el.offsetWidth; n.box.h = n.el.offsetHeight; }
   n.mode = m; n.el.className = 'win ' + (m === 'hidden' ? 'gone' : m) + (n.media ? ' media' : '') + (n.cards ? ' cards' : '');
   if (n.cards) TABLE.show(m === 'hidden' ? null : m);
   if (n.from) { if (m === 'full' && !n.with) { n.with = n.from; setTimeout(() => { badges(); NET.repaint(); }); } n.fr.muted = !n.with; }
   if (n.media && m === 'full') n.fr.play?.().catch(() => {});
   if (m === 'full') {
-    const b = wrap.getBoundingClientRect(), q = n.box;
-    q.w = Math.min(q.w, innerWidth - 16); q.h = Math.min(q.h, b.height - 8);
-    q.x = Math.min(innerWidth - Math.min(q.w, 200), Math.max(q.x, 8 - q.w + 200)); q.y = Math.min(innerHeight - 60, Math.max(b.top, q.y));
-    Object.assign(n.el.style, { left: q.x + 'px', top: q.y + 'px', width: q.w + 'px', height: q.h + 'px' });
+    boxIn(n);
     n.fr.style.cssText = ''; fitWide(n); focusWin(n);
   } else if (cur === n) cur = null;
   if (!n.media && isLocal(n.url)) try { n.fr.contentWindow.postMessage({ kairos: 'mode', mode: m }, '*'); } catch {}
@@ -677,7 +683,10 @@ function ask(text, yes, midT) {
     d.oncancel = () => { d.returnValue = 'no'; }; d.onclose = () => res(d.returnValue || 'no');
   });
 }
-let tt; function toast(s) { $('toast').textContent = s; $('toast').classList.add('on'); clearTimeout(tt); tt = setTimeout(() => $('toast').classList.remove('on'), 2200); }
+let tt; function toast(s, ms = 2200) { $('toast').textContent = s; $('toast').classList.add('on'); clearTimeout(tt); tt = setTimeout(() => $('toast').classList.remove('on'), ms); }
+/* iPhone Safari：页面被浏览器顶偏（转屏、工具栏伸缩）时，固定定位的窗口画面和点击位置会错开，这里随时把页面拉回顶部，并记下真正可见的高度 */
+const vv = window.visualViewport; function vfix() { if (scrollX || scrollY) scrollTo(0, 0); document.documentElement.style.setProperty('--vvh', Math.round(vv ? vv.height : innerHeight) + 'px'); }
+vfix(); addEventListener('scroll', vfix, { passive: true }); addEventListener('resize', vfix); addEventListener('orientationchange', () => { vfix(); setTimeout(vfix, 350); setTimeout(vfix, 900); }); vv?.addEventListener('resize', vfix); vv?.addEventListener('scroll', vfix);
 
 /* ---------- 页面切换 ---------- */
 function go(v) {

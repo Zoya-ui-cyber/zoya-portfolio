@@ -101,6 +101,7 @@ function analyze(ids, lv) {
     }
   };
   run(5, 1, 'S'); run(3, 2, 'T'); run(2, 3, 'P');
+  if (out.SF) delete out.S;   // 同花顺只能当同花顺（炸弹）出，不能当普通顺子
   return Object.values(out).map(c => ({ ...c, name: nameOf(c) }));
 }
 function beats(a, b) {
