@@ -541,9 +541,50 @@ body{--sw:0px}[data-view=room].side{--lw:0px}
 .rset .pk.rt.new.on{box-shadow:0 0 0 2px var(--orange2),0 2px 0 #3a241544}
 .rset.rnew{min-width:84px;min-height:46px;align-items:center;justify-content:center;border:1.5px dashed #5A3E2B77;color:var(--soft);font-size:13px;background:transparent}
 .rcap{flex-basis:100%;margin:0;font-size:12px;color:var(--soft)}
-.rghost{position:absolute;z-index:60;display:flex;gap:2px;pointer-events:none;opacity:.92;filter:drop-shadow(0 4px 6px #3a241555)}
+.rghost{position:absolute;z-index:60;display:flex;gap:2px;pointer-events:none}.rghost .pk.rt{transition:none;box-shadow:0 0 0 2px var(--orange2),0 3px 0 #3a241544}
 .rghost .pk.rt{width:34px;height:46px;font-size:18px}
 .pc.rpc .pk{margin-left:3px}.pc.rpc .pk:first-child{margin-left:0}
 @media(max-width:700px){.pk.rt{width:40px;height:54px;font-size:21px}.rset .pk.rt,.rghost .pk.rt{width:27px;height:37px;font-size:15px;gap:2px}.rset{padding:3px}.rtable{gap:6px 8px;left:6px;right:6px}.rset.rnew{min-width:64px;min-height:37px;font-size:12px}}
 @media (orientation:landscape) and (max-height:520px){.pk.rt{width:36px;height:48px;font-size:19px;gap:3px}.rset .pk.rt,.rghost .pk.rt{width:26px;height:35px;font-size:14px;gap:2px}.rset .pk.rt i{width:4px;height:4px}.rset{padding:3px}.rtable{gap:5px 8px;padding:3px 4px 6px}.rset.rnew{min-width:60px;min-height:35px;font-size:11px}}
 .kf.rmf .kcenter:not(.ku){top:calc(50% + 40px)}
+/* 以色列麻将：拖动时原位的牌藏起来（不留拖影）；新摸的牌亮一会；拖到哪一组哪一组亮 */
+.pk.rt.lift{visibility:hidden}
+.hand .pk.rt.fresh{box-shadow:0 0 0 3px var(--yellow),0 0 14px 2px #F5BE34aa;animation:rfresh 1.1s ease-in-out 3}
+@keyframes rfresh{50%{box-shadow:0 0 0 3px var(--yellow),0 0 22px 6px #F5BE34cc}}
+.hand .pk.rt.fresh.on{box-shadow:0 0 0 2px var(--orange2),0 0 14px 2px #F5BE34aa}
+.rset.hov{outline:3px solid var(--orange2);outline-offset:2px;background:#FFF1D633}
+.rset.rnew.hov{border-color:var(--orange2);color:var(--orange2);background:#FFF1D655}
+@media (prefers-reduced-motion:reduce){.hand .pk.rt.fresh{animation:none}}
+/* 「新的一组」放在桌面最前面，大一点，牌多时也不会被挤到看不见的地方 */
+.rset.rnew{order:-1;min-width:128px;min-height:60px;border:2px dashed #C94F1B99;color:var(--orange);font-size:14px;font-weight:bold;background:#FFFDF666}
+@media(max-width:700px){.rset.rnew{min-width:96px;min-height:46px;font-size:13px}}
+@media (orientation:landscape) and (max-height:520px){.rset.rnew{min-width:92px;min-height:42px;font-size:12px}}
+/* 勾选框不吃 input{width:100%}：iPhone 上会把勾选框撑满、文字挤成竖排 */
+input[type=checkbox],input[type=radio]{width:auto;flex:none;padding:0;margin:0;accent-color:var(--orange)}
+.kcheck{max-width:100%;line-height:1.35}
+/* 桌上牌多时可以滚动：滚轮、手指上下划、滚动条；下面还有牌时底部有提示 */
+.rtable{touch-action:pan-y;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#7A5A3E99 transparent}
+.rtable.mine .pk{touch-action:none}
+.rtable::-webkit-scrollbar{width:8px}.rtable::-webkit-scrollbar-thumb{background:#7A5A3E88;border-radius:4px}.rtable::-webkit-scrollbar-track{background:transparent}
+.rtable.more{-webkit-mask-image:linear-gradient(#000 calc(100% - 26px),#0006);mask-image:linear-gradient(#000 calc(100% - 26px),#0006)}
+.kpill{pointer-events:none}   /* 提示气泡不挡下面的牌：点击和滚轮穿过去 */
+/* 操作栏按钮多时换行，说明文字至少 10 个字宽，不再挤成竖排 */
+.kact{flex-wrap:wrap;row-gap:4px}.kact .btn{white-space:nowrap;flex:none}
+.kact .kwhat{flex:0 1 auto;min-width:min(10em,100%);text-align:center}
+@media(max-width:520px){.kact{gap:5px}.kact .btn{min-width:0;padding:5px 10px;font-size:14px}.kact .kwhat{flex-basis:100%}}
+/* 以色列麻将：重点在桌面，下面的手牌区、操作栏收紧，把高度让给桌布 */
+.krm .kfoot{padding:0 10px 4px;gap:8px}
+.krm .kme .vid{width:46px;height:46px}.krm .kme .seat .nm{font-size:11px}
+.krm .hand{height:76px}.krm .hand.two{height:calc(76px + var(--up,70px))}
+.krm .kact{min-height:34px;gap:6px;row-gap:3px}.krm .kact .btn{min-width:0;padding:4px 12px;font-size:14px}
+.krm .ktools{min-height:20px}
+@media(max-width:700px){.krm .hand{height:64px}.krm .hand.two{height:calc(64px + var(--up,60px))}.krm .kme .vid{width:38px;height:38px}.krm .kact .btn{padding:3px 9px;font-size:13px}.krm .kact .kwhat{font-size:12px;flex-basis:auto}}
+@media (orientation:landscape) and (max-height:520px){.krm .hand{height:56px}.krm .hand.two{height:calc(56px + var(--up,54px))}}
+.krm .kmain{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:8px;align-items:center}
+.krm .ktools{grid-row:1;grid-column:1;flex-direction:column;align-items:flex-start;gap:0;min-height:0}.krm .ktools:empty{display:none}
+.krm .kact{grid-row:1;grid-column:2;min-width:0}.krm .kmain>.hand{grid-column:1/3}
+.krm .kmain>:not(.ktools):not(.kact):not(.hand){grid-column:1/3}
+/* 以色列麻将操作栏：按钮一排靠左，说明文字单独一行放在按钮下面、靠左 */
+.krm .kact{flex-wrap:wrap;justify-content:flex-start;align-content:center}
+.krm .kact .kwhat{order:9;flex:1 0 100%;min-width:0;text-align:left;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:700px){.krm .kact{gap:4px}.krm .kact .btn{padding:3px 7px;font-size:12.5px}.krm .kact .kwhat{flex-basis:100%}}

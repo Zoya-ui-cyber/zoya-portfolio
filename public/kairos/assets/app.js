@@ -150,7 +150,7 @@ function look() {
 function zoomAt(f, px, py) { const z = Math.min(ZMAX, Math.max(1, V.z * f)), r = V.z / z; V.x = px - (px - V.x) * r; V.y = py - (py - V.y) * r; V.z = z; look(); }
 const pt = e => new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
 const mid = f => zoomAt(f, V.x + FW / V.z / 2, V.y + FH / V.z / 2);
-wrap.addEventListener('wheel', e => { if (view === 'home') return; e.preventDefault(); const p = pt(e); zoomAt(Math.exp(-e.deltaY * .0015), p.x, p.y); }, { passive: false });
+wrap.addEventListener('wheel', e => { if (view === 'home') return; const sc = e.target.closest?.('.rtable'); if (sc && sc.scrollHeight > sc.clientHeight + 2) return; e.preventDefault(); const p = pt(e); zoomAt(Math.exp(-e.deltaY * .0015), p.x, p.y); }, { passive: false });
 $('zi').onclick = () => mid(1.3); $('zo').onclick = () => mid(1 / 1.3); $('zf').onclick = () => { V.z = 1; look(); };
 new ResizeObserver(() => look()).observe(wrap);
 

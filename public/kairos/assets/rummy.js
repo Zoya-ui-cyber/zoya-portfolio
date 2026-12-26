@@ -224,6 +224,21 @@ function decide(v) {
   return t ? { t: 'rdone', table: t } : { t: 'rdraw' };
 }
 
+/* 机器人一张张摆牌的过程：从 base 变到 target 的中间桌面（每一步动一张，最多 cap 步） */
+function steps(base, target, cap = 24) {
+  const cur = base.map(x => x.slice()), slot = [], used = new Set(), pairs = [];
+  target.forEach((t, j) => cur.forEach((c, i) => { const o = t.filter(id => c.includes(id)).length; if (o) pairs.push([o, j, i]); }));
+  pairs.sort((a, b) => b[0] - a[0]).forEach(([, j, i]) => { if (slot[j] == null && !used.has(i)) { slot[j] = i; used.add(i); } });
+  target.forEach((t, j) => { if (slot[j] == null) { slot[j] = cur.length; cur.push([]); } });
+  const moves = []; target.forEach((t, j) => t.forEach(id => { if (!cur[slot[j]].includes(id)) moves.push([id, slot[j]]); }));
+  const per = Math.max(1, Math.ceil(moves.length / cap)), out = [];
+  moves.forEach(([id, k], m) => {
+    cur.forEach(c => { const p = c.indexOf(id); if (p >= 0) c.splice(p, 1); }); cur[k].push(id);
+    if ((m + 1) % per === 0 || m === moves.length - 1) out.push(cur.filter(c => c.length).map(tidy));
+  });
+  return out;
+}
+
 /* ================= 规则教学（例子里的牌：编号 = 颜色×13 + 数字-1；104、105 是百搭） ================= */
 const T = (c, n) => c * 13 + n - 1;
 const RULES = [
@@ -235,5 +250,5 @@ const RULES = [
   { id: 'score', h: '排名和计分', body: [['p', '每局按名次记分：第 1 名得（人数 − 1）分，往后每名少 1 分，最后一名 0 分，多局累加。'], ['p', '牌堆摸完、大家都出不了时，这一局结束，没出完的人按手里剩的分从少到多排名（百搭算 30 分）。']] },
 ];
 
-return { solve, HAND, COL, ACTS, info, label, isJ, sortColor, sortNum, face, back, judge, tidy, check, deal, act, view, decide, plan, RULES };
+return { steps, solve, HAND, COL, ACTS, info, label, isJ, sortColor, sortNum, face, back, judge, tidy, check, deal, act, view, decide, plan, RULES };
 })();
