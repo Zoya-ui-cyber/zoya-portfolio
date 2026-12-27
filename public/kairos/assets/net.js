@@ -103,7 +103,7 @@ async function gotRoom(m) {
 
 /* ---------- 进出房间 ---------- */
 let libP = null;
-const lib = () => window.supabase ? Promise.resolve() : libP ||= new Promise((ok, no) => { const s = mk('script'); s.src = 'assets/supabase.js?v=2612271027'; s.onload = ok; s.onerror = () => { libP = null; no(); }; document.head.append(s); });
+const lib = () => window.supabase ? Promise.resolve() : libP ||= new Promise((ok, no) => { const s = mk('script'); s.src = 'assets/supabase.js?v=2612271534'; s.onload = ok; s.onerror = () => { libP = null; no(); }; document.head.append(s); });
 async function join(id) {
   if (!api.canOnline()) return api.toast('联机需要高级账号');
   const my = ++token; rid = id; rev = 0; tries = 0; status('正在连接…');
@@ -312,9 +312,11 @@ function voice(p) {
 }
 
 /* ---------- 麦克风 ---------- */
-let mic = null;
+let mic = null, hushed = false;
+/* 狼人杀天黑：麦克风暂时不出声（轨道不断，天亮恢复） */
+function hush(v) { v = !!v; if (v === hushed) return; hushed = v; if (mic) mic.enabled = !v; if (v && mic) api.toast('天黑了，麦克风暂时静音'); }
 async function micOn() {
-  try { const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); if (!rid) return s.getTracks().forEach(t => t.stop()); mic = s.getAudioTracks()[0]; mic.onended = micOff; }
+  try { const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); if (!rid) return s.getTracks().forEach(t => t.stop()); mic = s.getAudioTracks()[0]; mic.enabled = !hushed; mic.onended = micOff; }
   catch (e) { api.toast(e.name === 'NotAllowedError' ? '没有麦克风权限，可在地址栏左侧允许' : '麦克风打不开'); }
   micUI();
 }
@@ -370,5 +372,5 @@ function init(a) {
   $('invCopy').onclick = async () => { try { await navigator.clipboard.writeText($('invLink').value); } catch { $('invLink').select(); document.execCommand('copy'); } $('invCopy').textContent = '已复制'; setTimeout(() => $('invCopy').textContent = '复制链接', 1800); };
   $('invClose').onclick = () => $('inv').close(); addEventListener('pagehide', () => { if (ch) leave(); });
 }
-return { party: () => party, sfuSoon, game, isOwner: () => !!owner, voice: { get: volOf, set: setVol }, shareInfo: () => ({ ...info, down, pick: hw }), micTrack: () => mic, sync: (d, to) => { if (ch && admitted && peers.size) send('sync', d, to); }, quality, init, join, leave, invite, place, urlRoom, status, pushRoom, stateSoon, startShow, stopShow, peers, isGuest: () => !!rid && !owner, inRoom: () => !!rid, sameDev: id => !!dev && peers.get(id)?.dev === dev, meId: () => me, repaint: () => peers.forEach(paint) };
+return { hush, party: () => party, sfuSoon, game, isOwner: () => !!owner, voice: { get: volOf, set: setVol }, shareInfo: () => ({ ...info, down, pick: hw }), micTrack: () => mic, sync: (d, to) => { if (ch && admitted && peers.size) send('sync', d, to); }, quality, init, join, leave, invite, place, urlRoom, status, pushRoom, stateSoon, startShow, stopShow, peers, isGuest: () => !!rid && !owner, inRoom: () => !!rid, sameDev: id => !!dev && peers.get(id)?.dev === dev, meId: () => me, repaint: () => peers.forEach(paint) };
 })();

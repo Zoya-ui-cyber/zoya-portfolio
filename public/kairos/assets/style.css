@@ -678,3 +678,112 @@ body.party #showBtn{display:none}
 .kcenter.tight{gap:4px}.kcenter.tight .knote{font-size:12px;line-height:1.35}.kcenter.tight .khint{font-size:11px}.kcenter.tight .btn.big{padding:4px 18px;font-size:15px}.kcenter.tight .btn.link{font-size:12px}
 
 .kf.nofx .pl{animation:none!important}
+/* 派对游戏（谁是卧底等）：桌心提示、手牌区的身份卡、座位标签和投票 */
+.kcenter.pgbox{gap:8px}
+.pgc{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}
+.pgbig{margin:0;font-size:22px;font-weight:700;color:var(--ink)}
+.pgbig.good{color:var(--green)}.pgbig.bad{color:var(--orange)}
+.pgsub{margin:0;font-size:13px;color:var(--soft);max-width:34ch}
+.pgwords{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.pgw{padding:4px 12px;border-radius:999px;border:2px solid var(--ink);background:var(--white);font-weight:700}
+.pgw.spy{background:var(--yellow)}
+.hand .pgcard{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center}
+.pgl{font-size:12px;color:var(--soft)}
+.pgword{font:inherit;font-size:28px;font-weight:700;color:var(--ink);background:var(--white);border:2.5px solid var(--ink);border-radius:12px;padding:8px 26px;min-width:8em;cursor:pointer;box-shadow:0 3px 0 var(--ink)}
+.pgword.hid{color:var(--soft);font-size:18px;background:var(--cream)}
+.pgword:focus-visible{outline:3px solid var(--orange);outline-offset:3px}
+.seat.pgnow .vid{border-color:var(--ink);box-shadow:0 0 0 4px var(--yellow),0 0 26px #F5BE3499}
+.seat.pgout .vid{filter:grayscale(1);opacity:.55}
+.seat.pgvote{cursor:pointer}
+.seat.pgvote .vid{box-shadow:0 0 0 3px #FFFDF6,0 0 0 5px var(--orange)}
+.seat.pgvote:hover .vid,.seat.pgvote:focus-visible .vid{box-shadow:0 0 0 3px #FFFDF6,0 0 0 6px var(--orange),0 0 18px #E8662A88}
+.seat.pgpick .vid{box-shadow:0 0 0 4px var(--orange),0 0 22px #E8662AAA}
+.tagb.pgt{white-space:nowrap}
+.pgvn{position:absolute;top:-8px;left:-8px;background:var(--orange);color:var(--white);border:2px solid var(--ink);border-radius:999px;font-size:11px;font-weight:700;padding:1px 6px;z-index:3}
+@media(max-width:560px){.pgbig{font-size:18px}.pgword{font-size:22px;padding:6px 18px}}
+/* 狼人杀：夜里桌布变暗；倒计时；狼人身份卡 */
+.kf.night{box-shadow:inset 0 0 0 2000px #1E2A4A8C;transition:box-shadow .6s}
+.kf.night .pgc .pgbig{color:#FFFDF6}.kf.night .pgc .pgsub{color:#E9E2D0}
+.kf.night .seat .nm{color:#FFFDF6;text-shadow:0 1px 2px #1E2A4A}
+.pgcd{font-variant-numeric:tabular-nums;font-weight:700}
+.pgword.wolfc{background:#F3D3C6;color:#8A2A12}
+.hand .pgcard .pgsub{max-width:46ch}
+.pgvoice{font-size:12px}
+@media(prefers-reduced-motion:reduce){.kf.night{transition:none}}
+.hand.pgh{height:auto;min-height:110px;touch-action:auto;user-select:text}
+.hand.pgh .pgcard{position:static;padding:4px 0 2px}
+/* 飞行棋：棋盘、能走的飞机、颜色标签 */
+.lboard{position:absolute;z-index:1;filter:drop-shadow(0 3px 0 #3A241538)}
+.lboard svg{display:block}
+.lboard .lp.mv{cursor:pointer}
+.lboard .lp.mv:focus{outline:none}.lboard .lp.mv:focus-visible .lring{stroke:#3E63A8;stroke-width:.24}
+@media(prefers-reduced-motion:no-preference){.lboard .lring{animation:lpulse 1s ease-in-out infinite}}
+@keyframes lpulse{50%{stroke-opacity:.35}}
+.lboard .lp.lastp path{filter:drop-shadow(0 0 .25px #3A2415)}
+.lrow{display:flex;align-items:center;gap:10px}
+.lcol{display:inline-flex;align-items:center;gap:6px;font-weight:700;color:var(--ink);padding:3px 12px 3px 8px;border:2px solid var(--ink);border-radius:999px;background:var(--white)}
+.lcol::before{content:"";width:14px;height:14px;border-radius:50%;background:var(--c);border:1.5px solid var(--ink)}
+.kact .ldice{flex:none}
+.btn .ldice{margin-right:6px;vertical-align:-5px}
+/* 8 人以上头像缩小（派对模式最多 12 人） */
+.kf.crowd .seat .vid{width:76px;height:76px;border-radius:16px 14px 17px 13px}
+.kf.crowd2 .seat .vid{width:64px;height:64px;border-radius:14px 12px 15px 11px}
+.kf.crowd .seat .nm{font-size:12px}
+@media(max-width:560px){.kf.crowd .seat .vid{width:50px;height:50px;border-radius:11px}.kf.crowd2 .seat .vid{width:44px;height:44px;border-radius:10px}}
+.pgvoice{display:inline-flex;align-items:center;gap:6px;color:var(--soft)}
+.pgvoice select{font:inherit;font-size:12px;padding:2px 6px;border:1.5px solid var(--ink);border-radius:8px;background:var(--white);color:var(--ink)}
+/* 2026-12-27 按钮行固定一行：说明文字占中间剩余宽度（最多两行），按钮位置不跟着变 */
+.kh{flex-wrap:nowrap}
+.kh>.kchip{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kh>.btn,.kh>.kref{flex:none;white-space:nowrap}
+.kh .btn .khi{display:none;width:18px;height:18px}
+.kh .btn:has(.khi){display:inline-flex;align-items:center;gap:4px}
+@media(max-width:520px){.kh .btn .khi{display:block}.kh .btn:has(.khi) span{display:none}.kh .btn:has(.khi){padding-left:5px;padding-right:5px}}
+@media (orientation:landscape) and (max-height:430px){.kh .btn .khi{display:block;width:15px;height:15px}.kh .btn:has(.khi) span{display:none}}
+.kact{flex-wrap:nowrap}
+.kact>.kwhat{flex:1 1 0;min-width:0;max-height:2.5em;overflow:hidden;line-height:1.2;text-align:center;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.kact>.kwhat:empty{display:block}
+@media(max-width:520px){.kact>.kwhat{flex-basis:0;font-size:12px}}
+/* 飞行棋全屏桌面 */
+.klf .kfoot{display:none}
+.klf .kstage{margin-bottom:8px}
+.ldock{position:absolute;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-width:0;overflow:hidden;text-align:center}
+.ldock:empty{display:none}
+.ldock .kact{flex-wrap:wrap;justify-content:center;min-height:0;padding:0!important;gap:6px}
+.ldock .kact>.kwhat{flex:0 1 auto;display:block;max-height:none}
+.ldock .hand{height:auto!important;min-height:0;margin:0;padding:0;background:none;border:0;box-shadow:none;width:100%}
+.ldock .pgcard{padding:0;background:none;border:0;box-shadow:none}
+.ldock .lrow{justify-content:center;flex-wrap:wrap;gap:4px 8px}
+.ldock .lnote{font-size:12px;line-height:1.35;margin:4px 0 0}
+.ldock .kqs{position:static;height:auto;flex-wrap:wrap;justify-content:center}
+.ldock .ktools{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 10px;min-height:0}
+.ldock .ktools .grow{display:none}
+.ldock .kwhat2:empty{display:none}
+.kf.klf .seat .vid{width:var(--lav,64px);height:var(--lav,64px)}
+.kf.klf .kcenter:has(.pgbig,.btn){background:#FFFDF6F0;border:2px solid var(--ink);border-radius:12px 10px 13px 9px;padding:12px 18px;pointer-events:auto}
+.lturn::before{content:'';display:inline-block;width:.8em;height:.8em;border-radius:50%;background:var(--c);border:1.5px solid var(--ink);margin-right:5px;vertical-align:-1px}
+.btn.lroll{display:inline-flex;align-items:center;gap:8px}
+.kh>.kchip{line-height:1.4}
+/* 窄屏：按钮固定在第一行靠右；玩法、级数、比分这些信息标签换到下一行，不挤也不截断 */
+@media(max-width:520px){
+  .kh{flex-wrap:wrap;row-gap:5px}
+  .kh>.btn,.kh>.kref{order:2}.kh>.grow{order:1;flex:1 0 0}
+  .kh::after{content:'';order:3;flex-basis:100%;height:0}
+  .kh>.kchip{order:4;overflow:visible}
+}
+.kact .btn.big{font-size:15px;padding:6px 16px}.kact>.knote{margin:0}.kact>.sitb{flex:none}
+.kact>.knote{-webkit-line-clamp:3;max-height:3.7em;font-size:12px}
+/* 又窄又矮的桌面（小屏手机竖屏）：头像、名字缩小，给出的牌腾地方 */
+.kf.tiny .seat .vid{width:44px;height:44px;border-radius:11px}
+.kf.tiny .seat{gap:0}.kf.tiny .seat .nm{font-size:11px}.kf.tiny .seat .btn.link{font-size:10px;padding:0 4px;line-height:1.3}
+.kf.tiny .seat .cnt{transform:scale(.8);transform-origin:top right}
+/* 一局结束：手牌区收起（剩的牌桌上亮着），桌面拉长；窄屏桌心说明收窄，放在两边头像中间 */
+.kend .kmain>.hand{display:none}
+@media(max-width:520px){.kend .kf .kcenter{max-width:50%}.kend .kf .kcenter .knote{font-size:13px;line-height:1.4}}
+/* 法官语音字幕：像视频字幕一样压在桌面下沿，说完就淡出 */
+.pgcap{position:absolute;z-index:7;left:50%;bottom:12px;transform:translateX(-50%);width:max-content;max-width:min(86%,560px);padding:6px 14px;border-radius:10px 8px 11px 7px;background:#3A2415E8;color:#FFFDF6;font-size:16px;line-height:1.45;text-align:center;opacity:0;pointer-events:none;transition:opacity .25s}
+.pgcap.on{opacity:1}
+.pgcap:empty{display:none}
+@media(max-width:520px){.pgcap{font-size:14px;bottom:8px;padding:4px 10px}}
+@media(prefers-reduced-motion:reduce){.pgcap{transition:none}}
+.pgvoice,.pgvoice label,.pgvoice span{white-space:nowrap}
