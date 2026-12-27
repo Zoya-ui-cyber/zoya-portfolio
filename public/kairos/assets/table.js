@@ -16,7 +16,7 @@ const KEYS = () => 'kairos-table-' + (NET.urlRoom() || 'local');
 const iAmRef = () => !!refId && refId === myId();
 const present = () => new Set([myId(), ...NET.peers.keys()]);
 const nameOf = id => id === myId() ? api.name() : NET.peers.get(id)?.name || '朋友';
-const faceOf = id => id === myId() ? ME.faceIdx() : NET.peers.get(id)?.face | 0;
+const faceOf = id => id === myId() ? ME.faceIdx() : NET.peers.get(id)?.face ?? 0;
 const rid = () => crypto.randomUUID().slice(0, 8);
 const pick = n => { const r = new Uint32Array(1); crypto.getRandomValues(r); return r[0] % n; };
 const rankName = (i, n) => n === 4 && i < 4 ? RANKN[i] : `第${i + 1}名`;
@@ -387,7 +387,7 @@ function fit() {
   const p = el?.parentElement; if (!p || !p.clientWidth) return;
   const port = p.clientHeight > p.clientWidth * 1.15, z = Math.round(Math.max(1, Math.min(2, p.clientWidth / (port ? 720 : 1050), p.clientHeight / (port ? 960 : 700))) * 20) / 20;
   if ((+el.style.zoom || 1) !== z) { el.style.zoom = z === 1 ? '' : z; layoutHand(); }
-  placeSlots(); placeSays();
+  fitPlays(); fitCenter(); placeSlots(); placeSays();
 }
 const zoomOf = () => { const r = ui.hand.getBoundingClientRect(); return r.width / (ui.hand.offsetWidth || 1) || 1; };
 function show(m) { shown = m || null; document.body.classList.toggle('carding', !!shown); if (shown !== 'full') stopDeal(); if (!shown) { setOpen = feltOpen = false; return; } if (!refId) start(); if (!fitObs && el.parentElement) { fitObs = new ResizeObserver(() => { fit(); clearTimeout(reT); reT = setTimeout(() => { if (shown && V) render(); }, 160); });   /* 转屏、窗口变大小后座位重新排 */ fitObs.observe(el.parentElement); } fit(); render(); }
@@ -490,7 +490,46 @@ function render() {
   ui.me.replaceChildren(...(meEl ? [meEl] : [])); vPlace();
   [...vids.keys()].forEach(id => { if (!V.seats.some(x => x && x.id === id)) { vids.get(id).v.srcObject = null; vids.delete(id); } });
   if (talkF) talk(talkF);
-  drawHand(); drawAct(); drawTools(live); placeSlots(); placeSays(); clearTimeout(spT); spT = setTimeout(placeSays, 320);   // 气泡冒出的动画结束后再挑一次位置
+  drawHand(); drawAct(); drawTools(live); fitPlays(); fitCenter(); placeSlots(); placeSays(); clearTimeout(spT); spT = setTimeout(placeSays, 320);   // 气泡冒出的动画结束后再挑一次位置
+}
+/* 桌子中间的提示和按钮：压到座位名字、按钮、出的牌就上下挪到空处；挪不开就缩小字号再找一次（手机竖屏桌面窄，最容易压住上方的人） */
+/* 出的牌躲开头像和名字：上下两家的牌推离自己的座位；左右两家碰上了先收紧，再各自上下找空位 */
+function fitPlays() {
+  if (!ui.felt) return; const ps = [...ui.felt.querySelectorAll('.pl')]; if (!ps.length) return;
+  ui.felt.classList.add('nofx'); const z = zoomOf(), F = ui.felt.getBoundingClientRect(), top0 = Math.max(F.top, ui.head.getBoundingClientRect().bottom) + 2, bot0 = F.bottom - 2;
+  ps.forEach(p => { p.style.translate = ''; p.querySelectorAll('.pc .pk').forEach(k => k.style.marginLeft = ''); });
+  const seats = [...ui.felt.querySelectorAll('.seat .av, .seat .nm, .seat .btn, .kleft, .kpill')].filter(e => e.offsetParent).map(e => e.getBoundingClientRect()).filter(r => r.width && r.height);
+  const parts = p => [...p.querySelectorAll('.pc, .pass, .pn')].map(e => e.getBoundingClientRect()), hit = (r, o) => { const w = Math.min(r.right, o.right) - Math.max(r.left, o.left), h = Math.min(r.bottom, o.bottom) - Math.max(r.top, o.top); return w > 1 && h > 1 ? w * h : 0; };
+  const done = [], cost = p => { let s = 0; for (const r of parts(p)) { s += (Math.max(0, top0 - r.top) + Math.max(0, r.bottom - bot0)) * r.width * 4; for (const o of seats) s += hit(r, o); for (const q of done) for (const o of parts(q)) s += hit(r, o) * 2; } return s; };
+  const place = p => { const at = dy => { p.style.translate = dy ? `0 ${dy / z}px` : ''; return cost(p); }; let best = { dy: 0, s: at(0) };
+    for (let d = 6; best.s && d <= F.height / 3; d += 6) for (const dy of [d, -d]) { const s = at(dy); if (s < best.s) best = { dy, s }; if (!s) break; }
+    at(best.dy); done.push(p); };
+  const side = ps.filter(p => p.matches('.sl, .sr')), mid = ps.filter(p => !side.includes(p)), l = side.find(p => p.matches('.sl')), r = side.find(p => p.matches('.sr'));
+  if (l && r) { const box = e => (e.querySelector('.pc') || e).getBoundingClientRect(), a = box(l), b = box(r), w = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+    if (w > 0 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0) for (const p of [l, r]) { const ks = [...p.querySelectorAll('.pc .pk')]; if (ks.length < 2) continue;
+      const cw = ks[0].getBoundingClientRect().width, step = ks[1].getBoundingClientRect().left - ks[0].getBoundingClientRect().left, want = Math.max(9 * z, step - (w / 2 + 6 * z) / (ks.length - 1));
+      ks.slice(1).forEach(k => k.style.marginLeft = -(cw - want) / z + 'px'); } }
+  mid.sort((p, q) => p.getBoundingClientRect().top - q.getBoundingClientRect().top).forEach(place); side.sort((p, q) => q.matches('.top') - p.matches('.top')).forEach(place);
+  ui.felt.classList.remove('nofx');
+}
+function fitCenter() {
+  const c = ui.felt.querySelector('.kcenter'); if (!c) return; c.style.translate = ''; c.classList.remove('tight');
+  const kids = [...c.children].filter(e => e.offsetParent); if (!kids.length) return; ui.felt.classList.add('nofx');
+  const z = zoomOf(), F = ui.felt.getBoundingClientRect(), top0 = Math.max(F.top, ui.head.getBoundingClientRect().bottom) + 4, bot0 = F.bottom - 4;
+  const obs = [...ui.felt.querySelectorAll('.seat .av, .seat .nm, .seat .btn, .pl .pc, .pl .pass, .pl .pn, .kleft, .kpill, .uslot, .rtable')].filter(e => e.offsetParent && !c.contains(e)).map(e => e.getBoundingClientRect()).filter(r => r.width && r.height);
+  const cost = (dy, dx = 0) => {
+    c.style.translate = dy || dx ? `${dx / z}px ${dy / z}px` : ''; let s = 0;
+    for (const k of kids) { const r = k.getBoundingClientRect(); s += Math.max(0, top0 - r.top) * r.width * 4 + Math.max(0, r.bottom - bot0) * r.width * 4;
+      for (const o of obs) { const w = Math.min(r.right, o.right) - Math.max(r.left, o.left), h = Math.min(r.bottom, o.bottom) - Math.max(r.top, o.top); if (w > 1 && h > 1) s += w * h; } }
+    return s;
+  };
+  const search = () => { let best = { dy: 0, s: cost(0) }; if (!best.s) return best; const lim = F.height / 2;
+    for (let d = 6; d <= lim; d += 6) for (const dy of [d, -d]) { const s = cost(dy); if (s < best.s) { best = { dy, s }; if (!s) return best; } }
+    if (best.s) { const lx = F.width / 3, ly = F.height / 2;   // 宽而矮的桌布：上下没地方就往旁边挪
+      for (let d = 24; d <= lx; d += 24) for (const dx of [d, -d]) for (let e = 0; e <= ly; e += 12) for (const dy of e ? [e, -e] : [0]) { const s = cost(dy, dx); if (s < best.s) { best = { dy, dx, s }; if (!s) return best; } } }
+    return best; };
+  let best = search(); if (best.s) { c.classList.add('tight'); const b2 = search(); if (b2.s < best.s) best = b2; else c.classList.remove('tight'); }
+  cost(best.dy, best.dx || 0); ui.felt.classList.remove('nofx');
 }
 /* 快捷语气泡：上、左上、右上、右、左、下几个位置挨个试，挑压住头像、张数、按钮、出的牌最少的那个 */
 /* 座位之间的 +：压到头像、名字就往桌心挪一点 */
@@ -549,7 +588,7 @@ function vPlace() { vPend.forEach(([ph, t]) => { const p = ph.parentNode; if (!p
 function tile(id, face) {
   let t = vids.get(id);
   if (!t) { const e = mk('div', 'vid'), v = mk('video'), f = mk('div', 'vf'); v.muted = v.autoplay = v.playsInline = true; e.append(f, v); t = { el: e, v, f, face: -1 }; vids.set(id, t); }
-  if (t.face !== face) { t.face = face; t.f.innerHTML = ME.faceSvg(face | 0); }
+  if (t.face !== face) { t.face = face; t.f.innerHTML = ME.faceSvg(face); }
   feed(t, id); return t;
 }
 function feed(t, id) {

@@ -1,7 +1,9 @@
-/* 2–6 人联机：Supabase Realtime 只做进房与牵线，画面、声音、位置走浏览器直连 */
+/* 2–6 人联机：Supabase Realtime 只做进房与牵线，画面、声音、位置走浏览器直连。
+   派对模式（最多 12 人）：画面和声音改走 SFU（sfu.js），直连只传位置和牌桌消息 */
 window.NET = (() => {
 'use strict';
-const $ = id => document.getElementById(id), MAX = 6, OWN = 'kairos-owner';
+const $ = id => document.getElementById(id), OWN = 'kairos-owner';
+let party = false; const max = () => party ? 12 : 6;
 const cfg = window.KAIROS_NET || {};
 let ICE = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.miwifi.com:3478', 'stun:stun.l.google.com:19302'] }, ...(cfg.turn || [])];
 const STUN = ICE; let iceEnd = 0;
@@ -53,7 +55,7 @@ function fast(type, data) {   // 能走直连就不占用服务器
   peers.forEach(p => { if (p.dc?.readyState === 'open') p.dc.send(s); else rest = true; });
   if (rest && Date.now() - (fast.t || 0) > 450) { fast.t = Date.now(); send(type, data); }
 }
-const myState = () => ({ name: api.name(), face: ME.faceIdx(), cam: !!ME.camTrack(), mic: !!mic, using: api.using(), media: show ? { name: show.name, kind: show.kind, u: show.u } : null, own: !!owner, dev, ...ME.pos() });
+const myState = () => ({ party: owner ? party : undefined, sfu: party ? SFU.info() : null, name: api.name(), face: ME.faceIdx(), cam: !!ME.camTrack(), mic: !!mic, using: api.using(), media: show ? { name: show.name, kind: show.kind, u: show.u } : null, own: !!owner, dev, ...ME.pos() });
 function state(to) { if (ch && admitted) send('state', { s: myState() }, to); }
 let st = 0; function stateSoon() { clearTimeout(st); st = setTimeout(() => state(), 120); }
 
@@ -71,11 +73,14 @@ async function onMsg(m) {
 function gotPos(p, m) { const x = +m.x, y = +m.y; if (isFinite(x) && isFinite(y)) { p.tx = Math.min(15, Math.max(-1, x)); p.ty = Math.min(9, Math.max(-2, y)); if (p.x == null) { p.x = p.tx; p.y = p.ty; } glide(); } }
 function gotState(p, s) {
   const was = p.media?.name;
-  const nm = p.name; p.name = clean(s.name, 10) || '访客'; if (nm !== p.name) voice(p); p.face = s.face | 0; p.cam = !!s.cam; p.mic = !!s.mic; p.own = !!s.own; p.dev = typeof s.dev === 'string' ? s.dev.slice(0, 16) : null;
+  const nm = p.name; p.name = clean(s.name, 10) || '访客'; if (nm !== p.name) voice(p); p.face = AV.isU(s.face) ? s.face : s.face | 0; p.cam = !!s.cam; p.mic = !!s.mic; p.own = !!s.own; p.dev = typeof s.dev === 'string' ? s.dev.slice(0, 16) : null;
   if (dev && p.dev === dev && hel.has(p.id) && !p.took) { p.took = 1; api.replaced?.(p.id); }   // 同一账号在新设备进来：这台让位
   p.using = s.using && typeof s.using.u === 'string' ? { u: s.using.u.slice(0, 40), url: api.safeUrl(s.using.url), with: typeof s.using.with === 'string' ? s.using.with.slice(0, 40) : null, m: !!s.using.m, all: Array.isArray(s.using.all) ? s.using.all.slice(0, 20).map(String) : [] } : null;
+  const sf = s.sfu, nm2 = v => typeof v === 'string' && /^[\w-]{1,64}$/.test(v) ? v : null;
+  p.sfu = sf && nm2(sf.s) ? { s: sf.s, a: nm2(sf.a), v: nm2(sf.v) } : null;
+  if (p.own && !owner && typeof s.party === 'boolean' && s.party !== party) setParty(s.party);
   p.media = s.media ? { name: clean(s.media.name, 60), kind: ['screen', 'photo'].includes(s.media.kind) ? s.media.kind : 'video', u: clean(s.media.u, 24) } : null;
-  gotPos(p, s); paint(p); api.peersChanged();
+  gotPos(p, s); paint(p); api.peersChanged(); sfuSoon();
   if (was && !p.media) api.mediaEnded(p.id); else if (p.media) api.mediaLive(p); api.partnerMoved(p.id, p.name, p.using?.all || []);
 }
 
@@ -98,11 +103,12 @@ async function gotRoom(m) {
 
 /* ---------- 进出房间 ---------- */
 let libP = null;
-const lib = () => window.supabase ? Promise.resolve() : libP ||= new Promise((ok, no) => { const s = mk('script'); s.src = 'assets/supabase.js?v=2612270732'; s.onload = ok; s.onerror = () => { libP = null; no(); }; document.head.append(s); });
+const lib = () => window.supabase ? Promise.resolve() : libP ||= new Promise((ok, no) => { const s = mk('script'); s.src = 'assets/supabase.js?v=2612271027'; s.onload = ok; s.onerror = () => { libP = null; no(); }; document.head.append(s); });
 async function join(id) {
   if (!api.canOnline()) return api.toast('联机需要高级账号');
   const my = ++token; rid = id; rev = 0; tries = 0; status('正在连接…');
   try { await lib(); } catch { status('联机组件没加载出来，刷新重试'); return; }
+  party = new URLSearchParams(location.search).get('party') === '1';
   await ice(); owner = await loadOwner(id); if (my !== token) return;
   document.body.classList.toggle('guest', !owner); api.roleChanged(!!owner);
   const priv = !!cfg.account?.private; if (priv) { sb = ACCT.client; await sb.realtime.setAuth(ACCT.token); if (my !== token) return; }
@@ -114,8 +120,8 @@ async function join(id) {
   const sync = () => {
     if (c !== ch) return;
     const ids = Object.keys(c.presenceState()).filter(k => k !== me);
-    if (first) { first = false; if (ids.length >= MAX) { leave(); api.full(); return; } admitted = true; }
-    ids.forEach(k => { if (!peers.has(k) && peers.size < MAX - 1) addPeer(k); });
+    if (first) { first = false; if (ids.length >= max()) { leave(); api.full(); return; } admitted = true; if (party) setParty(true, true); }
+    ids.forEach(k => { if (!peers.has(k) && peers.size < max() - 1) addPeer(k); });
     [...peers.keys()].forEach(k => { if (!ids.includes(k)) dropSoon(k); else if (peers.get(k).bye) { clearTimeout(peers.get(k).bye); peers.get(k).bye = 0; } });
     status();
   };
@@ -128,7 +134,7 @@ async function join(id) {
 }
 function dropSoon(id) { const p = peers.get(id); if (p && !p.bye) p.bye = setTimeout(() => drop(id), 4000); }
 function leave() {
-  token++; const c = ch; ch = null; admitted = false; [...peers.keys()].forEach(drop); if (c) { c.untrack().catch(() => {}); sb.removeChannel(c); }
+  token++; const c = ch; ch = null; admitted = false; [...peers.keys()].forEach(drop); SFU.stop(); party = false; document.body.classList.remove('party'); if (c) { c.untrack().catch(() => {}); sb.removeChannel(c); }
   micOff(); rid = null; owner = null; document.body.classList.remove('guest'); api?.roleChanged(true); status();
 }
 async function invite() {
@@ -144,7 +150,7 @@ async function invite() {
 function status(msg) {
   const n = peers.size + 1, t = $('meChip'); if (!api) return;
   t.textContent = msg || (rid ? `${api.name()} · ${n} 人在线` : `${api.name()} · 在线`);
-  t.classList.toggle('warn', !!msg); $('invN').textContent = msg || `现在 ${n} 人，最多 ${MAX} 人`;
+  t.classList.toggle('warn', !!msg); $('invN').textContent = msg || `现在 ${n} 人，最多 ${max()} 人`;
   $('micBtn').hidden = !rid; $('inviteBtn').hidden = !!rid && !owner; $('inviteBtn').textContent = rid ? '邀请链接' : '邀请朋友';
 }
 
@@ -157,9 +163,9 @@ function addPeer(id) {
   b.onclick = () => p.media ? api.watchMedia(p) : p.using && api.joinUse(p.using.u, p.id, p.name);
   rtc(p); paint(p); api.peersChanged(); setTimeout(() => { if (peers.get(id) === p) { state(id); if (owner) pushRoom(id); } }, 900);
 }
-function drop(id) { const p = peers.get(id); if (!p) return; clearTimeout(p.bye); clearTimeout(p.retry); clearTimeout(p.dog); peers.delete(id); p.pc?.close(); try { p.gsrc?.disconnect(); p.gn?.disconnect(); } catch {} p.el.remove(); api.dock(); api.mediaEnded(id); api.partnerMoved(id, p.name, []); api.peersChanged(); status(); fixUI(); }
+function drop(id) { const p = peers.get(id); if (!p) return; sfuSoon(); clearTimeout(p.bye); clearTimeout(p.retry); clearTimeout(p.dog); peers.delete(id); p.pc?.close(); try { p.gsrc?.disconnect(); p.gn?.disconnect(); } catch {} p.el.remove(); api.dock(); api.mediaEnded(id); api.partnerMoved(id, p.name, []); api.peersChanged(); status(); fixUI(); }
 function paint(p) {
-  if (p.fface !== p.face) { p.fface = p.face; p.f.innerHTML = ME.faceSvg(p.face); } const live = p.cam && p.on; p.v.hidden = !live; p.f.hidden = live;
+  if (p.fface !== p.face) { p.fface = p.face; p.f.innerHTML = ME.faceSvg(p.face); } const live = p.cam && (party ? p.stream.getVideoTracks().length > 0 : p.on); p.v.hidden = !live; p.f.hidden = live;
   const it = p.using && api.itemName(p.using.u);
   p.n.textContent = p.name + (p.mic ? '' : ' · 静音') + (p.on ? '' : ` · ${p.link}`);
   const same = p.using?.with === me; let t = '';
@@ -277,6 +283,7 @@ async function quality(p) {
 function feed(p) {
   const t = p.pc.getTransceivers(); if (t.length < 4) return;
   const put = (i, track, rate) => { const s = t[i].sender; s.replaceTrack(track || null).catch(() => {}); if (rate) try { const q = s.getParameters(); if (q.encodings?.length) { q.encodings[0].maxBitrate = rate; s.setParameters(q).catch(() => {}); } } catch {} };
+  if (party) { [0, 1, 2, 3].forEach(i => put(i, null)); return; }
   put(0, mic); put(1, ME.camTrack(), 350e3); put(2, show?.a); put(3, show?.v);
   try {
     const s = t[3].sender, q = s.getParameters(), clear = show?.kind === 'photo' || show?.kind === 'screen' && show.mode !== 'video';
@@ -312,24 +319,56 @@ async function micOn() {
   micUI();
 }
 function micOff() { mic?.stop(); mic = null; micUI(); }
-function micUI() { const b = $('micBtn'); b.textContent = mic ? '关闭麦克风' : '打开麦克风'; b.setAttribute('aria-pressed', !!mic); feedAll(); stateSoon(); }
+function micUI() { const b = $('micBtn'); b.textContent = mic ? '关闭麦克风' : '打开麦克风'; b.setAttribute('aria-pressed', !!mic); feedAll(); if (party) SFU.setTrack('a', mic); stateSoon(); }
 
 /* ---------- 放映自己的视频（不上传，直接推给朋友） ---------- */
 let show = null;
 function startShow(video, name, u, screen, mode, kind) {
+  if (party) { api.toast('派对模式下不能共享屏幕或放视频，人多时容易卡'); return; }
   const s = screen || (video.captureStream ? video.captureStream() : video.mozCaptureStream?.()); if (!s) { if (rid) api.toast('这个浏览器不能把视频放给朋友，请用 Chrome 或 Edge'); return; }
   down = 1; busy = calm = 0; told = false; show = { name, s, u, mode, kind: kind || (screen ? 'screen' : 'video') }; const grab = () => { if (!show || show.s !== s) return; show.v = s.getVideoTracks()[0]; show.a = s.getAudioTracks()[0]; feedAll(); };
   s.addEventListener('addtrack', grab); s.addEventListener('removetrack', grab); grab(); stateSoon();
 }
 function stopShow() { if (!show) return; show = null; feedAll(); stateSoon(); }
 
+/* ---------- 派对模式 ---------- */
+function setParty(v, quiet) {
+  v = !!v; const was = party; party = v; document.body.classList.toggle('party', v); $('invParty').checked = v; SFU.setIce(ICE);
+  if (v) { if (show) { api.toast('派对模式下停止了共享'); stopShow(); } SFU.setTrack('a', mic); SFU.setTrack('v', ME.camTrack()); }
+  else { SFU.stop(); peers.forEach(p => { p.bigT = p.smallT = null; const tr = p.pc?.getTransceivers() || []; const ra = tr[0]?.receiver.track, rv = tr[1]?.receiver.track; p.a.srcObject = ra ? new MediaStream([ra]) : null; if (ra) { hear(p); voice(p); } p.stream = rv ? new MediaStream([rv]) : new MediaStream(); p.v.srcObject = rv ? p.stream : null; paint(p); }); }   // 回到直连：换回直连收到的轨
+  feedAll(); stateSoon(); status(); sfuSoon(); if (was !== v && !quiet) api.toast(v ? '已切到派对模式：最多 12 人，只保留语音和小画面' : '已退出派对模式');
+}
+let sfuT = 0; function sfuSoon() { clearTimeout(sfuT); sfuT = setTimeout(sfuSync, 150); }
+function sfuSync() {
+  if (!party) return; const big = window.CAMS?.bigId?.(), list = [];
+  peers.forEach(p => { const f = p.sfu; if (!f) return; if (f.a) list.push({ peer: p.id, kind: 'a', s: f.s, name: f.a }); if (f.v && p.cam) { list.push({ peer: p.id, kind: 'v', s: f.s, name: f.v, rid: 'b' }); if (big === p.id) list.push({ peer: p.id, kind: 'V', s: f.s, name: f.v, rid: 'a' }); } });
+  SFU.sync(list);
+}
+function sfuTrack(id, kind, t) {
+  const p = peers.get(id); if (!p) return;
+  if (kind === 'a') { p.a.srcObject = new MediaStream([t]); hear(p); voice(p); }
+  else { if (kind === 'V') p.bigT = t; else p.smallT = t; t.onunmute = t.onmute = () => useVid(p); useVid(p); }
+}
+/* 清楚的那路有画面了就用它，否则用小画面 */
+function useVid(p) {
+  const t = p.bigT && !p.bigT.muted && p.bigT.readyState === 'live' ? p.bigT : p.smallT?.readyState === 'live' ? p.smallT : null;
+  if ((p.stream.getVideoTracks()[0] || null) === t) return;
+  p.stream = t ? new MediaStream([t]) : new MediaStream(); p.v.srcObject = t ? p.stream : null; if (t) p.v.play().catch(() => {}); paint(p);
+}
+function sfuUntrack(id, kind) {
+  const p = peers.get(id); if (!p) return;
+  if (kind === 'a') { if (party || p.a.srcObject) p.a.srcObject = null; paint(p); } else { if (kind === 'V') p.bigT = null; else p.smallT = null; useVid(p); }
+}
+
 function init(a) {
   api = a; ME.hooks.move = p => { if (admitted && peers.size && performance.now() - (init.t || 0) > 90) { init.t = performance.now(); fast('pos', { x: +p.x.toFixed(2), y: +p.y.toFixed(2) }); } };
   ME.hooks.stop = p => { if (admitted && peers.size) { fast('pos', p); send('pos', p); } };
-  ME.hooks.cam = () => { feedAll(); stateSoon(); }; ME.hooks.face = stateSoon;
+  ME.hooks.cam = () => { feedAll(); if (party) SFU.setTrack('v', ME.camTrack()); stateSoon(); };
+  SFU.init({ on: () => party && !!rid && admitted, toast: m => api.toast(m), changed: stateSoon, track: sfuTrack, untrack: sfuUntrack });
+  $('invParty').onchange = e => { setParty(e.target.checked); const u = new URL(location.href); if (party) u.searchParams.set('party', '1'); else u.searchParams.delete('party'); history.replaceState(null, '', u); $('invLink').value = location.href.split('#')[0]; }; ME.hooks.face = stateSoon;
   $('micBtn').onclick = () => mic ? micOff() : micOn(); $('inviteBtn').onclick = invite; $('fixBtn').onclick = fix;
   $('invCopy').onclick = async () => { try { await navigator.clipboard.writeText($('invLink').value); } catch { $('invLink').select(); document.execCommand('copy'); } $('invCopy').textContent = '已复制'; setTimeout(() => $('invCopy').textContent = '复制链接', 1800); };
   $('invClose').onclick = () => $('inv').close(); addEventListener('pagehide', () => { if (ch) leave(); });
 }
-return { game, isOwner: () => !!owner, voice: { get: volOf, set: setVol }, shareInfo: () => ({ ...info, down, pick: hw }), micTrack: () => mic, sync: (d, to) => { if (ch && admitted && peers.size) send('sync', d, to); }, quality, init, join, leave, invite, place, urlRoom, status, pushRoom, stateSoon, startShow, stopShow, peers, isGuest: () => !!rid && !owner, inRoom: () => !!rid, sameDev: id => !!dev && peers.get(id)?.dev === dev, meId: () => me, repaint: () => peers.forEach(paint) };
+return { party: () => party, sfuSoon, game, isOwner: () => !!owner, voice: { get: volOf, set: setVol }, shareInfo: () => ({ ...info, down, pick: hw }), micTrack: () => mic, sync: (d, to) => { if (ch && admitted && peers.size) send('sync', d, to); }, quality, init, join, leave, invite, place, urlRoom, status, pushRoom, stateSoon, startShow, stopShow, peers, isGuest: () => !!rid && !owner, inRoom: () => !!rid, sameDev: id => !!dev && peers.get(id)?.dev === dev, meId: () => me, repaint: () => peers.forEach(paint) };
 })();

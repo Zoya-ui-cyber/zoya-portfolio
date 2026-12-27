@@ -708,7 +708,7 @@ function homeNote() {
 }
 $('nick').value = load(NICK) || '';
 addEventListener('keydown', e => { if (e.key === 'Escape' && view === 'room' && document.body.classList.contains('spotting') && !document.fullscreenElement && !cur && $('menu').hidden) CAMS.show(null); });
-$('enter').onsubmit = e => { e.preventDefault(); const n = $('nick').value.trim(); store(NICK, n); ME.setName(n || '访客'); nick = n || '访客'; if (ACCT.guest()) return; ACCT.profile(n, ME.faceIdx()); go('room'); NET.status(); const r = NET.urlRoom(); if (r && ACCT.pro()) { ME.scatter(); NET.join(r); } };
+$('enter').onsubmit = e => { e.preventDefault(); const n = $('nick').value.trim(); store(NICK, n); ME.setName(n || '访客'); nick = n || '访客'; if (ACCT.guest()) return; ACCT.profile(n, typeof ME.faceIdx() === 'number' ? ME.faceIdx() : 0); go('room'); NET.status(); const r = NET.urlRoom(); if (r && ACCT.pro()) { ME.scatter(); NET.join(r); } };
 $('toHome').onclick = () => go('home');
 addEventListener('keydown', e => {
   if ($('nav').open || $('ask').open || $('inv').open || /INPUT|SELECT/.test(e.target.tagName)) return;
@@ -770,7 +770,7 @@ CAMS.init({ name: () => nick, micOn: () => !!NET.micTrack(), micTrack: () => NET
 { const c = ME.hooks.cam, f = ME.hooks.face; ME.hooks.cam = () => { c?.(); CAMS.refresh(); }; ME.hooks.face = () => { f?.(); CAMS.refresh(); }; }
 $('micBtn').addEventListener('click', () => setTimeout(() => { CAMS.refresh(); SIDE.refresh(); }, 600));
 SIDE.init({ name: () => nick, micOn: () => !!NET.micTrack() });
-TABLE.init({ name: () => nick, toast, changed: drawTags, cam: id => { if (id === 'me') return ME.camTrack() || null; const p = NET.peers.get(id); return p && p.cam && p.on && p.stream?.getVideoTracks().length ? p.stream : null; } });
+TABLE.init({ name: () => nick, toast, changed: drawTags, cam: id => { if (id === 'me') return ME.camTrack() || null; const p = NET.peers.get(id); return p && p.cam && (p.on || NET.party()) && p.stream?.getVideoTracks().length ? p.stream : null; } });
 
 /* ---------- 账号 ---------- */
 const OWN = 'kairos-owner', MARK = 'kairos-uid', wipe = k => { try { localStorage.removeItem(k); } catch {} };
@@ -790,10 +790,10 @@ ACCT.init({
     room = r; saved = copy(r); hist = []; own = null; sel = null; tab = 'all'; draw();
     let key = me.owner_key; if (!key && first) { try { const k = JSON.parse(load(OWN)); if (k?.id && k.jwk) key = await ACCT.rpc('kairos_owner', { p_key: k }); } catch {} }
     if (key) store(OWN, JSON.stringify(key)); else wipe(OWN);
-    store(MARK, me.id); $('nick').value = me.nick || load(NICK) || ''; if (me.nick || me.face) ME.setFace(me.face);
+    store(MARK, me.id); $('nick').value = me.nick || load(NICK) || ''; if (me.nick || me.face) ME.setFace(me.face); ME.setAvatar(me.avatar);
     if (push) await cloud(copy(saved)); else cache(false);
   },
-  logout() { wipe('kairos-tour'); if (view !== 'home') { saved = copy(room); go('home'); } wipe(OWN); wipe(NICK); $('nick').value = ''; K.items.length && Object.keys(DEF).forEach(k => DEF[k].custom && delete DEF[k]); room = freshRoom(); saved = copy(room); hist = []; own = null; tour0 = ''; draw(); },
+  logout() { ME.setAvatar(null); wipe('kairos-tour'); if (view !== 'home') { saved = copy(room); go('home'); } wipe(OWN); wipe(NICK); $('nick').value = ''; K.items.length && Object.keys(DEF).forEach(k => DEF[k].custom && delete DEF[k]); room = freshRoom(); saved = copy(room); hist = []; own = null; tour0 = ''; draw(); },
   furniture(f, isNew) { const id = addDef(f); lib(); draw(); if (isNew) { tab = 'mine'; lib(); put(id); toast('已放进我的家具，拖动可换位置'); } else { panel(); toast('已修改'); if (saved.items.some(o => o.id === id)) NET.pushRoom(); } },
 });
 })();

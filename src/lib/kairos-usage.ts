@@ -1,4 +1,4 @@
-// 共此刻：查询 Cloudflare 中转本月用量（只算收费的下行）。密钥只在服务器。
+// 共此刻：查询 Cloudflare 中转 + 派对模式 SFU 本月用量（两者共用免费额度，只算收费的下行）。密钥只在服务器。
 export const FREE = Number(process.env.KAIROS_TURN_FREE_GB || 1000) * 1e9;
 export const STOP = 0.95; // 到这里就停发中转凭证，避免产生费用
 const KEEP = 10 * 60_000;
@@ -17,7 +17,7 @@ async function query(from: string, to: string): Promise<number> {
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
     body: JSON.stringify({
       query:
-        "query($a: string!, $f: Date!, $t: Date!) { viewer { accounts(filter: { accountTag: $a }) { callsTurnUsageAdaptiveGroups(limit: 10000, filter: { date_geq: $f, date_leq: $t }) { sum { egressBytes } } } } }",
+        "query($a: string!, $f: Date!, $t: Date!) { viewer { accounts(filter: { accountTag: $a }) { callsTurnUsageAdaptiveGroups(limit: 10000, filter: { date_geq: $f, date_leq: $t }) { sum { egressBytes } } callsUsageAdaptiveGroups(limit: 10000, filter: { date_geq: $f, date_leq: $t }) { sum { egressBytes } } } } }",
       variables: { a: accountId, f: from, t: to },
     }),
     cache: "no-store",
@@ -27,10 +27,8 @@ async function query(from: string, to: string): Promise<number> {
   const d = await r.json();
   const accounts = d?.data?.viewer?.accounts;
   if (d?.errors?.length || !Array.isArray(accounts) || !accounts.length) throw new Error("cloudflare query failed");
-  return accounts[0].callsTurnUsageAdaptiveGroups.reduce(
-    (n: number, g: { sum: { egressBytes: number } }) => n + Number(g.sum.egressBytes || 0),
-    0,
-  );
+  const sum = (l: { sum: { egressBytes: number } }[] | undefined) => (l || []).reduce((n, g) => n + Number(g.sum.egressBytes || 0), 0);
+  return sum(accounts[0].callsTurnUsageAdaptiveGroups) + sum(accounts[0].callsUsageAdaptiveGroups);
 }
 
 export async function monthUsage(fresh = false) {

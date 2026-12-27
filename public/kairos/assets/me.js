@@ -23,16 +23,17 @@ const face = i => {
   const back = h === 'long' || h === 'bob' ? `<path d="M26 40h50v${h === 'long' ? 38 : 20}H26z" fill="${hc}"/>` : '';
   return `<svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="${b}"/>${back}<path d="M43 58h16v18c-4 6-12 6-16 0z" fill="${s}"/><path d="M42 63c5 7 12 8 17 4v6c-6 3-13 1-17-4z" fill="#3a241533"/><path d="M12 104c1-22 14-31 31-32 4 6 12 6 16 0 18 1 29 11 30 32z" fill="${t}"/><path d="M32 38c0-13 8-20 19-20s19 8 19 20c0 17-8 28-19 28S32 55 32 38z" fill="${s}"/>${hair[h](hc)}</svg>`;
 };
-let idx = +(get() ?? 0); if (!LIST[idx]) idx = 0;
+let idx = +(get() ?? 0); if (!LIST[idx]) idx = 0;   // 自己上传的头像要等登录拿到审核结果后再换上（setAvatar）
+const pickU = v => { idx = v; put('u'); paint(); hooks.face?.(); $('facePop').hidden = true; $('faceBtn').setAttribute('aria-expanded', 'false'); };
 function buttons(box) {
   box.replaceChildren(...LIST.map((_, i) => {
     const b = document.createElement('button'); b.type = 'button'; b.innerHTML = face(i); b.setAttribute('aria-label', '头像 ' + (i + 1));
     b.onclick = () => { idx = i; put(i); paint(); hooks.face?.(); $('facePop').hidden = true; $('faceBtn').setAttribute('aria-expanded', 'false'); }; return b;
-  }));
+  }), ...AV.tiles(idx, pickU));
 }
 function paint() {
-  $('meFace').innerHTML = face(idx);
-  ['faces', 'facePop'].forEach(id => [...$(id).children].forEach((b, i) => b.setAttribute('aria-pressed', i === idx)));
+  $('meFace').innerHTML = AV.isU(idx) ? AV.svg(idx) : face(idx);
+  ['faces', 'facePop'].forEach(id => [...$(id).children].forEach((b, i) => { if (i < LIST.length) b.setAttribute('aria-pressed', i === idx); }));
 }
 
 /* ---------- 摄像头 ---------- */
@@ -104,6 +105,7 @@ function place() {
 }
 function init(a) {
   api = a; buttons($('faces')); buttons($('facePop')); paint(); camUI();
+  AV.on(() => { buttons($('faces')); buttons($('facePop')); paint(); });
   $('camBtn').onclick = () => stream ? camOff() : camOn();
   $('faceBtn').onclick = () => { const h = !$('facePop').hidden; $('facePop').hidden = h; $('faceBtn').setAttribute('aria-expanded', !h); };
   addEventListener('keydown', e => {
@@ -113,8 +115,15 @@ function init(a) {
   addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
   addEventListener('pagehide', camOff);
 }
-return { setFace: i => { if (LIST[i]) { idx = i; put(i); paint(); } },
-  init, place, hooks, faceSvg: i => face(LIST[i] ? i : 0), faceIdx: () => idx, pos: () => ({ x: pos.x, y: pos.y }), camTrack: () => stream?.getVideoTracks()[0] || null,
+/* 登录后拿到审核结果：选过自己上传的头像且已通过就换上；没通过或被撤下就回到插画头像 */
+let fb = 0;
+function setAvatar(a) {
+  AV.set(a); const ok = a?.ok ? 'u:' + a.ok : null, was = idx;
+  if (get() === 'u') { if (ok) idx = ok; else { idx = fb; put(fb); } } else if (AV.isU(idx)) idx = fb;
+  paint(); if (was !== idx) hooks.face?.();
+}
+return { setAvatar, setFace: i => { if (!LIST[i]) return; fb = i; if (get() === 'u') return; idx = i; put(i); paint(); },   // 选的是自己上传的头像时，插画头像只记作备用
+  init, place, hooks, faceSvg: i => AV.isU(i) ? AV.svg(i) : face(LIST[i] ? i : 0), faceIdx: () => idx, pos: () => ({ x: pos.x, y: pos.y }), camTrack: () => stream?.getVideoTracks()[0] || null,
   scatter: () => { for (let i = 0; i < 20; i++) { const x = 5 + Math.random() * 4.5, y = 3.2 + Math.random() * 3.6; if (free(x, y)) { pos.x = x; pos.y = y; break; } } place(); }, setName: n => $('meName').textContent = n,
   walkTo: (x, y) => { path = route(x, y); if (path.length) run(); },
   view: v => { keys.clear(); path = []; $('facePop').hidden = true; if (v === 'home') camOff(); },
