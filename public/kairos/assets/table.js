@@ -440,7 +440,7 @@ function render() {
     ui.head.replaceChildren(); ui.set.hidden = ui.fp.hidden = true; ui.me.replaceChildren();
     ui.felt.replaceChildren(mk('p', 'kcenter', refId === null && !canRef() ? '等房主开桌…' : '正在开桌…')); ui.act.replaceChildren(); ui.hand.replaceChildren(); ui.tools.replaceChildren(); return;
   }
-  el.classList.toggle('kend', ['over', 'match'].includes(V.phase) && !isP() && V.mode !== 'rummy');
+  el.classList.toggle('kend', ['over', 'match'].includes(V.phase) && !isP() && V.mode !== 'rummy');   // 一局结束：桌心排紧凑（桌面大小不变）
   el.classList.toggle('klf', !!(isP() && GM().layout && V.g?.cols));
   const P = isP(), c = V.cfg, n = V.seats.length, me = V.you, ref = iAmRef(), G = V.mode === 'guandan', U = V.mode === 'uno' || P, U0 = V.mode === 'uno', Rm = V.mode === 'rummy', M = V.match, live = LIVE.includes(V.phase);
   /* 桌布左上：玩法、打几；右上：裁判、撤回、桌布、设置 */
@@ -540,7 +540,7 @@ function fitCenter() {
   const c = ui.felt.querySelector('.kcenter'); if (!c) return; c.style.translate = ''; c.classList.remove('tight');
   const kids = [...c.children].filter(e => e.offsetParent); if (!kids.length) return; ui.felt.classList.add('nofx');
   const z = zoomOf(), F = ui.felt.getBoundingClientRect(), top0 = Math.max(F.top, ui.head.getBoundingClientRect().bottom) + 4, bot0 = F.bottom - 4;
-  const obs = [...ui.felt.querySelectorAll('.seat .av, .seat .nm, .seat .btn, .pl .pc, .pl .pass, .pl .pn, .kleft, .kpill, .uslot, .rtable')].filter(e => e.offsetParent && !c.contains(e)).map(e => e.getBoundingClientRect()).filter(r => r.width && r.height);
+  const obs = [...ui.felt.querySelectorAll('.seat .av, .seat .nm, .seat .btn, .pl .pc, .pl .pass, .pl .pn, .kleft, .kpill, .uslot, .rtable')].filter(e => e.offsetParent && !c.contains(e)).map(e => e.getBoundingClientRect()).filter(r => r.width && r.height).map(r => ({ left: r.left - 6, right: r.right + 6, top: r.top - 6, bottom: r.bottom + 6 }));   // 留点间距，不贴着牌和名字
   const cost = (dy, dx = 0) => {
     c.style.translate = dy || dx ? `${dx / z}px ${dy / z}px` : ''; let s = 0;
     for (const k of kids) { const r = k.getBoundingClientRect(); s += Math.max(0, top0 - r.top) * r.width * 4 + Math.max(0, r.bottom - bot0) * r.width * 4 + (Math.max(0, F.left + 4 - r.left) + Math.max(0, r.right - F.right + 4)) * r.height * 4;
