@@ -55,7 +55,7 @@ function nextTurn(S) {
   const i = ids.indexOf(g.cur); g.cur = ids[(i + 1) % ids.length]; g.rolled = false; g.dice = 0; g.sixes = 0; g.until = 0; sync(S);
 }
 function roll(S, now) {
-  const g = S.g, d = 1 + PG.rnd(6); g.dice = d; g.rolled = true; g.last = { id: g.cur, roll: d }; if (d === 6) g.sixes++;
+  const g = S.g, d = 1 + PG.rnd(6); g.dice = d; g.rolled = true; g.seq = (g.seq || 0) + 1; g.last = { id: g.cur, roll: d }; if (d === 6) g.sixes++;
   if (g.sixes >= 3) { S.note = `${name(S, g.cur)}连续三个 6，这轮作废`; g.until = now + 1400; g.skip = true; return; }
   const m = movable(S, g.cur);
   if (!m.length) { S.note = `${name(S, g.cur)}掷出 ${d}，没有能走的飞机`; g.until = now + 1300; g.skip = true; return; }
@@ -67,7 +67,7 @@ function move(S, k) {
   path.forEach(r => { if (r < 1 || r > LAST) return; const a = abs(kc, r); Object.entries(g.pos).forEach(([o, ps]) => { if (o === id) return; ps.forEach((q, j) => { if (q >= 1 && q <= LAST && abs(g.cols[o], q) === a) { ps[j] = -1; cap.push(name(S, o)); } }); }); });
   if (path.length > 1 && path[path.length - 2] === FLY) Object.entries(g.pos).forEach(([o, ps]) => { if (o !== id && g.cols[o] === (kc + 2) % 4) ps.forEach((q, j) => { if (q === CROSS) { ps[j] = -1; cap.push(name(S, o)); } }); });   // 飞过去时撞掉虚线下面终点通道里的飞机
   const to = path[path.length - 1]; g.pos[id][k] = to;
-  g.last = { id, k, from, to, roll: g.dice, jump: path.length > 1, fly: path.length > 1 && path[path.length - 2] === FLY, cap };
+  g.seq = (g.seq || 0) + 1; g.last = { id, k, from, to, roll: g.dice, jump: path.length > 1, fly: path.length > 1 && path[path.length - 2] === FLY, cap };
   S.note = `${name(S, id)}${from < 0 ? '飞到起飞点' : to === END ? '一架飞机到终点了' : `走了 ${g.dice} 步`}${g.last.fly ? '，飞过去了' : g.last.jump ? '，跳了一下' : ''}${cap.length ? `，把${[...new Set(cap)].join('、')}的飞机撞回机场` : ''}`;
   if (g.pos[id].every(r => r === END)) { g.win = id; S.phase = 'over'; S.turn = -1; const sc = S.match.score; sc[name(S, id)] = (sc[name(S, id)] || 0) + 1; S.note = `${name(S, id)}的 4 架飞机都到终点了，赢了！`; return true; }
   if (g.dice === 6) { g.rolled = false; g.dice = 0; S.note += '。掷到 6，再掷一次'; } else nextTurn(S);
@@ -100,8 +100,8 @@ function rename(S, a, b) { const g = S.g; if (!g) return; ['pos', 'cols'].forEac
 function view(S, you) {
   const g = S.g, idx = id => S.seats.findIndex(x => x.id === id), me = S.seats[you]?.id;
   const base = { cfg: { easy: !!S.cfg.easy }, score: Object.entries(S.match.score || {}).sort((a, b) => b[1] - a[1]).slice(0, 12) };
-  if (!g) return base;
-  return { ...base, ph: S.phase, cols: S.seats.map(x => g.cols[x.id] ?? -1), pos: S.seats.map(x => g.pos[x.id] || null), cur: idx(g.cur), dice: g.dice, rolled: g.rolled, wait: !!g.skip,
+  if (!g) { const n = S.seats.length; return { ...base, pre: true, cols: S.seats.map((x, i) => n === 2 ? [0, 2][i] : i) }; }   // 还没开始：也按开局的颜色坐到各自的角，界面和对局时一样
+  return { ...base, ph: S.phase, cols: S.seats.map(x => g.cols[x.id] ?? -1), pos: S.seats.map(x => g.pos[x.id] || null), cur: idx(g.cur), dice: g.dice, rolled: g.rolled, seq: g.seq || 0, wait: !!g.skip,
     mov: me && me === g.cur && g.rolled && !g.skip ? movable(S, me) : [], last: g.last && { ...g.last, s: idx(g.last.id), id: undefined }, win: g.win ? idx(g.win) : -1 };
 }
 /* 机器人：能撞人先撞人，其次进终点、起飞、进终点通道，否则走得最远的 */
@@ -212,12 +212,27 @@ function panel(V, h) {
   if (V.note) w.append(h.mk('p', 'pgsub lnote', V.note));
   return w;
 }
+/* 新的一掷/一步：放音效；刚掷完的 0.65 秒骰子翻滚 */
+let seen = null, rollAt = 0;
+function events(V, h) {
+  const g = V.g, key = V.gid + ':' + g.seq; if (seen === null || !seen.startsWith(V.gid + ':')) { seen = key; return; } if (seen === key) return; seen = key;
+  const l = g.last; if (!l) return;
+  if (l.k == null) { rollAt = Date.now(); h.sfx?.('dice'); return; }
+  h.sfx?.('hop', l.from < 0 ? 1 : l.roll); if (l.fly) setTimeout(() => h.sfx?.('fly'), Math.min(l.roll, 8) * 110); else if (l.jump) setTimeout(() => h.sfx?.('jump'), Math.min(l.roll, 8) * 110);
+}
+function dieShow(n, size) {
+  const left = 650 - (Date.now() - rollAt); if (left <= 0) return dice(n, size);
+  const w = document.createElement('span'); w.className = 'ldroll'; w.append(dice(1 + Math.floor(Math.random() * 6), size));
+  const iv = setInterval(() => { if (!w.isConnected) return clearInterval(iv); w.replaceChildren(dice(1 + Math.floor(Math.random() * 6), size)); }, 75);
+  setTimeout(() => { clearInterval(iv); w.classList.add('done'); w.replaceChildren(dice(n, size)); }, left);
+  return w;
+}
 function actions(V, h) {
-  const g = V.g, out = []; if (!g.ph || g.ph !== 'play') return out; const mine = g.cur === V.you && V.you >= 0;
-  if (!mine) { const t = h.mk('span', 'kwhat lturn', g.cur >= 0 ? `轮到${h.nm(g.cur)}` : ''); if (g.cur >= 0 && g.cols[g.cur] >= 0) t.style.setProperty('--c', COL[g.cols[g.cur]]); out.push(t); if (g.dice) out.push(dice(g.dice, 30)); return out; }
+  const g = V.g, out = []; if (!g.ph || g.ph !== 'play') return out; events(V, h); const mine = g.cur === V.you && V.you >= 0;
+  if (!mine) { const t = h.mk('span', 'kwhat lturn', g.cur >= 0 ? `轮到${h.nm(g.cur)}` : ''); if (g.cur >= 0 && g.cols[g.cur] >= 0) t.style.setProperty('--c', COL[g.cols[g.cur]]); out.push(t); if (g.dice) out.push(dieShow(g.dice, 30)); return out; }
   if (!g.rolled) { const b = h.B('掷骰子', () => h.ask({ t: 'roll' }), 'primary lroll'); b.prepend(dice(0, 26, true)); out.push(b); }
-  else if (g.wait) out.push(dice(g.dice, 30), h.mk('span', 'kwhat', '这次走不了'));
-  else out.push(dice(g.dice, 30), h.mk('span', 'kwhat', '点一架亮起来的飞机'));
+  else if (g.wait) out.push(dieShow(g.dice, 30), h.mk('span', 'kwhat', '这次走不了'));
+  else out.push(dieShow(g.dice, 30), h.mk('span', 'kwhat', '点一架亮起来的飞机'));
   return out;
 }
 function seat(V, s) {

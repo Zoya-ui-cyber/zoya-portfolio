@@ -1,5 +1,10 @@
 [
  {
+  "id": "putonghua",
+  "name": "普通话",
+  "std": true
+ },
+ {
   "id": "shanghai",
   "name": "上海话",
   "subs": {

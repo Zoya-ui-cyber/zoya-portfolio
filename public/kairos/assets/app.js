@@ -770,7 +770,7 @@ CAMS.init({ name: () => nick, micOn: () => !!NET.micTrack(), micTrack: () => NET
 { const c = ME.hooks.cam, f = ME.hooks.face; ME.hooks.cam = () => { c?.(); CAMS.refresh(); }; ME.hooks.face = () => { f?.(); CAMS.refresh(); }; }
 $('micBtn').addEventListener('click', () => setTimeout(() => { CAMS.refresh(); SIDE.refresh(); }, 600));
 SIDE.init({ name: () => nick, micOn: () => !!NET.micTrack() });
-TABLE.init({ name: () => nick, toast, changed: drawTags, cam: id => { if (id === 'me') return ME.camTrack() || null; const p = NET.peers.get(id); return p && p.cam && (p.on || NET.party()) && p.stream?.getVideoTracks().length ? p.stream : null; } });
+TABLE.init({ name: () => nick, toast, changed: drawTags, cam: id => { if (id === 'me') return ME.camTrack() || null; const p = NET.peers.get(id); return p && p.cam && !NET.blocked?.(id) && (p.on || NET.party()) && p.stream?.getVideoTracks().length ? p.stream : null; } });
 
 /* ---------- 账号 ---------- */
 const OWN = 'kairos-owner', MARK = 'kairos-uid', wipe = k => { try { localStorage.removeItem(k); } catch {} };

@@ -44,25 +44,63 @@ let playing = null, seq = 0;
 /* 字幕：法官说的每一句都在桌面下方显示（关了语音也显示）；table.js 设置 PG.onCap 来画 */
 let capT = 0; const cap = (s, ms) => { clearTimeout(capT); try { PG.onCap?.(s || null); } catch {} if (s && ms) capT = setTimeout(() => cap(null), ms); };
 const readMs = s => 1600 + s.length * 300;
-function stopAll() { seq++; try { playing?.pause(); } catch {} playing = null; try { speechSynthesis.cancel(); } catch {} }
+let Q = [], qRun = false, qRes = null;   // 法官和机器人说的话排成一队，一句说完再说下一句；最多排 3 句，多了丢最早的
+const hold = fn => new Promise(res => { qRes = res; fn(res); });
+function stopAll() { seq++; Q = []; try { playing?.pause(); } catch {} playing = null; try { speechSynthesis.cancel(); } catch {} const r = qRes; qRes = null; r?.(false); }
+function enqueue(job) { Q.push(job); if (Q.length > 3) Q.splice(0, Q.length - 3).forEach(j => j.drop?.()); pump(); }
+async function pump() { if (qRun) return; qRun = true; while (Q.length) { const j = Q.shift(), my = seq; try { await j(my); } catch {} } qRun = false; }
 /* 一句话：ids 是语音包里的编号（按顺序接着放），text 是电脑朗读用的整句 */
-async function say(v) {
-  if (!v) return; stopAll();
+function say(v) { if (v) enqueue(my => sayNow(v, my)); }
+async function sayNow(v, my) {
   if (pack === 'off') return cap(v.text, readMs(v.text || ''));
-  if (pack === 'std' || !v.ids?.length) { cap(v.text, readMs(v.text || '') + 2000); return speak(v.text, () => cap(v.text, 900)); }
-  const my = seq, P = (packList || []).find(p => p.id === pack), ext = P?.ext || 'mp3';
+  if (!packList) { await loadPacks(); if (my !== seq) return; }
+  const pid = pack === 'std' ? (packList || []).find(p => p.std)?.id : pack;   // 普通话：有录好的（微软自然人声生成）就放录音，没有就电脑朗读
+  if (!pid || !v.ids?.length) { cap(v.text, 30000); await hold(res => { const t = setTimeout(() => res(true), readMs(v.text || '') + 2000); if (!speak(v.text, () => { clearTimeout(t); res(true); })) { clearTimeout(t); setTimeout(() => res(true), readMs(v.text || '')); } }); if (my === seq) cap(v.text, 900); return; }
+  const P = (packList || []).find(p => p.id === pid), ext = P?.ext || 'mp3';
   for (const [id, t] of v.ids) {
     if (my !== seq) return;
     const sub = P?.subs?.[String(id).padStart(2, '0')] || t; cap(sub, 30000);
-    const ok = await new Promise(res => { const a = new Audio(`${VBASE}${pack}/${String(id).padStart(2, '0')}.${ext}`); playing = a; a.onended = () => res(true); a.onerror = () => res(false); a.play().catch(() => res(false)); });
-    if (!ok && my === seq && t) await new Promise(res => { setTimeout(res, 1200 + t.length * 260); try { const u = new SpeechSynthesisUtterance(t); u.lang = 'zh-CN'; u.onend = u.onerror = res; speechSynthesis.speak(u); } catch { res(); } });   // 缺的句子用电脑朗读补，最多等这么久
+    const ok = await hold(res => { const a = new Audio(`${VBASE}${pid}/${String(id).padStart(2, '0')}.${ext}`); playing = a; a.onended = () => res(true); a.onerror = () => res(false); a.play().catch(() => res(false)); });
+    if (!ok && my === seq && t) await hold(res => { setTimeout(res, 1200 + t.length * 260); try { const u = new SpeechSynthesisUtterance(t); u.lang = 'zh-CN'; u.onend = u.onerror = res; speechSynthesis.speak(u); } catch { res(); } });   // 缺的句子用电脑朗读补，最多等这么久
   }
   if (my === seq) cap(null);
 }
+/* 声音：挑浏览器里最好的中文声音（Edge 的微软自然人声、苹果的增强版等）。法官一种，机器人各用别的，和法官分开 */
+let VO = []; const loadV = () => { try { VO = speechSynthesis.getVoices().filter(v => /^(zh|cmn)/i.test(v.lang) && !/HK|yue/i.test(v.lang + v.name)); } catch {} };
+if (window.speechSynthesis) { loadV(); try { speechSynthesis.addEventListener('voiceschanged', loadV); } catch {} }
+const rankV = v => (/Natural|Neural|Online/i.test(v.name) ? 10 : 0) + (/Premium|Enhanced|增强|优化/i.test(v.name) ? 6 : 0) + (/CN/i.test(v.lang) ? 3 : 0) + (v.localService ? 0 : 1);
+const byRank = () => [...VO].sort((a, b) => rankV(b) - rankV(a));
+const judgeV = () => { const l = byRank(); return l.find(v => /Yunyang|Yunjian|Yunze|Kangkang/i.test(v.name)) || l[0] || null; };
+const VSTYLE = [[1.12, 1.05], [.96, .9], [1.2, 1.15], [1.04, .97], [.92, 1.08], [1.15, .88]];   // [语速, 音调]：急的、沉的、尖的、平的、慢悠悠的、闷的
+function botSpeak(t, k = 0, on = () => {}) {
+  const est = 1600 + String(t || "").length * 300, t0 = Date.now();
+  if (pack === 'off' || !t || !window.speechSynthesis) { on(true); setTimeout(() => on(false), est); return; }
+  const job = my => { if (Date.now() - t0 > 20000) { on(false); return; } return hold(res => { let go = false, over = false; const fin = () => { if (over) return; over = true; on(false); res(true); }; const start = () => { if (!go) { go = true; on(true); } };
+    const u = mkBot(t, k); if (!u) { start(); setTimeout(fin, est); return; }
+    u.onstart = start; u.onend = u.onerror = fin; setTimeout(start, 1500); setTimeout(fin, est * 1.6 + 3000); try { speechSynthesis.speak(u); } catch { fin(); } }); };
+  job.drop = () => on(false); enqueue(job);
+}
+function mkBot(t, k) {
+  if (typeof k === 'string') { let h = 7; for (const ch of k) h = (h * 31 + ch.charCodeAt(0)) >>> 0; k = h; }   // 用名字算，同一个机器人每次都是同一个声音
+  const j = judgeV(), all = byRank().filter(v => v !== j), lively = all.filter(v => /Xiaoxiao|Yunxi|Xiaoyi|Yunxia|Xiaobei|Xiaoni|Xiaochen|Xiaohan|Xiaomeng|Xiaomo|Xiaorui|Xiaoxuan|Xiaoyan|Xiaoyou|Yunfeng|Yunhao|Yunye|Tingting|Meijia|Lili|Lilian/i.test(v.name)), l = lively.length ? lively : all;
+  try { const u = new SpeechSynthesisUtterance(t); u.lang = 'zh-CN'; const [rt, pt] = VSTYLE[Math.floor(k / 7) % VSTYLE.length]; u.rate = rt; u.pitch = pt; if (l.length) { u.voice = l[k % l.length]; if (l.length < 3) u.pitch = [1.3, .82, 1.12, .92][k % 4]; } else u.pitch = [1.35, .8, 1.15, .9][k % 4]; return u; } catch { return null; }
+}
+/* 语音转文字（浏览器自带）：只在真人自己发言时开，转出来的话交给 cb。iPhone/iPad 上会和通话抢麦克风，先不开 */
+const iOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+let rec = null;
+function listen(on, cb) {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!on || !SR || iOS) { if (rec) { const r = rec; rec = null; try { r.stop(); } catch {} } return; }
+  if (rec) { rec.cb = cb; return; }
+  const r = new SR(); rec = r; r.cb = cb; r.lang = 'zh-CN'; r.continuous = true; r.interimResults = false;
+  r.onresult = e => { for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) try { r.cb(e.results[i][0].transcript); } catch {} };
+  r.onerror = () => {}; r.onend = () => { if (rec === r) try { r.start(); } catch { rec = null; } };
+  try { r.start(); } catch { rec = null; }
+}
 function speak(t, done) {
-  if (!voiceOn || !t || !window.speechSynthesis) return;
-  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'zh-CN'; u.rate = 1.02; if (done) u.onend = done; speechSynthesis.speak(u); } catch {}
+  if (!voiceOn || !t || !window.speechSynthesis) return false;
+  try { const u = new SpeechSynthesisUtterance(t); u.lang = 'zh-CN'; u.rate = 1.02; const jv = judgeV(); if (jv) u.voice = jv; if (done) u.onend = u.onerror = done; speechSynthesis.speak(u); return true; } catch { return false; }
 }
 const setPack = p => { pack = p; voiceOn = p !== 'off'; stopAll(); try { localStorage.setItem('kairos-pgpack', p); } catch {} };
-return { at, align, rnd, shuffle, enter, sit, leave, tally, speak, say, loadPacks, packs: () => packList, pack: p => { if (p == null) return pack; setPack(p); }, voice: v => { if (v == null) return voiceOn; setPack(v ? 'std' : 'off'); } };
+return { stop: stopAll, botSpeak, listen, at, align, rnd, shuffle, enter, sit, leave, tally, speak, say, loadPacks, packs: () => packList && packList.filter(p => !p.std), pack: p => { if (p == null) return pack; setPack(p); }, voice: v => { if (v == null) return voiceOn; setPack(v ? 'std' : 'off'); } };
 })();

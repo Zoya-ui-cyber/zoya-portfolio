@@ -8,7 +8,7 @@ try { on = localStorage.getItem(KEY) === '1'; } catch {}
 /* 每个人：id、名字、头像、画面、是否静音 */
 function people() {
   const me = { id: 'me', name: api.name() + '（我）', face: ME.faceIdx(), track: ME.camTrack(), mic: api.micOn(), self: true };
-  return [me, ...[...NET.peers.values()].filter(p => p.x != null || p.on).map(p => ({ id: p.id, name: p.name, face: p.face, stream: p.cam && (p.on || NET.party()) && p.stream.getVideoTracks().length ? p.stream : null, mic: p.mic, link: p.on ? '' : p.link, audio: p.a.srcObject }))];
+  return [me, ...[...NET.peers.values()].filter(p => p.x != null || p.on).map(p => ({ id: p.id, name: p.name, face: p.face, stream: p.cam && !NET.blocked?.(p.id) && (p.on || NET.party()) && p.stream.getVideoTracks().length ? p.stream : null, mic: p.mic, link: p.on ? '' : p.link, audio: NET.blocked?.(p.id) ? null : p.a.srcObject }))];
 }
 function feed(v, src) { if (v.srcObject !== src) { v.srcObject = src; if (src) v.play().catch(() => {}); } }
 function tile(q) {
@@ -50,7 +50,7 @@ function listen(id, stream) {
 }
 setInterval(() => {
   if (!api || !(on || NET.party() || document.body.classList.contains('side') || document.body.classList.contains('carding'))) return; if (ac?.state === 'suspended') ac.resume().catch(() => {}); let loud = null, top = 0; const t = performance.now();
-  level.forEach((x, id) => { x.a.getByteTimeDomainData(x.d); let s = 0; for (const v of x.d) s += (v - 128) ** 2; const r = Math.sqrt(s / x.d.length); if (r > 4) { talk.set(id, t); if (r > top && id !== 'me') { top = r; loud = id; } } });
+  level.forEach((x, id) => { if (id !== 'me' && NET.blocked?.(id)) return; x.a.getByteTimeDomainData(x.d); let s = 0; for (const v of x.d) s += (v - 128) ** 2; const r = Math.sqrt(s / x.d.length); if (r > 4) { talk.set(id, t); if (r > top && id !== 'me') { top = r; loud = id; } } });
   tiles.forEach((x, id) => x.el.classList.toggle('talk', t - (talk.get(id) || 0) < 700)); window.SIDE?.talk(id => t - (talk.get(id) || 0) < 700); window.TABLE?.talk?.(id => t - (talk.get(id) || 0) < 700);
   if (auto && loud && loud !== spot && t - (auto.t || 0) > 2500) { auto.t = t; show(loud); }
 }, 150);
