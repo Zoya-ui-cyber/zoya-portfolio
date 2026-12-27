@@ -406,7 +406,7 @@ function build() {
   ui.head = mk('div', 'kh'); ui.set = mk('div', 'kset'); ui.felt = mk('div', 'kf'); ui.foot = mk('div', 'kfoot');
   ui.fp = mk('div', 'kset kfp'); ui.fp.hidden = true; paintFelt(); ui.sp = mk('div', 'kset ksp'); ui.sp.hidden = true;
   ui.act = mk('div', 'kact'); ui.hand = mk('div', 'hand'); ui.tools = mk('div', 'ktools'); ui.me = mk('div', 'kme'); ui.main = mk('div', 'kmain');
-  ui.qs = mk('div', 'kqs'); ui.main.append(ui.act, ui.qs, ui.hand, ui.tools); ui.foot.append(ui.me, ui.main); ui.stage = mk('div', 'kstage'); ui.stage.append(ui.felt, ui.head, ui.set, ui.fp, ui.sp);
+  ui.qs = mk('div', 'kqs'); ui.what = mk('p', 'kwhat2'); ui.main.append(ui.act, ui.qs, ui.hand, ui.tools, ui.what); ui.foot.append(ui.me, ui.main); ui.stage = mk('div', 'kstage'); ui.stage.append(ui.felt, ui.head, ui.set, ui.fp, ui.sp);
   ui.park = mk('div', 'kpark'); ui.fx = mk('div', 'kfx'); ui.rules = mk('div', 'krules'); ui.rules.hidden = true; el.append(ui.stage, ui.foot, ui.rules, ui.fx, ui.park);
   el.addEventListener('pointerdown', () => { if (sfxOn) ac(); }, true);
   setInterval(() => { if (shown) vids.forEach((t, id) => feed(t, id)); }, 1500);
@@ -436,9 +436,9 @@ function render() {
   if (V.undo) Hd.push(B('撤回', () => ask({ t: 'undo' })));
   { const q = B('规则', () => { rulesOpen = !rulesOpen; setOpen = feltOpen = false; drawRules(); render(); }, 'krbtn'); q.setAttribute('aria-expanded', rulesOpen); q.title = U ? 'Uno 规则' : Rm ? '以色列麻将规则' : '掼蛋规则和牌型图示'; Hd.push(q); }
   { const m = B('音效', () => { sfxOn = !sfxOn; try { localStorage.setItem('kairos-sfx', sfxOn ? '1' : '0'); } catch {} if (sfxOn) sfx('pick'); render(); }, 'ksfx' + (sfxOn ? '' : ' off')); m.setAttribute('aria-pressed', sfxOn); m.title = sfxOn ? '音效已开（只影响你自己）' : '音效已关'; Hd.push(m); }
-  { const q = B('快捷语', () => { sayOpen = !sayOpen; aim = setOpen = feltOpen = false; render(); }, 'ksbtn'); q.setAttribute('aria-expanded', sayOpen); const others = V.seats.some((x, i) => x && i !== V.you), qs = others ? [q, tomBtn()] : [q];
-    if (G) { ui.qs.replaceChildren(...qs); } else { ui.qs.replaceChildren(); Hd.push(...qs); }   /* 掼蛋：快捷语和番茄放右下角、手牌上方 */
-    el.classList.toggle('kgd', G); ui.sp.classList.toggle('low', G); if (!others) aim = false; }
+  { const q = B('快捷语', () => { sayOpen = !sayOpen; aim = setOpen = feltOpen = false; render(); }, 'ksbtn'); q.setAttribute('aria-expanded', sayOpen); q.setAttribute('aria-label', '快捷语'); q.title = '快捷语'; q.innerHTML = '<svg class="ksi" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v10H10l-4.5 3.8V15.5H4z" fill="#FFFDF6" stroke="#3A2415" stroke-width="1.8" stroke-linejoin="round"/></svg><span>快捷语</span>'; const others = V.seats.some((x, i) => x && i !== V.you), qs = others ? [q, tomBtn()] : [q];
+    ui.qs.replaceChildren(...qs);   /* 快捷语和番茄放右下角、手牌上方（各玩法一样） */
+    el.classList.add('kgd'); ui.sp.classList.add('low'); if (!others) aim = false; }
   { const f = B('桌布', () => { feltOpen = !feltOpen; sayOpen = false; setOpen = false; render(); }, 'kfbtn'); f.setAttribute('aria-expanded', feltOpen); Hd.push(f); }
   if (ref) { const g = B('设置', () => { setOpen = !setOpen; feltOpen = sayOpen = false; render(); }, 'kgear'); g.setAttribute('aria-expanded', setOpen); Hd.push(g); }
   ui.head.replaceChildren(...Hd);
@@ -693,6 +693,7 @@ function hintBtn() {
 }
 /* 出牌区：只在轮到自己时出现；掼蛋里实时显示选中的是什么牌型 */
 function drawAct() {
+  ui.what.textContent = ''; ui.what.className = 'kwhat2';
   const G = V.mode === 'guandan', myTurn = V.phase === 'play' && V.you >= 0 && V.turn === V.you, out = [];
   const ts = V.phase === 'play' ? V.seats[V.turn] : null;
   if (ts && !ts.on && !ts.bot) {   // 轮到的人离线了：裁判可以换机器人（Uno 里也能请离），其他人知道在等谁
@@ -758,9 +759,9 @@ function drawTools(live) {
     const g = B('理成一组', () => { const p = picked(); order = [...p, ...order.filter(x => !sel.has(x))]; sel.clear(); drawHand(); drawAct(); drawTools(live); }, 'link'); g.disabled = !sel.size; g.title = '把选中的牌放到最左边'; b.push(g);
     if (sel.size) b.push(B(`取消选择（${sel.size}）`, () => { sel.clear(); drawHand(); drawAct(); drawTools(live); }, 'link'));
   }
-  b.push(mk('span', 'grow'));
   if (V.you >= 0 && !live && V.seats[V.you]?.auto) b.push(B('取消托管', () => ask({ t: 'auto', on: false }), 'link'));   // 两局之间也能取消
   if (V.you >= 0 && live && !V.seats[V.you]?.auto) { const a = B('托管', () => ask({ t: 'auto', on: true }), 'link'); a.title = '让机器人替你出牌，随时可以取消'; b.push(a); }
+  b.push(mk('span', 'grow'));
   if (V.you >= 0 && (!live || isU())) b.push(B(live ? '离开牌局' : '离座', () => ask({ t: 'stand' }), 'link'));
   ui.tools.replaceChildren(...b);
 }
@@ -839,10 +840,10 @@ function rTable() {
 }
 function rAct(out) {
   const R = V.rummy, me = V.you, done = () => { ui.act.replaceChildren(...out); ui.act.classList.toggle('on', out.length > 0); };
-  if (!myRTurn()) { if (V.phase === 'play' && me >= 0 && V.seats[V.turn]) out.push(mk('span', 'kwhat', `等${V.seats[V.turn].name}出牌`)); return done(); }
+  if (!myRTurn()) { if (V.phase === 'play' && me >= 0 && V.seats[V.turn]) ui.what.textContent = `等${V.seats[V.turn].name}出牌`; return done(); }
   const res = W ? RUMMY.check(R.table, W.table, V.hand, R.opened[me], R.open30) : null, first = !R.opened[me] && R.open30;
   const what = !W ? (first ? '第一次出牌要凑满 30 分' : '摆好后点「完成」') : res.err || `出 ${res.extra.length} 张` + (first ? `，${res.value} 分` : '') + '，可以完成了';
-  out.push(mk('span', 'kwhat' + (res?.err ? ' bad' : ''), el.clientWidth < 640 && res?.err ? what.split('：')[0] : what));
+  ui.what.textContent = el.clientWidth < 640 && res?.err ? what.split('：')[0] : what; ui.what.classList.toggle('bad', !!res?.err);   /* 说明文字放在最下面一排的空位里 */
   const base = new Set(R.table.flat()); if (sel.size && [...sel].some(id => W && !base.has(id) && W.table.some(t => t.includes(id)))) out.push(B('放回手里', () => rMove('hand'), 'ghost'));
   else if (V.cfg.hint === true) out.push(B('提示', rHint, 'ghost'));   // 裁判在设置里打开才有
   if (sel.size) out.push(B('新的一组', () => rMove('new'), 'ghost'));

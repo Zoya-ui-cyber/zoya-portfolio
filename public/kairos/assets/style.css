@@ -632,3 +632,34 @@ input[type=checkbox],input[type=radio]{width:auto;flex:none;padding:0;margin:0;a
   .kqs .ksbtn{padding:2px 8px;font-size:12px}.kqs .btn.ktom{padding:2px 6px}.kqs .btn.ktom svg{width:18px;height:18px}
 }
 .kact .kwhat:empty{min-width:0}@media (orientation:landscape) and (max-height:430px){.kact .kwhat{min-width:min(6em,100%)}}
+/* 快捷语按钮：平时显示文字；矮横屏只留对话框图标 */
+.ksbtn .ksi{display:none;width:20px;height:20px}
+@media (orientation:landscape) and (max-height:430px){.kqs .ksbtn .ksi{display:block}.kqs .ksbtn span{display:none}.kqs .ksbtn{padding:2px 6px;line-height:0}}
+/* 以色列麻将：快捷语/番茄占右边第三列 */
+.krm .kmain{grid-template-columns:auto minmax(0,1fr) auto}
+.krm .kmain>.kqs{position:static;grid-row:1;grid-column:3;height:auto}
+.krm .kact{padding-right:0}.krm .kmain>.hand{grid-column:1/4}
+.krm .kmain>:not(.ktools):not(.kact):not(.hand):not(.kqs){grid-column:1/4}
+.krm .kmain>.kqs:not(.ktools):not(.kact):not(.hand){grid-column:3;grid-row:1}
+/* 以色列麻将：按颜色/按数字/托管放到左下角（手牌下面一排）；矮横屏仍放在操作栏左边省高度 */
+.krm .kmain>.ktools:not(.kact){grid-row:3;grid-column:1/4;flex-direction:row;align-items:center;gap:2px;min-height:20px}
+.krm .kmain>.kact{grid-column:1/3}
+@media (orientation:landscape) and (max-height:430px){
+  .krm .kmain>.ktools:not(.kact){grid-row:1;grid-column:1;flex-direction:column;align-items:flex-start;gap:0}
+  .krm .kmain>.kact{grid-column:2}
+}
+/* 以色列麻将：出牌按钮和右边快捷语一排对齐；说明小字放最下面一排、工具链接右边 */
+.kwhat2{margin:0;font-size:13px;color:var(--soft);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.kwhat2:empty{display:none}.kwhat2.bad{color:var(--orange)}
+.krm .kmain>.ktools:not(.kact){grid-column:1}
+.krm .kmain>.kwhat2:not(.kact){grid-row:3;grid-column:2/4;align-self:center;padding-left:8px}
+.krm .kmain>.kact{min-height:40px}
+@media(max-width:700px){.kwhat2{font-size:12px}}
+@media (orientation:landscape) and (max-height:430px){.krm .kmain>.kwhat2:not(.kact){grid-row:3;grid-column:1/4;padding-left:0;font-size:11px}}
+.krm .kmain>.kwhat2:not(.ktools):not(.kact):not(.hand):not(.kqs){grid-row:3;grid-column:2/4}
+@media (orientation:landscape) and (max-height:430px){
+  .krm .kmain{grid-template-columns:auto auto minmax(0,1fr) auto}
+  .krm .kmain>.kact{grid-column:2}
+  .krm .kmain>.kwhat2:not(.ktools):not(.kact):not(.hand):not(.kqs){grid-row:1;grid-column:3;padding-left:6px;font-size:11px}
+  .krm .kmain>.kqs:not(.ktools):not(.kact):not(.hand){grid-column:4}
+  .krm .kmain>.hand{grid-column:1/5}
+}
