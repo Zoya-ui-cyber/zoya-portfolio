@@ -186,7 +186,7 @@ function makeShell(){
     const n=10,st=2*PS/n;for(let j=0;j<n;j++)for(let i=0;i<n;i++){const x=-PS+(i+.5+(rnd()-.5)*.4)*st,y=-PS+(j+.5+(rnd()-.5)*.4)*st;if(-sdB(x,y,PS,PS,PC_R)>.012)beads.push({u,rx:CX+x,ry:CYY+y,x:CX+x,y:CYY+y,c:u})}}
   for(const[u,poly,CX,CYY]of base){const k=.93,b=piece(u,poly.map(p=>({x:CX+(p.x-CX)*k,y:CYY+(p.y-CYY)*k,e:-1})));b.L=1;b.zm=1;cells.push(b);
     // 侧壳：四条边各断成几截，藏在顶壳边缘下面
-    for(let e=0;e<4;e++){let t=-.36;while(t<.36){const l=.11+rnd()*.16,w=.075+rnd()*.03,o=PS-.075,C=Math.cos(e*Math.PI/2),S=Math.sin(e*Math.PI/2),P=[[o-w/2,t],[o+w/2,t+(rnd()-.5)*.03],[o+w/2,t+l-.008],[o-w/2,t+l-.008-(rnd()*.03)]].map(([a,b])=>({x:CX+a*C-b*S,y:CYY+a*S+b*C,e:-1}));const q=piece(u,P);q.L=1;q.side=true;cells.push(q);t+=l}}}
+    for(let e=0;e<4;e++){let t=-.30;while(t<.24){const l=Math.min(.32-t,.11+rnd()*.16),w=.075+rnd()*.03,o=PS-.075,C=Math.cos(e*Math.PI/2),S=Math.sin(e*Math.PI/2),P=[[o-w/2,t],[o+w/2,t+(rnd()-.5)*.03],[o+w/2,t+l-.008],[o-w/2,t+l-.008-(rnd()*.03)]].map(([a,b])=>({x:CX+a*C-b*S,y:CYY+a*S+b*C,e:-1}));const q=piece(u,P);q.L=1;q.side=true;cells.push(q);t+=l}}}
   cs.fill(0);cv_.fill(0)}
 // 沿直线 n·p=m 把凸多边形切成两半
 function split(P,nx,ny,m,id){const A=[],B=[];
@@ -316,12 +316,15 @@ function shell(dt,live){
       const I=inside(b.x,b.y)-.055;if(I<0){const e=.02,u=inside(b.x+e,b.y)-inside(b.x-e,b.y),v=inside(b.x,b.y+e)-inside(b.x,b.y-e),l=Math.hypot(u,v)+1e-6,m=cells[b.c];m.px-=u/l*I*1.5;m.py-=v/l*I*1.5;m.pn++}}
     for(const m of cells){const n=Math.max(1,m.pn*.6);m.px*=34/n;m.py*=34/n;const q=Math.hypot(m.px,m.py),z=q>1.1?1.1/q:1;m.px*=z;m.py*=z}}
   for(let i=0;i<cells.length;i++)if(!cells[i].L)LS[i]=.55+2.6*(1-Math.min(1,cells[i].A/.35));
-  if(live)for(const c of cells){if(!c.L)continue;let vx_=0,vy_=0,w=0,I=1e-4;const n=c.pts.length,C=Math.cos(c.t),S=Math.sin(c.t);
+  // 顶壳还是整片时，底壳和侧壳跟它是一体的
+  const whole=[];if(live)for(const c of cells)if(!c.L&&c.A>1.2)whole[c.u]=c;
+  if(live)for(const c of cells){if(!c.L)continue;const o=whole[c.u];if(o){const C=Math.cos(o.t),S=Math.sin(o.t),u=c.rx-o.rx,v=c.ry-o.ry;c.x=o.x+u*C-v*S;c.y=o.y+u*S+v*C;c.t=o.t;continue}let vx_=0,vy_=0,w=0,I=1e-4;const n=c.pts.length,C=Math.cos(c.t),S=Math.sin(c.t);
     for(const[u,v]of c.pts){const X=(u-c.rx)*C-(v-c.ry)*S,Y=(u-c.rx)*S+(v-c.ry)*C;gvel(c.x+X,c.y+Y,uv);vx_+=uv[0]/n;vy_+=uv[1]/n;w+=X*uv[1]-Y*uv[0];I+=X*X+Y*Y}
-    const g=.42+.58*c.z,sp=Math.hypot(vx_,vy_),so=soft(c.x,c.y);let nx=c.x+vx_*g*dt,ny=c.y+vy_*g*dt;const e=inside(nx,ny);if(e<.07){const q=.02,a=inside(nx+q,ny)-inside(nx-q,ny),b=inside(nx,ny+q)-inside(nx,ny-q),l=Math.hypot(a,b)+1e-6;nx+=a/l*(.07-e);ny+=b/l*(.07-e)}
+    const sp=Math.hypot(vx_,vy_),so=soft(c.x,c.y),g=bag?.42+.58*c.z:Math.max(.10+.90*c.z,1-ss(.05,.30,so));let nx=c.x+vx_*g*dt,ny=c.y+vy_*g*dt;const e=inside(nx,ny);if(e<.07){const q=.02,a=inside(nx+q,ny)-inside(nx-q,ny),b=inside(nx,ny+q)-inside(nx,ny-q),l=Math.hypot(a,b)+1e-6;nx+=a/l*(.07-e);ny+=b/l*(.07-e)}
     c.x=nx;c.y=ny;c.t+=Math.max(-3,Math.min(3,w/I))*g*dt;
     // 揉软以后被翻上来；大片翻不动，小片先上来
-    if(sp>.05&&so>.35)c.z=Math.min(c.zt,c.z+dt*sp*(so-.3)*(c.A<.03?.55:c.A<.09?.26:.05)*(c.side?1.3:1));
+    if(sp>.05&&so>.35)c.z=Math.min(c.zt,c.z+dt*sp*(so-.3)*(c.A<.03?.55:c.A<.09?.26:.05)*(c.side?1.3:1)*(bag?1:c.side?3:1.5));
+    if(!bag&&c.A<.12)for(const p of press.values())if(!p.up&&p.go){const X=c.x-p.x,Y=c.y-p.y,k=Math.exp(-(X*X+Y*Y)/.03)*Math.min(1,p.d*1.6)*.6;if(k>.02){c.x+=p.vx*k*dt;c.y+=p.vy*k*dt;c.t+=(X*p.vy-Y*p.vx)*k*dt*4}}
     const th=samp(ETA,c.x,c.y)*samp(TH,c.x,c.y),thin=1-ss(.14,.40,th);c.vis+=(Math.max(c.z,thin*.95)-c.vis)*Math.min(1,dt*6)}
   if(live)for(const c of cells){if(c.A>1.2)continue;gvel(c.x,c.y,uv);let pn=0;for(const p of press.values())if(!p.up)pn+=p.d*Math.exp(-((c.x-p.x)**2+(c.y-p.y)**2)/.16);
     const R=Math.sqrt(c.A),so=soft(c.x,c.y);c.wc=Math.min(FEEL.seep*(.35+1.1*c.sk),R*(.05+.24*c.sk*c.sk*c.sk))*(bag?1:.4);
@@ -329,13 +332,13 @@ function shell(dt,live){
   // 受力 → 开裂。能量攒够一次裂一次，所以轻摁只有一两道，重摁连着炸开
   let nb=0,sv=0,fx=0;
   for(const p of press.values()){if(p.up)continue;const g=Math.max(0,p.d-(p.pd||0)),mv=p.ds*dt*(p.d>.12?1:0);p.pd=Math.max(p.d,p.pd||0);p.en=(p.en||0)+g*FEEL.brittle+(p.still?0:dt*p.d*FEEL.crush+mv*1.15);if(p.still)continue;
-    if(p.d>.34&&soft(p.x,p.y)>.10){p.eb=(p.eb||0)+g*7+dt*p.d*2.0+mv*.9;if(p.eb>.9&&clock>(p.nb||0)){p.eb=0;p.nb=clock+.12+rnd()*.12;const n=fracture(p.x+(rnd()-.5)*.12,p.y+(rnd()-.5)*.12,Math.min(1,p.d*.9),FEEL.foot*1.15,1);if(n)Snd.under(n,p.x)}}
+    if(p.d>.34&&(soft(p.x,p.y)>.10||!bag&&samp(ETA,p.x,p.y)<.2)){p.eb=(p.eb||0)+g*7+dt*p.d*2.0+mv*.9;if(p.eb>.9&&clock>(p.nb||0)){p.eb=0;p.nb=clock+.12+rnd()*.12;const n=fracture(p.x+(rnd()-.5)*.12,p.y+(rnd()-.5)*.12,Math.min(1,p.d*.9),FEEL.foot*1.15,1);if(n)Snd.under(n,p.x)}}
     if(p.need==null)p.need=.95+rnd()*.35;if(p.en>p.need&&clock>(p.nx||0)){const sev=Math.min(1,p.d*1.55),R=FEEL.foot*(.95+.5*p.d),a=rnd()*6.283,r=rnd()*FEEL.foot*.35*(p.ev?1:0),n=fracture(p.x+Math.cos(a)*r,p.y+Math.sin(a)*r,sev,R);p.ev=(p.ev||0)+1;p.en-=p.need;p.need=.55+rnd()*.75;p.nx=clock+.045+rnd()*.08;
       if(n){nb+=n;sv=Math.max(sv,Math.min(1,sev*.7+n*.05));fx=p.x;chip({x:p.x,y:p.y});if(n>3)chip({x:p.x,y:p.y})}}}
   if(press.size)for(let i=0,n=cells.length;i<n;i++){const c=cells[i];if(!c.L&&c.hit>.05&&clock>c.cool&&c.A>.03){c.cool=clock+.35;const k=fracture(c.hx,c.hy,.3,.2);if(k){nb+=k;sv=Math.max(sv,.35);fx=c.x}}}
   if(nb){Snd.crack(nb,sv,fx);if(navigator.vibrate)try{navigator.vibrate(Math.min(18,5+nb))}catch{}}
   // 每片贴合下面的软芯（平面拟合）
-  for(const m of cells){if(m.L&&m.vis<.12)continue;const n=m.pts.length,C=Math.cos(m.t),S=Math.sin(m.t);m.oz=samp(OZ,m.x,m.y);m.cx=m.x;m.cy=m.y;
+  for(const m of cells){if(m.L&&(bag?m.vis<.12:m.z<.3))continue;const n=m.pts.length,C=Math.cos(m.t),S=Math.sin(m.t);m.oz=samp(OZ,m.x,m.y);m.cx=m.x;m.cy=m.y;
     let a=0,mx=0,my=0;const q=[];for(const[u,v]of m.pts){const X=(u-m.rx)*C-(v-m.ry)*S,Y=(u-m.rx)*S+(v-m.ry)*C,rq=RQ(m,u,v),d=samp(H,m.x+X,m.y+Y)-h0(rq[0],rq[1])-(m.L?.05*(1-m.vis):0);q.push(X,Y,d);a+=d/n;mx+=X/n;my+=Y/n}
     let xx=.0006*n,yy=.0006*n,xy=0,xd=0,yd=0;for(let i=0;i<q.length;i+=3){const X=q[i]-mx,Y=q[i+1]-my,d=q[i+2]-a;xx+=X*X;yy+=Y*Y;xy+=X*Y;xd+=X*d;yd+=Y*d}
     const D=xx*yy-xy*xy;let bx=(xd*yy-yd*xy)/D,by=(yd*xx-xd*xy)/D;const s=m.A<.05?Math.min(.36,.11+m.wear*.3):0;bx+=m.jx*s;by+=m.jy*s;const w=Math.sqrt(m.A);let lx=m.lx||0,ly=m.ly||0;
@@ -446,6 +449,7 @@ const FS_H=HEAD+`uniform sampler2D tA,tB,tG,tM,tS,tF;void main(){vec2 p=uC+(uv*2
  vec4 S=texture(tS,uv);if(S.a<.5||a.a<.5){S=texture(tS,uv+vec2(e.x,0.)*1.5)+texture(tS,uv-vec2(e.x,0.)*1.5)+texture(tS,uv+vec2(0.,e.y)*1.5)+texture(tS,uv-vec2(0.,e.y)*1.5);S/=max(S.a,.01);}float w=(S.r-.5)*.25+(S.g>.002?fb(a.gb*17.+3.)-.5:0.)*.026*smoothstep(0.,.25,S.g)+(ns(a.gb*52.)-.5)*.008;float fl=cub(tF,gu,128.).x*in_*smoothstep(.0,.03,S.g);w+=.011*fl;float cvr=smoothstep(-.002,.013,w)*step(.002,S.g);
  float hs=mix(a.r,g.x,.03+.30*S.g)+.03*(1.-.55*S.g)*smoothstep(th-.05,th+.4,c)*smoothstep(-.005,.10,sqd(a.gb))+(ns(a.gb*70.)-.5)*.0007;
  
+ m*=1.-S.b*smoothstep(.05,.10,g.x);
  float hh=mix(hc,mix(hs,max(hc,hs-.02),.65*smoothstep(.0,.03,w)*cvr)+.011*smoothstep(-.004,.02,w)*cvr,m);m*=1.-.97*cvr;m*=1.-.20*smoothstep(-.035,.0,w)*step(.002,S.g);if(fl>.01){float v=fb(p*6.5+g.yz*2.);float veil=smoothstep(.98-.50*fl,1.40-.50*fl,v+.62*smoothstep(-.115,.01,w));hh+=.005*veil*fl*m;m*=1.-.62*veil;}
  o=vec4(hh,m,oz,M);}`;
 const FS_W=HEAD+`uniform float uBag,uLate;uniform vec4 uPr[5];uniform vec4 uPz[5];
@@ -455,7 +459,7 @@ void main(){vec2 s=.5/uV,U=uv,p=uC+(uv*2.-1.)*uV;if(uBag<.5||abs(p.x)>1.62||p.y>
  p=uC+(U*2.-1.)*uV;
 #define PL(P) (.010*exp(-pow((sdB((P)-vec2(0.,.16),vec2(1.455,1.64),.32)+.015)*10.,2.))*(1.-abs(2.*fract(ns(vec2(dot(P,abs((P).y-.16)/1.64>abs((P).x)/1.455?vec2(7.5,.5):vec2(.5,7.5)),3.))*2.3)-1.)))
  vec2 P=p;o=vec4((1.-.55*uLate)*wr1(P)+(1.-.75*uLate)*PL(P)+.004*(1.-abs(2.*fb(P*3.1+11.)-1.)),1.-abs(2.*fb(P*2.7+5.)-1.),1.-abs(2.*fb(P*vec2(1.7,2.6)+3.)-1.),(1.-abs(2.*fb(normalize(P+1e-4)*4.6+20.+length(P)*.7)-1.))*smoothstep(.85,1.3,length(P)));}`;
-const FS=HEAD+`uniform sampler2D tA,tH,tW,tG,tL,tM,tR;uniform float uBag,uT,uLate;uniform vec4 uPr[5];uniform vec4 uPz[5];uniform vec2 uPd[5];
+const FS=HEAD+`uniform sampler2D tA,tH,tW,tG,tL,tM,tR,tS;uniform float uBag,uT,uLate;uniform vec4 uPr[5];uniform vec4 uPz[5];uniform vec2 uPd[5];
 const vec3 L=normalize(vec3(-.5,.62,.72));
 float H(vec2 u){return texture(tH,u).r;}
 float win(vec2 r,vec2 c,vec2 s,float b){vec2 d=abs(r-c)-s;return smoothstep(b,-b,max(d.x,d.y));}
@@ -475,8 +479,9 @@ void main(){vec2 s=.5/uV,U=uv,p=uC+(uv*2.-1.)*uV;float pit=0.;vec2 sl=vec2(0.);
  if(uBag>.5&&bag>.02){o=vec4(pow(T,vec3(1)),1);return;}
  vec3 col=T;float wide=texture(tW,U).r;
  vec4 g0=cub(tG,guv(p),128.),l0=cub(tM,guv(p),128.);float M=h.a;
- float pres=smoothstep(.05,.10,g0.x+(fb(p*7.)-.5)*.03);float puck=smoothstep(-.018,.018,sqd(g0.yz))*pres;float th=1.-exp(-M*10.);float liq=smoothstep(.004,.02,M);
- float inF=max(max(puck,liq*mix(.80,1.,th)),m);
+ float side=(1.-uBag)*(1.-smoothstep(.055,.085,sqd(g0.yz)))*(1.-smoothstep(.10,.26,length(g0.yz-p)));
+ float pres=smoothstep(mix(.05,.26,side),mix(.10,.34,side),g0.x+(fb(p*7.)-.5)*.03*(1.-side));float puck=smoothstep(-.018,.018,sqd(g0.yz))*pres;float th=1.-exp(-M*10.);float liq=smoothstep(.004,.02,M)*uBag;
+ float pb=0.;if(uBag<.5){vec4 S=texture(tS,U);pb=S.b*smoothstep(.35,.75,S.a);}float inF=max(max(max(puck,liq*mix(.80,1.,th)),m),pb);
  // 袋壁上挂住的残膜和拉丝
  float web=inF>.995?0.:pow(1.-abs(2.*fb(p*3.6+g0.yz*1.5)-1.),7.);float film=(1.-inF)*uBag*smoothstep(.0,-.06,sdB(p-vec2(0.,.16),vec2(1.455,1.64),.32));
  col=mix(col,vec3(.835,.965,.945),film*(.72+.2*web));
@@ -510,6 +515,7 @@ void main(){vec2 s=.5/uV,U=uv,p=uC+(uv*2.-1.)*uV;float pit=0.;vec2 sl=vec2(0.);
   cr+=pow(max(0.,dot(N,normalize(L+vec3(0,0,1)))),38.)*(.12+.30*liq*uBag);
   cr*=mix(vec3(1),vec3(.875,.955,.94),clamp(l0.y*1.9,0.,1.)*uBag);
   {float gapS=smoothstep(.0,.9,texture(tH,U+vec2(-.011,.014)*s).g)*(1.-m);cr*=mix(vec3(1),vec3(.70,.74,.78),gapS*.45);}
+  cr=mix(cr,mix(vec3(.245,.138,.108),vec3(.315,.182,.142),fb(q*3.)*.8)*mix(vec3(.50,.47,.56),vec3(1.32,1.24,1.14),clamp(d*.8+.2,0.,1.)*mix(.45,1.,lit))*mix(.62,1.,ao),side);
   }
   // 巧克力
   vec3 cc=vec3(0.);if(m>.004){
@@ -554,12 +560,12 @@ void main(){vec2 s=.5/uV,U=uv,p=uC+(uv*2.-1.)*uV;float pit=0.;vec2 sl=vec2(0.);
  col=col*(1.+.06*(1.-length(U-.5)));col+=(hash(gl_FragCoord.xy+uT)-.5)*.012;
  o=vec4(col,1);}`;
 const VS_A=`#version 300 es
-in vec2 p;in vec2 r;in vec2 k;in vec2 w;uniform vec2 uC,uV;out vec2 q;out vec2 kk;out vec2 ww;void main(){q=r;kk=k;ww=w;gl_Position=vec4((p-uC)/uV,clamp(-k.x*.5+(1.-k.y)*.35,-.99,.99),1);}`;
+in vec2 p;in vec2 r;in vec2 k;in vec2 w;uniform vec2 uC,uV;out vec2 q;out vec2 kk;out vec2 ww;void main(){q=r;kk=k;ww=w;gl_Position=vec4((p-uC)/uV,w.x>1.?.98:clamp(-k.x*.5+(1.-k.y)*.35,-.99,.97),1);}`;
 const FS_A=`#version 300 es
 precision highp float;in vec2 q;in vec2 kk;in vec2 ww;uniform float uRev;layout(location=0) out vec4 o;layout(location=1) out vec4 o2;
 float sq(vec2 p){vec2 q=abs(abs(p-vec2(0.,.06))-.668)-.628+.40;return -(length(max(q,0.))+min(max(q.x,q.y),0.)-.40);}
 float h0(vec2 p){float s=sq(p);vec2 u=(abs(p-vec2(0.,.06))-.668)/.628;float t=1.-clamp((s+.02)/.52,0.,1.);return .34+.22*sqrt(max(0.,1.-t*t*sqrt(t)))+.19*max(0.,1.-u.x*u.x)*max(0.,1.-u.y*u.y);}
-void main(){vec2 c=abs(q-vec2(0.,.06))-.655;float r=length(c),a=atan(c.y,c.x);if(kk.y>.5&&r>uRev+.05*sin(a*5.)+.03*sin(a*11.+1.))discard;o=vec4(h0(q)+kk.x,q,kk.y);o2=vec4(.5+ww.x*4.,ww.y,0.,1.);}`;
+void main(){vec2 c=abs(q-vec2(0.,.06))-.655;float r=length(c),a=atan(c.y,c.x);if(kk.y>.5&&r>uRev+.05*sin(a*5.)+.03*sin(a*11.+1.))discard;if(ww.x>1.){o=vec4(.045,q,1.);o2=vec4(0.,0.,1.,1.);return;}o=vec4(h0(q)+kk.x,q,kk.y);o2=vec4(.5+ww.x*4.,ww.y,0.,1.);}`;
 function prog(v,f){const P=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER,v],[gl.FRAGMENT_SHADER,f]]){const S=gl.createShader(t);gl.shaderSource(S,s);gl.compileShader(S);if(!gl.getShaderParameter(S,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(S));gl.attachShader(P,S)}
   gl.bindAttribLocation(P,0,'p');gl.bindAttribLocation(P,1,'r');gl.bindAttribLocation(P,2,'k');gl.bindAttribLocation(P,3,'w');gl.linkProgram(P);const u={};return{P,u:n=>u[n]??=gl.getUniformLocation(P,n)}}
 const pBlur=prog(VS,FS_BLUR),pCov=prog(VS,FS_COV),pH=prog(VS,FS_H),pF=prog(VS,FS),pW=prog(VS,FS_W),pA=prog(VS_A,FS_A);
@@ -589,11 +595,11 @@ function build(){
   let n=0;const put=(x,y,rx,ry,h,c,w=-.5,g=0)=>{geo[n++]=x;geo[n++]=y;geo[n++]=rx;geo[n++]=ry;geo[n++]=h;geo[n++]=c;geo[n++]=w;geo[n++]=g};
   const tr=(c,x,y,k)=>{const C=Math.cos(c.t),S=Math.sin(c.t),X=(x-c.rx)*k,Y=(y-c.ry)*k;return[c.x+X*C-Y*S,c.y+X*S+Y*C]};
   const lines=[];
-  for(const L of[1,0])for(const c of cells){if(c.L!==L||L&&c.vis<.14)continue;const k=1.002-(c.A<.03?0*c.wear:0),P=c.poly,pl=(x,y)=>c.a+c.bx*(x-c.cx)+c.by*(y-c.cy),h=pl(c.x,c.y),wz=1/(Math.sqrt(c.A)+.02),cv=L?(x,y)=>Math.max(0,Math.min(1,(c.vis-.5)*2.6+.5+((x-c.x)*c.jx+(y-c.y)*c.jy)*wz*1.5*(1.15-c.vis))):()=>1,rc=RQ(c,c.rx,c.ry),sR=Math.sqrt(c.A),wC=c.wt-.45*sR,wG=c.wt/(c.wc||1),wE=(x,y)=>c.wt*(1+1.5*((x-c.x)*c.jy-(y-c.y)*c.jx)/(sR+.02));
+  for(const L of[1,0])for(const c of cells){const flat=L&&!bag&&c.z<.35;if(c.L!==L||L&&bag&&c.vis<.14||flat&&c.side&&samp(ETA,c.x,c.y)>.22)continue;const k=1.002-(c.A<.03?0*c.wear:0),P=c.poly,pl=(x,y)=>c.a+c.bx*(x-c.cx)+c.by*(y-c.cy),h=pl(c.x,c.y),wz=1/(Math.sqrt(c.A)+.02),cv=!bag?()=>1:L?(x,y)=>Math.max(0,Math.min(1,(c.vis-.5)*2.6+.5+((x-c.x)*c.jx+(y-c.y)*c.jy)*wz*1.5*(1.15-c.vis))):()=>1,rc=RQ(c,c.rx,c.ry),sR=Math.sqrt(c.A),wC=flat?2:c.wt-.45*sR,wG=flat?0:c.wt/(c.wc||1),wE=(x,y)=>flat?2:c.wt*(1+1.5*((x-c.x)*c.jy-(y-c.y)*c.jx)/(sR+.02));
     for(let i=0;i<P.length;i++){const A=P[i],B=P[(i+1)%P.length],L=Math.hypot(B.x-A.x,B.y-A.y),q=A.e<0?1:Math.max(1,Math.ceil(L/.035)),K=A.e<0?null:cracks[A.e];let a=null,ra=null;
       for(let g=0;g<=q;g++){const x=A.x+(B.x-A.x)*g/q,y=A.y+(B.y-A.y)*g/q,rb=warpR(x,y),b=tr(c,rb[0],rb[1],k);
         if(a){const qa=L?RQ(c,ra[0],ra[1]):ra,qb=L?RQ(c,rb[0],rb[1]):rb;put(c.x,c.y,rc[0],rc[1],h,cv(c.x,c.y),wC,wG);put(a[0],a[1],qa[0],qa[1],pl(a[0],a[1]),cv(a[0],a[1]),wE(a[0],a[1]),wG);put(b[0],b[1],qb[0],qb[1],pl(b[0],b[1]),cv(b[0],b[1]),wE(b[0],b[1]),wG);
-          if(K&&(!L||c.vis>.8)){const z=(clock-K.t0)*K.v-Math.hypot(x-K.x,y-K.y)+.05;if(z>0)lines.push(a,b,Math.min(1,z*2.2)*Math.min(1,.12+Math.hypot(x-K.x,y-K.y)/.16),c.oz*Math.min(1,.3+Math.hypot(x-K.x,y-K.y)/.2),pl(a[0],a[1])+.012,pl(b[0],b[1])+.012)}}
+          if(K&&!flat&&(!L||c.vis>.8)){const z=(clock-K.t0)*K.v-Math.hypot(x-K.x,y-K.y)+.05;if(z>0)lines.push(a,b,Math.min(1,z*2.2)*Math.min(1,.12+Math.hypot(x-K.x,y-K.y)/.16),c.oz*Math.min(1,.3+Math.hypot(x-K.x,y-K.y)/.2),pl(a[0],a[1])+.012,pl(b[0],b[1])+.012)}}
         a=b;ra=rb}}}
   const n1=n/8;
   for(let i=0;i<lines.length;i+=6){const a=lines[i],d=lines[i+1];let X=d[0]-a[0],Y=d[1]-a[1];const l=Math.hypot(X,Y)+1e-5,w=(.0016+.0042*lines[i+2]+.005*lines[i+3])/l,nx=-Y*w,ny=X*w;X*=.003/l;Y*=.003/l;
@@ -625,7 +631,7 @@ function render(){
   const r2=sc(.075);bl(fb.H,fb.w2,r2*.6/2/view.vx,0);bl(fb.w2,fb.w1,0,r2*.6/2/view.vy);bl(fb.w1,fb.w2,r2/2/view.vx,0);bl(fb.w2,fb.w1,0,r2/2/view.vy);
   const U_=P=>{gl.uniform1f(P.u('uT'),0);gl.uniform1f(P.u('uBag'),bag?1:0);gl.uniform1f(P.u('uLate'),late);const u=new Float32Array(20);if(bag)[...press.values()].slice(-5).forEach((p,i)=>u.set([p.x,p.y,Math.min(1.1,p.d),p.sd*9],i*4));gl.uniform4fv(P.u('uPr'),u);const z=new Float32Array(20);[...press.values()].slice(-5).forEach((p,i)=>z.set([p.x,p.y,Math.min(1,p.d*1.15)],i*4));gl.uniform4fv(P.u('uPz'),z);const o=new Float32Array(10);if(bag)[...press.values()].slice(-5).forEach((p,i)=>o.set([p.ox,p.oy],i*2));gl.uniform2fv(P.u('uPd'),o)};
   pass(pW,fb.wr,{},U_);
-  pass(pF,null,{tA:fb.A.t,tH:fb.H.t,tW:fb.w1.t,tG,tL,tM,tR:fb.wr.t},U_);
+  pass(pF,null,{tA:fb.A.t,tH:fb.H.t,tW:fb.w1.t,tG,tL,tM,tR:fb.wr.t,tS:fb.A.s},U_);
 }
 
 /* ───────── 输入：手指面积 / 笔压 / 鼠标时长 ───────── */
