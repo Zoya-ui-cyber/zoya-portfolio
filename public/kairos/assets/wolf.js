@@ -9,7 +9,7 @@ const ACTS = ['sit', 'stand', 'kick', 'deal', 'end', 'wcfg', 'guard', 'wolf', 'w
 const RN = { wolf: '狼人', seer: '预言家', witch: '女巫', hunter: '猎人', guard: '守卫', vil: '村民' };
 const GOD = ['seer', 'witch', 'hunter', 'guard'];
 /* 不限时：夜里的角色、猎人想多久都行，超过 URGE 法官催一句（之后每隔 URGE 再催）。dawn、dusk 只是过场 */
-const T = { dawn: 6, dusk: 5 }, URGE = 40000;
+const T = { dawn: 6, dusk: 5 }, URGE = 40000, SEEN = 5000, BOTMAX = 30000;   // SEEN：预言家看结果的时间；BOTMAX：机器人夜里最多想这么久
 /* 板子：6–7 人 2 狼，8–10 人 3 狼，11–12 人 4 狼；7 人起加猎人，10 人起加守卫 */
 function board(n) {
   const w = n <= 7 ? 2 : n <= 10 ? 3 : 4, r = Array(w).fill('wolf').concat(['seer', 'witch']);
@@ -48,10 +48,9 @@ function night(S, now) {
 function step(S, now) {
   const g = S.g; g.si++;
   if (g.si >= g.steps.length) return dawn(S, now);
-  const k = g.steps[g.si], ok = able(S, k); g.step = k; g.dl = 0; g.un = 0; g.at = now;
+  const k = g.steps[g.si], ok = able(S, k); g.step = k; g.dl = 0; g.un = 0; g.at = now; g.seen = false;
   if (ok) { g.until = 0; g.urgeAt = now + URGE; }
-  else if (PG.rnd(4) === 0) { g.until = now + URGE + 6000 + PG.rnd(14000); g.urgeAt = now + URGE; }   // 角色死了也偶尔拖到被催，别人听不出来
-  else { g.until = now + 8000 + PG.rnd(7000); g.urgeAt = 0; }
+  else { g.until = now + 6000 + PG.rnd(7000) + (k === 'seer' ? SEEN : 0); g.urgeAt = 0; }   // 角色死了（或女巫没药）也等一段和机器人差不多的时间，别人听不出来
 }
 function kill(S, id, why) { const g = S.g; if (!alive(S, id)) return; g.alive = g.alive.filter(x => x !== id); g.cause[id] = why; }
 function dawn(S, now) {
@@ -116,6 +115,8 @@ function wolfDone(S, final) {
 function tick(S, now) {
   const g = S.g; if (!live(S) || !g) return false;
   if (g.urgeAt && now >= g.urgeAt && (!g.until || now < g.until)) { g.un = (g.un || 0) + 1; g.urgeAt = now + URGE; return true; }   // 法官催一句
+  if (g.ph === 'night' && g.step === 'seer' && !g.seen && g.until && now >= g.until - SEEN && !able(S, 'seer')) { g.seen = true; return true; }
+  if (g.ph === 'night' && !g.until && g.step && now - (g.at || now) > BOTMAX && holder(S, g.step).every(id => { const x = S.seats.find(y => y.id === id); return x && (x.bot || x.auto); })) { if (g.step === 'wolf') wolfDone(S, true); step(S, now); return true; }   // 全是机器人还没动：别卡住
   if (!g.until || now < g.until) return false;
   if (g.ph === 'night') { if (g.step === 'wolf') wolfDone(S, true); step(S, now); return true; }
   if (g.step === 'dawn' || g.step === 'hunter' || g.step === 'dusk') { next(S, now); return true; }
@@ -155,7 +156,7 @@ function act(S, d, X) {
       else if (to) { if (!g.pot.poison || !okT(to) || to === from) return; g.poisoned = to; g.pot.poison = false; }
       step(S, now); return true;
     }
-    case 'seer': if (!L || g.step !== 'seer' || me !== 'seer' || !up || !okT(to) || to === from) return; g.seerLog.push({ id: to, wolf: g.roles[to] === 'wolf' }); step(S, now); return true;
+    case 'seer': if (!L || g.step !== 'seer' || g.seen || me !== 'seer' || !up || !okT(to) || to === from) return; g.seerLog.push({ id: to, wolf: g.roles[to] === 'wolf' }); g.seen = true; g.until = now + SEEN; g.urgeAt = 0; return true;   // 法官：「他的身份是……这个」，停一会儿让预言家看清
     case 'shoot': {
       if (!L || g.step !== 'hunter' || g.actor !== from) return; if (to && (!okT(to) || to === from)) return;
       if (to) { kill(S, to, 'shot'); g.log.push(`${name(S, from)}开枪带走了${name(S, to)}`); S.note = `${name(S, from)}开枪带走了${name(S, to)}`; if (over(S)) return true; g.queue.unshift({ k: 'last', id: to }); }
@@ -190,7 +191,7 @@ function view(S, you) {
   const v = { ...base, ph: g.ph, step: st, night: g.night, role, up: !!up, alive: g.alive.map(idx), dead: g.dead.map(idx), out: Object.keys(g.cause).map(idx).filter(i => i >= 0),
     actor: g.actor ? idx(g.actor) : -1, left: g.dl ? Math.max(0, g.dl - now) : 0, voted: st === 'vote' ? Object.keys(g.votes).map(idx) : [], myVote: me && st === 'vote' && me in g.votes ? (g.votes[me] ? idx(g.votes[me]) : -1) : null,
     next: st === 'speak' ? g.order.slice(g.cur + 1).filter(id => alive(S, id)).map(idx) : [], last: g.last && { out: g.last.out ? idx(g.last.out) : -1, n: Object.fromEntries(Object.entries(g.last.n).map(([k, x]) => [idx(k), x])) },
-    log: g.log.slice(-4), spoke: (g.ph === 'day' ? g.spoke || [] : []).map(idx), nk: Object.keys(g.cause).filter(id => g.cause[id] === 'wolf' || g.cause[id] === 'poison').map(idx), win: g.win, un: g.un || 0, at: g.at || 0, turnKey: turnKey(g),
+    log: g.log.slice(-4), spoke: (g.ph === 'day' ? g.spoke || [] : []).map(idx), nk: Object.keys(g.cause).filter(id => g.cause[id] === 'wolf' || g.cause[id] === 'poison').map(idx), win: g.win, un: g.un || 0, seen: !!g.seen, at: g.at || 0, turnKey: turnKey(g),
     talk: (() => { const x = g.talk?.[g.talk.length - 1]; return x ? { s: idx(x.id), text: x.text, turn: x.turn, n: x.n } : null; })(), first: g.ph === 'night' && g.si === 0, prev: g.ph === 'night' ? g.steps[g.si - 1] || '' : st === 'dawn' ? g.steps[g.steps.length - 1] || '' : '', cur: g.cur, shot: g.step === 'last' && g.cause[g.actor] === 'shot', round1: g.night === 1 && g.si === 0, roles: end ? Object.fromEntries(S.seats.map((x, i) => [i, g.roles[x.id] || null])) : {} };
   if (role === 'wolf') { v.mates = g.alive.concat(Object.keys(g.cause)).filter(id => g.roles[id] === 'wolf' && id !== me).map(idx); if (st === 'wolf') v.picks = Object.fromEntries(Object.entries(g.picks).map(([k, t]) => [idx(k), t ? idx(t) : -1])); }
   if (role === 'seer') v.checks = g.seerLog.map(e => ({ s: idx(e.id), wolf: e.wolf }));
@@ -260,7 +261,7 @@ function banner(V, h) {
     if (st === 'guard') { big = '点一位玩家守护他'; small = '可以守自己，不能连续两晚守同一个人'; B('今晚不守', { t: 'guard', to: '' }, 'ghost'); }
     if (st === 'wolf') { const ps = Object.entries(g.picks || {}).filter(([s]) => +s !== V.you).map(([s, x]) => `${num(h, +s)}选了${x >= 0 ? num(h, x) : '空刀'}`); big = '选一位玩家今晚杀掉'; small = ps.length ? ps.join('，') : '狼队友选得一样就定了'; B('空刀', { t: 'wolf', to: '' }, 'ghost'); }
     if (st === 'witch') { big = g.kill >= 0 ? `今晚 ${num(h, g.kill)} 被杀了` : g.pot.save ? '今晚没人被杀' : '解药已用，看不到今晚谁被杀'; small = g.pot.poison ? '可以用解药，或点一位玩家毒死他' : '毒药已用'; if (g.kill >= 0 && g.kill !== V.you) B(`用解药救 ${num(h, g.kill)}`, { t: 'witch', save: true }, 'primary'); B('不用药', { t: 'witch' }, 'ghost'); }
-    if (st === 'seer') { big = '点一位玩家查验他的身份'; small = '请点击上方玩家头像进行查验'; }
+    if (st === 'seer') { const c = g.seen && g.checks?.[g.checks.length - 1]; if (c) { big = `${num(h, c.s)}是${c.wolf ? '狼人' : '好人'}`; small = c.wolf ? '他是狼！记住结果，等天亮' : '记住结果，等天亮'; } else { big = '点一位玩家查验他的身份'; small = '请点击上方玩家头像进行查验'; } }
   } else if (g.ph === 'night') { icon = 'moon'; big = '天黑了，请闭眼'; small = g.up ? '等其他人行动，轮到你会提醒' : '你已出局，可以继续看，请不要说话'; }
   else if (st === 'hunter') { icon = 'aim'; if (g.actor === V.you) { big = '点一位玩家开枪带走他'; small = '也可以不开枪'; B('不开枪', { t: 'shoot', to: '' }, 'ghost'); } else { big = `${num(h, g.actor)}是猎人`; small = '正在选择要不要开枪'; } }
   else if (st === 'speak' || st === 'last') {
@@ -331,7 +332,7 @@ function seat(V, s) {
     if (st === 'guard') pick('guard', s !== g.guardLast);
     if (st === 'wolf') { pick('wolf', true, g.picks?.[V.you] === s); const n = Object.entries(g.picks || {}).filter(([, x]) => x === s).length; if (n) r.votes = n; }
     if (st === 'witch' && g.pot.poison) pick('witch', s !== V.you);
-    if (st === 'seer') pick('seer', s !== V.you && !g.checks.some(c => c.s === s));
+    if (st === 'seer' && !g.seen) pick('seer', s !== V.you && !g.checks.some(c => c.s === s));
   }
   if (st === 'hunter' && g.actor === V.you && up) pick('shoot', s !== V.you);
   if (st === 'vote' && g.up && up) pick('vote', s !== V.you, g.myVote === s);
@@ -357,12 +358,13 @@ function turnMsg(V) {
 /* 法官念的话：每台设备自己念。ids 是方言语音包里的录音编号（见 狼人杀法官念稿），text 是电脑朗读用的整句（带名字） */
 const LINES = ['', '游戏开始，请大家看一下自己的身份。', '天黑请闭眼。', '守卫请睁眼，请选择你今晚要守护的人。', '守卫请闭眼。', '狼人请睁眼，请选择今晚要杀的人。', '狼人请闭眼。',
   '女巫请睁眼。今晚有人倒下了，你要用解药，还是用毒药？', '女巫请闭眼。', '预言家请睁眼，请选择你要查验的人。', '预言家请闭眼。', '天亮了，请大家睁眼。', '昨天晚上，有人死了。', '昨天晚上是平安夜，没有人死。',
-  '猎人请发动技能，选择要不要开枪。', '砰！猎人开枪了。', '请发表遗言。', '现在开始发言。', '下一位，请发言。', '发言结束，请大家投票。', '投票结果出来了，有人被放逐了。', '平票了，今天没有人出局。', '游戏结束，好人胜利！', '游戏结束，狼人胜利！', '朋友，请快一点，大家都在等你。'];
+  '猎人请发动技能，选择要不要开枪。', '砰！猎人开枪了。', '请发表遗言。', '现在开始发言。', '下一位，请发言。', '发言结束，请大家投票。', '投票结果出来了，有人被放逐了。', '平票了，今天没有人出局。', '游戏结束，好人胜利！', '游戏结束，狼人胜利！', '朋友，请快一点，大家都在等你。', '他的身份是……这个。'];
 const OPEN = { guard: 3, wolf: 5, witch: 7, seer: 9 }, CLOSE = { guard: 4, wolf: 6, witch: 8, seer: 10 };
 function voice(V) {
   const g = V.g; if (!g?.ph) return null; const k = `${V.gid}:${g.ph}:${g.step}:${g.night}:${g.actor}`, nm = s => V.seats[s] ? `${s + 1}号` : '';
   let ids = [], x = '';
   if (g.un && (g.ph === 'night' || g.step === 'hunter')) return { key: k + ':u' + g.un, text: LINES[24], ids: [[24, LINES[24]]] };
+  if (g.ph === 'night' && g.step === 'seer' && g.seen) return { key: k + ':seen', text: LINES[25], ids: [[25, LINES[25]]] };
   if (g.ph === 'night') { ids = g.first ? [...(g.round1 ? [1] : []), 2, OPEN[g.step]] : [CLOSE[g.prev], OPEN[g.step]]; x = (g.first ? (g.round1 ? '游戏开始。' : '') + '天黑请闭眼。' : '') + LINES[OPEN[g.step]]; }
   else if (g.ph === 'end') { ids = [g.win === 'good' ? 22 : 23]; x = LINES[ids[0]]; }
   else if (g.step === 'dawn') { ids = [CLOSE[g.prev], 11, g.dead.length ? 12 : 13]; x = '天亮了。' + (g.dead.length ? `昨晚，${g.dead.map(nm).join('、')}死了` : '昨晚是平安夜'); }

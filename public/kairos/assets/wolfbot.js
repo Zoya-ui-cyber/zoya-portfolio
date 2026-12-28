@@ -91,8 +91,9 @@ function night(c) {
     const t = top(threat(c)); return { t: 'wolf', to: t ? id(+t[0]) : '' };
   }
   if (st === 'seer') {
+    if (g.seen) return null;
     const w = after(c, 's', 5000, 11000); if (w) return w;
-    const done = new Set((g.checks || []).map(x => x.s)), sc = suspicion(c), t = top(sc, done); return t ? { t: 'seer', to: id(+t[0]) } : null;
+    const done = new Set((g.checks || []).map(x => x.s)), sc = suspicion(c), t = top(sc, done) || top(sc); return t ? { t: 'seer', to: id(+t[0]) } : null;   // 都验过了就随便再验一个，别卡住
   }
   if (st === 'guard') {
     const w = after(c, 'g', 4000, 10000); if (w) return w;

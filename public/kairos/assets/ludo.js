@@ -186,6 +186,7 @@ function board(V, h) {
     sv('path', { d: PLANE, transform: `translate(${fx} ${fy}) rotate(${ang + 90}) scale(.065)`, fill: ink, opacity: .6 }, s);
   }
   if (g.pos) {
+    hopNote(V);
     const at = new Map(), mv = new Set(V.you >= 0 && g.cur === V.you ? g.mov : []), lastTo = g.last && g.last.to != null ? g.last : null;
     g.pos.forEach((ps, si) => { if (!ps) return; ps.forEach((r, k) => { const p = cell(g.cols[si], r, k), key = r < 0 ? `h${si}${k}` : p.join(); if (!at.has(key)) at.set(key, []); at.get(key).push({ si, k, r, p }); }); });
     at.forEach(list => list.forEach((q, i) => {
@@ -193,9 +194,24 @@ function board(V, h) {
       const gp = sv('g', { class: 'lp' + (mine ? ' mv' : '') + (lastTo && lastTo.s === q.si && lastTo.k === q.k ? ' lastp' : ''), transform: `translate(${x + off} ${y - Math.abs(off) * .3})` }, s);
       if (mine) { sv('circle', { r: q.r < 0 ? .78 : .56, class: 'lring', fill: 'none', stroke: ink, 'stroke-width': .14 }, gp); gp.setAttribute('tabindex', '0'); gp.setAttribute('role', 'button'); gp.setAttribute('aria-label', `走第 ${q.k + 1} 架飞机`); const go = e => { e.stopPropagation(); h.ask({ t: 'move', k: q.k }); }; gp.addEventListener('click', go); gp.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') go(e); }); }
       sv('path', { d: PLANE, transform: `rotate(${g.cols[q.si] * 90}) scale(${big})`, fill: COL[g.cols[q.si]], stroke: ink, 'stroke-width': .8, 'stroke-linejoin': 'round' }, gp);
+      if (hop && hop.s === q.si && hop.k === q.k) hopPlay(gp, hop, [x + off, y - Math.abs(off) * .3]);
     }));
   }
   return w;
+}
+/* 飞机一格一格跳过去：看得清走了几格（起飞点和第一格只有一个角相连，中间那个三角是别人的格子，不算） */
+let hopSeq = null, hop = null; const HOP = 160;
+function hopNote(V) {
+  const g = V.g, l = g.last, key = V.gid + ':' + g.seq; if (hopSeq === null) { hopSeq = key; return; } if (key === hopSeq) return; hopSeq = key;
+  if (!l || l.k == null || l.to == null) return; const k = g.cols[l.s]; if (k == null || k < 0) return;
+  const pts = []; if (l.from < 0) pts.push(cell(k, -1, l.k), cell(k, 0));
+  else { let p = l.from, dir = 1; pts.push(cell(k, p)); for (let i = 0; i < l.roll; i++) { if (p >= END) dir = -1; p += dir; pts.push(cell(k, p)); } const w = walk(l.from, l.roll); (w || []).slice(1).forEach(r => pts.push(cell(k, r))); }
+  hop = { s: l.s, k: l.k, pts, at: Date.now() };
+}
+function hopPlay(gp, H, end) {
+  const n = H.pts.length - 1, dur = n * HOP, el = Date.now() - H.at; if (n < 1 || el >= dur || !gp.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const P = H.pts.map((p, i) => i === n ? end : p), kf = []; P.forEach((p, i) => { if (i) { const a = P[i - 1]; kf.push({ transform: `translate(${(a[0] + p[0]) / 2}px, ${(a[1] + p[1]) / 2 - .35}px) scale(1.25)`, offset: (i - .5) / n }); } kf.push({ transform: `translate(${p[0]}px, ${p[1]}px)`, offset: i / n }); });
+  try { const a = gp.animate(kf, { duration: dur, easing: 'linear' }); a.currentTime = el; } catch {}
 }
 function center(V, h) {
   const g = V.g, box = h.mk('div', 'pgc'); if (!g.ph) return box;
@@ -218,7 +234,7 @@ function events(V, h) {
   const g = V.g, key = V.gid + ':' + g.seq; if (seen === null || !seen.startsWith(V.gid + ':')) { seen = key; return; } if (seen === key) return; seen = key;
   const l = g.last; if (!l) return;
   if (l.k == null) { rollAt = Date.now(); h.sfx?.('dice'); return; }
-  h.sfx?.('hop', l.from < 0 ? 1 : l.roll); if (l.fly) setTimeout(() => h.sfx?.('fly'), Math.min(l.roll, 8) * 110); else if (l.jump) setTimeout(() => h.sfx?.('jump'), Math.min(l.roll, 8) * 110);
+  h.sfx?.('hop', l.from < 0 ? 1 : l.roll); if (l.fly) setTimeout(() => h.sfx?.('fly'), Math.min(l.roll, 8) * 160); else if (l.jump) setTimeout(() => h.sfx?.('jump'), Math.min(l.roll, 8) * 160);
 }
 function dieShow(n, size) {
   const left = 650 - (Date.now() - rollAt); if (left <= 0) return dice(n, size);

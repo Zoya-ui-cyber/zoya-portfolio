@@ -864,3 +864,7 @@ body.party #showBtn{display:none}
 .kwolf .ktools{gap:10px}
 @media(max-width:560px){.kwolf .kf .seat.wok .pgst{display:none}}
 .kwolf .kf:not(.night) .seat .av::before{border-color:#B99560}
+
+.kpill.kfade{animation:kpfade .4s ease forwards}
+@keyframes kpfade{to{opacity:0;visibility:hidden}}
+@media (prefers-reduced-motion:reduce){.kpill.kfade{animation-duration:.01s}}

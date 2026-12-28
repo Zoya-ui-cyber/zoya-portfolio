@@ -662,10 +662,11 @@ function leftBox() {
   });
   return w;
 }
+let pillNote = null, pillAt = 0;
 function centerBox(ref, G) {
   const box = mk('div', 'kcenter'), seated = V.seats.filter(Boolean).length, nm = s => V.seats[s]?.name || '', out = [box];
   const idle = V.phase === 'seat' || V.phase === 'over' || V.phase === 'match';
-  if (V.note) { if (idle) box.append(mk('p', 'knote', V.note)); else if (!isP()) out.push(mk('p', 'kpill', V.note)); }   // 派对游戏开局后桌心自己会说现在在干什么
+  if (V.note) { if (idle) box.append(mk('p', 'knote', V.note)); else if (!isP()) { if (V.note !== pillNote) { pillNote = V.note; pillAt = Date.now(); } const age = Date.now() - pillAt; if (V.mode !== 'rummy') out.push(mk('p', 'kpill', V.note)); else if (age < 4400) { const p = mk('p', 'kpill kfade', V.note); p.style.animationDelay = Math.max(0, 4000 - age) + 'ms'; out.push(p); } } }   /* 以色列麻将：「某某出了几张」4 秒后淡出，不挡桌面 */   // 派对游戏开局后桌心自己会说现在在干什么
   if (V.trib && (V.phase === 'tribute' || V.phase === 'return')) {
     const l = mk('div', 'ktrib');
     V.trib.give.forEach(e => { const r = mk('div', 'tr'); r.append(`${nm(e.from)} 进贡`); if (e.card >= 0) r.append(CARDS.face(e.card, V.cfg.lv)); else r.append(mk('span', 'wait', '选牌中')); l.append(r); });
@@ -1046,7 +1047,7 @@ const SFX = {
   deal: t => hiss(t, .045, 3600 + Math.random() * 1600, 1.6, .11),                          // 发一张
   riffle: (t, span = .42) => { for (let i = 0; i < 24; i++) hiss(t + i * span / 24 + Math.random() * .008, .022, 2400 + Math.random() * 1800, 1.5, .07 + Math.random() * .06); },
   dice: t => { for (let i = 0; i < 7; i++) { const u = t + i * .07 + Math.random() * .02; knock(u, 480 + Math.random() * 420, .03, .12); hiss(u, .025, 3000, 1.5, .08); } knock(t + .56, 250, .09, .26); hiss(t + .56, .05, 1700, 1, .16); },   // 骰子在桌上滚几下再停住
-  hop: (t, n = 1) => { for (let i = 0; i < Math.min(n, 8); i++) knock(t + i * .11, 620 + i * 30, .045, .14); },   // 飞机一格一格走
+  hop: (t, n = 1) => { for (let i = 0; i < Math.min(n, 8); i++) knock(t + i * .16, 620 + i * 30, .045, .14); },   // 飞机一格一格走
   jump: t => { knock(t, 520, .05, .15); knock(t + .12, 820, .06, .15); },
   fly: t => { hiss(t, .75, 1900, .5, .15); tone(t, 320, .65, .05, 980); },   // 飞过去：呼的一声往上扬
   turn: t => { [[1047, 0], [1319, .09], [1568, .18]].forEach(([f, d]) => { tone(t + d, f, .22, .1); tone(t + d, f * 4, .06, .025); knock(t + d, f * .5, .03, .03); }); },   // 轮到你：木琴三连音，轻快不刺耳
