@@ -17,6 +17,11 @@ const nextConfig: NextConfig = {
         destination: "/kairos/index.html",
         permanent: false,
       },
+      {
+        source: "/squishy",
+        destination: "/squishy/index.html",
+        permanent: false,
+      },
     ];
   },
   async headers() {
