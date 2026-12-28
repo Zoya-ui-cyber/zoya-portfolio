@@ -373,8 +373,11 @@ const Snd={on:true,ac:null,E:0,clay:0,bagE:0,wet:0,x:0,frac:0,q:0,qb:0,nt:0,sp:0
     if(!this.el){const n=4410,b=new Uint8Array(44+n),v=new DataView(b.buffer),w=(o,t)=>[...t].forEach((c,i)=>b[o+i]=c.charCodeAt(0));w(0,'RIFF');v.setUint32(4,36+n,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8820,true);v.setUint32(28,8820,true);v.setUint16(32,1,true);v.setUint16(34,8,true);w(36,'data');v.setUint32(40,n,true);b.fill(128,44);
       let t='';for(const x of b)t+=String.fromCharCode(x);const e=this.el=document.createElement('audio');e.setAttribute('playsinline','');e.loop=true;e.src='data:audio/wav;base64,'+btoa(t)}
     if(this.el.paused)this.el.play().catch(()=>{});
+    const T=performance.now();
+    // 上一次没叫醒的通道在 iPhone 上会一直卡着：下一次触碰直接换新的，而不是反复叫醒旧的
+    if(this.ac&&this.ac.state!=='running'&&T-(this.t0||0)>250)this.dead=true;
     if(this.ac&&this.dead){try{this.ac.close()}catch{}this.ac=null}
-    if(!this.ac){try{const A=new(window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});this.graph(A);this.dead=false;this.ct=-1;this.nt=0}catch{return}}
+    if(!this.ac){try{const A=new(window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});this.graph(A);this.dead=false;this.ct=-1;this.nt=0;this.t0=T;A.onstatechange=()=>{if(this.ac===A&&A.state==='running')muted()}}catch{return}}
     if(this.ac.state!=='running')this.ac.resume().catch(()=>{});
     const s=this.ac.createBufferSource();s.buffer=this.ac.createBuffer(1,1,22050);s.connect(this.ac.destination);s.start(0)},
   ready(){return!!this.ac&&this.ac.state==='running'&&!this.dead},
@@ -660,7 +663,8 @@ $('open').onclick=()=>{Snd.wake();menu($('menu').hidden)};
 $('mute').onclick=()=>{Snd.dead=!Snd.ready();Snd.wake();Snd.crack(7,.8,0);setTimeout(muted,400)};
 $('new').onclick=()=>next();$('mb').onclick=()=>bag||next(toy,true);$('mh').onclick=()=>bag&&next(toy,false);
 $('snd').onclick=()=>{Snd.on=!Snd.on;Snd.wake();if(Snd.on)Snd.crack(7,.8,0);setTimeout(muted,400);$('snd').textContent=Snd.on?'声音开':'声音关';$('snd').setAttribute('aria-pressed',Snd.on)};
-addEventListener('keydown',e=>{if(e.key==='Escape')menu(false)});for(const n of['touchend','pointerup','click','keydown'])addEventListener(n,()=>{if(!Snd.ready())Snd.wake();if(++ups>1)setTimeout(muted,350)},true);
+addEventListener('keydown',e=>{if(e.key==='Escape')menu(false)});// 触屏的 pointerup 早于 touchend、不算有效手势，在那时建通道反而会卡住，所以跳过
+for(const n of['touchend','pointerup','click','keydown'])addEventListener(n,e=>{if(n==='pointerup'&&e.pointerType==='touch')return;if(!Snd.ready())Snd.wake();if(n!=='click'&&++ups>2)setTimeout(muted,900)},true);
 marks();setTimeout(()=>{try{Snd.prep()}catch{}},300);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){Snd.el&&Snd.el.pause()}else if(Snd.ac)Snd.dead=Snd.ac.state!=='running'});
 
