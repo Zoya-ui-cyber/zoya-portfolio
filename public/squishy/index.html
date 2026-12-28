@@ -11,7 +11,7 @@
 <style>
 :root{color-scheme:light}
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;overflow:hidden;background:#f9f6f1;color:#4a2a22;font:16px/1.5 "PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#f7f6f4;color:#4a2a22;font:16px/1.5 "PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
 canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
 button{font:inherit;color:inherit;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}button:focus-visible,a:focus-visible{outline:3px solid #4a2a22;outline-offset:2px}
 #open{position:fixed;top:calc(14px + env(safe-area-inset-top));right:calc(14px + env(safe-area-inset-right));width:48px;height:48px;border-radius:50%;background:#fff;box-shadow:0 3px 10px #5a606a2e;display:grid;place-items:center;padding:0}
@@ -548,10 +548,12 @@ const FS=HEAD+`uniform sampler2D tA,tH,tW,tG,tL,tM,tR,tS;uniform float uBag,uT,u
 vec3 L=normalize(vec3(-.5,.62,.72));
 float H(vec2 u){return texture(tH,u).r;}
 float win(vec2 r,vec2 c,vec2 s,float b){vec2 d=abs(r-c)-s;return smoothstep(b,-b,max(d.x,d.y));}
-vec3 table(vec2 p){return mix(vec3(.978,.966,.946),vec3(.962,.963,.962),max(uToy,uMk))-.022*smoothstep(1.2,4.5,length((uv-vec2(.35,.75))*vec2(2.,4.)));}
+vec3 table(vec2 p){return mix(vec3(.967,.964,.957),vec3(.962,.963,.962),max(uToy,uMk))-.022*smoothstep(1.2,4.5,length((uv-vec2(.35,.75))*vec2(2.,4.)));}
 // 袋膜被手指拽着走：越靠近落点拉得越紧
 vec2 warp(vec2 p){vec2 o=p;for(int i=0;i<5;i++){vec2 d=p-uPr[i].xy;o+=d*uPr[i].z*(.20*exp(-dot(d,d)*.75)+.16*exp(-dot(d,d)*4.5))-uPd[i]*exp(-dot(d,d)*1.3);}return o;}
 float cr0;
+// 巧克力表面：手工抹过的缓缓起伏 + 细细的可可颗粒
+float tx(vec2 p){vec2 w=p+vec2(fb(p*1.7+7.),fb(p*1.7+3.))*.5;w=mat2(.88,.47,-.47,.88)*w;return ns(w*vec2(3.2,8.5))*.62+ns(w*vec2(5.,14.)+4.)*.20+ns(p*62.)*.014+ns(mat2(.8,.6,-.6,.8)*p*95.)*.012;}
 void main(){float uTp=max(uToy,uMk);if(uTp>.5)L=normalize(mix(vec3(-.42,.34,.84),vec3(-.22,.30,.93),uToy));vec2 s=.5/uV,U=uv,p=uC+(uv*2.-1.)*uV;float pit=0.;vec2 sl=vec2(0.);
  for(int i=0;i<5;i++){float z=uPz[i].z;if(z<.01)continue;vec2 d=p-uPz[i].xy;float q=dot(d,d),g=exp(-q/.075),w=exp(-q/.24);U+=d*z*(.13*g+.13*w)*s;pit+=z*(.72*g+.28*w);sl+=d*z*(g/.075*.72+w/.24*.28)*.10;}
  p=uC+(U*2.-1.)*uV;
@@ -559,8 +561,8 @@ void main(){float uTp=max(uToy,uMk);if(uTp>.5)L=normalize(mix(vec3(-.42,.34,.84)
  // 袋子轮廓
  vec2 pw=warp(p);vec2 bp=pw-vec2(0,.36);bp.x+=(ns(vec2(p.y*2.1,3.))-.5)*.03;bp.y+=(ns(vec2(p.x*2.3,8.))-.5)*.025;float zig=abs(fract(p.x*9.)-.5)*.035;float bag=mix(9.,sdB(bp,vec2(1.5,1.98+(p.y>0.?zig:0.)),.07),uBag);
  vec3 T=table(p);float pr=length(p);
- float sh=smoothstep(.34,-.12,sdB(bp-vec2(.09,-.12),vec2(1.44,1.86),.2))*uBag;T*=mix(vec3(1),mix(vec3(.86,.82,.77),vec3(.80,.82,.85),uTp),sh*.42);
- float sw=texture(tW,U+vec2(-.05,.065)*mix(1.,.62,uTp)*s).r;T*=mix(vec3(1),mix(vec3(.70,.64,.58),vec3(.60,.63,.68),uTp),smoothstep(.01,.30,sw)*.62);
+ float sh=smoothstep(.34,-.12,sdB(bp-vec2(.09,-.12),vec2(1.44,1.86),.2))*uBag;T*=mix(vec3(1),mix(vec3(.825,.82,.815),vec3(.80,.82,.85),uTp),sh*.42);
+ float sw=texture(tW,U+vec2(-.05,.065)*mix(1.,.62,uTp)*s).r;T*=mix(vec3(1),mix(vec3(.645,.635,.625),vec3(.60,.63,.68),uTp),smoothstep(.01,.30,sw)*.62);
  if(uBag>.5&&bag>.02){o=vec4(pow(T,vec3(1)),1);return;}
  vec3 col=T;float wide=texture(tW,U).r;
  vec4 g0=cub(tG,guv(p),128.),l0=cub(tM,guv(p),128.);float M=h.a*(1.-uToy),fE=h.a*uToy;
@@ -642,10 +644,10 @@ void main(){float uTp=max(uToy,uMk);if(uTp>.5)L=normalize(mix(vec3(-.42,.34,.84)
    float nh=max(0.,dot(N,normalize(L+vec3(0,0,1))));cc+=(pow(nh,14.)*.025+pow(nh,90.)*.16)*lit;
    vec2 q3=normalize(L.xy)*e*2.6;float up1=h.r-min(H(U+q3),H(U+q3*1.8)),up2=h.r-min(H(U-q3),H(U-q3*1.8));cc=mix(cc,vec3(1.),smoothstep(.022,.085,up1)*.7*lit);cc*=1.-smoothstep(.03,.12,up2)*.30;
   }else{
-  vec3 ch=mix(vec3(.245,.138,.108),vec3(.315,.182,.142),fb(rq*3.)*.8);ch*=.94+.12*ns(rq*150.);
+  vec3 ch=mix(vec3(.245,.138,.108),vec3(.315,.182,.142),fb(rq*3.)*.8);ch*=.95+.10*ns(rq*150.);float nh_=max(0.,dot(N,normalize(L+vec3(0,0,1))));vec2 tl=normalize(L.xy)*.014;float t0=tx(rq),tb=clamp((t0-tx(rq+tl))*5.4,-.42,.55);ch*=.94+.14*t0;
   
-  cc=ch*mix(vec3(.55,.47,.47),vec3(1.34,1.24,1.11),clamp(d*.8+.2,0.,1.)*mix(.45,1.,lit))*mix(.62,1.,ao);
-  float nh=max(0.,dot(N,normalize(L+vec3(0,0,1))));cc+=vec3(1.,.93,.86)*(pow(nh,14.)*.10+pow(nh,90.)*.22)*lit;
+  cc=ch*mix(vec3(.55,.47,.47),vec3(1.34,1.24,1.11),clamp(d*.8+.2,0.,1.)*mix(.45,1.,lit))*mix(.62,1.,ao);cc*=1.+tb*.60;cc+=vec3(.95,.70,.56)*smoothstep(.10,.50,tb)*(.05+.20*pow(nh_,5.))*lit;
+  float nh=max(0.,dot(N,normalize(L+vec3(0,0,1))));cc+=vec3(1.,.93,.86)*(pow(nh,14.)*.10+pow(nh,90.)*.22)*lit*clamp(1.+tb*1.8,.4,1.8);
   cc+=vec3(.55,.30,.2)*smoothstep(.95,.55,N.z)*.10;
   {vec2 q3=normalize(L.xy)*e*2.6;float up1=h.r-min(H(U+q3),H(U+q3*1.8)),up2=h.r-min(H(U-q3),H(U-q3*1.8));cc=mix(cc,vec3(.62,.41,.31),smoothstep(.022,.085,up1)*.62*lit);cc*=1.-smoothstep(.03,.12,up2)*.38;}
   float es=sqd(rq)+(fb(rq*5.5)-.5)*.075,vl=smoothstep(.078,.006,es);
@@ -675,8 +677,8 @@ void main(){float uTp=max(uToy,uMk);if(uTp>.5)L=normalize(mix(vec3(-.42,.34,.84)
  float bi=smoothstep(.006,-.006,bag)*uBag;
  float shd=dot(gw,vec2(-.6,.75));
  vec2 lu=(pw+gw*.012-vec2(0.,-1.285*uToy))*mix(.55,.64,uToy)+.5;vec4 lb=texture(tL,vec2(lu.x,1.-lu.y));col=mix(col,lb.rgb/max(lb.a,.01)*(1.-clamp(-shd*.6,0.,.35)),lb.a*bi);
- col=mix(col,mix(mix(vec3(.972,.964,.948),vec3(.93,.95,.96),uToy),vec3(.965,.962,.955),uMk),bi*(.30*flat_+fr*.34+seal*.10));col*=1.-bi*(seal*.10+.02);
- col=mix(col,col*mix(mix(vec3(.84,.815,.785),vec3(.66,.71,.76),uToy),mix(vec3(.84,.805,.775),vec3(.80,.81,.825),flat_),uMk),bi*clamp(-shd*1.3,0.,.62)*mix(.55,1.,flat_));
+ col=mix(col,mix(mix(vec3(.957,.956,.950),vec3(.93,.95,.96),uToy),vec3(.965,.962,.955),uMk),bi*(.30*flat_+fr*.34+seal*.10));col*=1.-bi*(seal*.10+.02);
+ col=mix(col,col*mix(mix(vec3(.775,.77,.765),vec3(.66,.71,.76),uToy),mix(vec3(.84,.805,.775),vec3(.80,.81,.825),flat_),uMk),bi*clamp(-shd*1.3,0.,.62)*mix(.55,1.,flat_));
  sp*=mix(smoothstep(1.1,.45,length(gW)),1.,smoothstep(.2,.7,cr0));sp*=smoothstep(.05,.17,wide+cr0*.05);col+=sp*mix(.26,.40,eg)*(1.-.70*uToy*eg-.68*uMk)*bi*vec3(1.,.99,.96);
  col*=1.-bi*smoothstep(.012,.0,abs(bag+.006))*.16;col+=bi*(smoothstep(.012,.0,abs(bag+.026))*.10+clamp(shd,0.,.4)*.22);
  if(uBag>.5)col=mix(T,col,bi);
