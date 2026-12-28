@@ -478,7 +478,7 @@ const Snd={on:true,level:1,snow:0,ac:null,E:0,clay:0,bagE:0,wet:0,x:0,frac:0,q:0
   tick(dt){if(!this.ac||this.ac.state!=='running'||this.dead){this.lost+=this.q;this.q=this.E=this.clay=this.bagE=this.wet=0;return}if(this.lost){this.q+=Math.max(7,this.lost);this.qb=.8;this.lost=0}this.frac=Math.min(1,broken/(EGG?110:TOTAL));const R=Math.random;
     if(this.on){
       this.snap();if(this.E>.02)this.many(7.5*this.E,dt,t=>this.shell(t,R()<.8?1:2,(.08+.38*R()**1.8)*Math.min(1,.35+this.E)*(1-.45*(this.dr||0))*(1-.85*late),0));const du=1-.55*(this.duck||0);
-      if(this.clay>.08)this.many((EGG?45:MILK?34:85)*(1-.6*late)*this.clay,dt,t=>this.one('clay',this.pClay[R()*40|0],t,du*(.25+R()*.55)*(1-.6*late)*Math.min(1,.12+this.clay),(.75+R()*.55)*(1-.25*late),this.x));
+      if(this.clay>.08)this.many((EGG?45:MILK?0:85)*(1-.6*late)*this.clay,dt,t=>this.one('clay',this.pClay[R()*40|0],t,du*(.25+R()*.55)*(1-.6*late)*Math.min(1,.12+this.clay),(.75+R()*.55)*(1-.25*late),this.x));
       if(MILK){}
       else if(fill&&this.wet>.08)this.many(9*this.wet,dt,t=>this.one('wet',this.pWet[R()*16|0],t,.12+R()*.3*this.wet,.7+R()*.7,this.x));
       // 盐粒和团子互相碾：踩雪声，揉得越匀越明显
