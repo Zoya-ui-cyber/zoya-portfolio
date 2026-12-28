@@ -400,7 +400,7 @@ function shell(dt,live){
 
 /* ───────── 声音：四层 ─────────
    1 脆壳：真实录音切片（最响，素材署名见右上角菜单，授权要求保留）  2 纸粘土软芯的“宣宣”声  3 薄荷液黏糊声  4 袋子沙沙声（最轻） */
-const Snd={on:true,level:1,snow:0,ac:null,E:0,clay:0,bagE:0,wet:0,x:0,frac:0,q:0,qb:0,nt:0,sp:0,lost:0,mix:{shell:1.7,clay:.32,wet:.24,bag:.40,lift:.34,snow:.24,squirt:.80},now(){return this.ac.currentTime},
+const Snd={on:true,level:1,snow:0,ac:null,E:0,clay:0,bagE:0,wet:0,x:0,frac:0,q:0,qb:0,nt:0,sp:0,lost:0,mix:{shell:1.7,clay:.32,wet:.24,bag:.40,lift:.34,snow:.24,squirt:.80,goo:.19},now(){return this.ac.currentTime},
   make(A,n,ms,fn){const sr=A.sampleRate,out=[];for(let g=0;g<n;g++){const L=sr*ms/1000|0,b=A.createBuffer(1,L,sr),d=b.getChannelData(0);fn(d,sr,g/n);let p=0;for(let i=0;i<L;i++)p=Math.max(p,Math.abs(d[i]));for(let i=0;i<L;i++)d[i]/=p||1;out.push(b)}return out},
   pools(A){const R=Math.random;
     // 脆壳：真实录音切片，三档：0 大裂 / 1 中裂 / 2 小碎响
@@ -421,6 +421,11 @@ const Snd={on:true,level:1,snow:0,ac:null,E:0,clay:0,bagE:0,wet:0,x:0,frac:0,q:0
         const g=1-Math.exp(-u/.018),c1=2*Math.sin(Math.PI*Math.min(.24,(420+f1*g*Math.exp(-u*2.6))/sr)),c2=2*Math.sin(Math.PI*Math.min(.24,(900+f2*g*Math.exp(-u*1.9))/sr));
         l1+=c1*b1;b1+=c1*(w-l1-.55*b1);l2+=c2*b2;b2+=c2*(w-l2-.75*b2);const e=(u>0?(1-Math.exp(-u/.007))*Math.exp(-Math.pow(u/D,1.5)*1.6):0)*am;
         const p=t<.05?Math.sin(6.2832*(70*t+1.05*(1-Math.exp(-t/.011))))*Math.exp(-t/.013)*Math.min(1,t/.0012):0,q=t<.03?w*Math.exp(-t/.005):0;hp=.0;d[i]=(b1*1.0+b2*.42)*e+p*.85+q*.28}for(let i=0;i<300;i++)d[d.length-1-i]*=i/300});
+    // 厚泥被挤开：闷的气声一黏一放，没有音调、没有泡泡
+    this.pGoo=this.make(A,18,260,(d,sr)=>{const D=(.13+R()*.10)*sr,f0=400+R()*210,f1=f0*(1.25+R()*.7),peak=.25+R()*.4;let a1=0,b1=0,a2=0,b2=0,st=0,nx=0,am=0,tg=1,hp=0,lp=0;
+      for(let i=0;i<d.length;i++){const u=i/D,w=R()*2-1;if(i>nx){tg=R()<.35?.10+R()*.2:.55+R()*.45;nx=i+(.007+R()*.017)*sr}am+=(tg-am)*(1-Math.exp(-1/(.0032*sr)));
+        hp+=(a1-hp)*.012;const f=f0+(f1-f0)*Math.sin(Math.PI*Math.min(1,u)),c=2*Math.sin(Math.PI*f/sr),c2=2*Math.sin(Math.PI*f*2.3/sr);a1+=c*b1;b1+=c*(w-a1-1.0*b1);a2+=c2*b2;b2+=c2*(w-a2-1.2*b2);
+        const e=u<peak?Math.sin(1.5708*u/peak):Math.exp(-(u-peak)*3.4);lp+=((a1-hp)+b2*.10-lp)*.14;d[i]=lp*e*(.22+.78*am)*Math.min(1,(d.length-i)/(.02*sr))}});
     this.pWet=this.make(A,16,90,(d,sr)=>{const f=240+R()*420,k=1.4+R()*1.2,t=.018*sr;let ph=0;for(let i=0;i<d.length;i++){ph+=f*(1+k*i/d.length)*6.2832/sr;d[i]=Math.sin(ph)*Math.min(1,i/(.003*sr))*Math.exp(-i/t)}});},
   graph(A){this.ac=A;const R=Math.random;if(!this.cut)this.pools(A);
     const c=A.createDynamicsCompressor();c.threshold.value=-4;c.ratio.value=3;c.attack.value=.003;c.release.value=.08;const o=A.createGain();o.gain.value=.95*this.level;this.master=o;c.connect(o);o.connect(A.destination);
@@ -460,23 +465,24 @@ const Snd={on:true,level:1,snow:0,ac:null,E:0,clay:0,bagE:0,wet:0,x:0,frac:0,q:0
       this.shell(t,0,1,v);this.shell(t+.012+R()*.02,0,.55+R()*.3,v);let q=t+.035;const m=3+Math.min(3,n/6|0);for(let k=0;k<m;k++){q+=.018+R()*.045;this.shell(q,R()<.25?0:1,(.75-.09*k)*(.8+R()*.4),v)}this.nt=t+.13+R()*.05}
     else{const c=n>=2?(R()<.45+b*.3?0:1):(R()<.22+b*.25?0:1);this.shell(t,c,((c?.72:.66)+.25*b)*(1-.66*(this.dr||0))*(1-.45*late),v);if(R()<.65-.5*(this.dr||0))this.shell(t+.012+R()*.05,1,.25+R()*.35,v);if(R()<.3)this.shell(t+.05+R()*.08,2,.2+R()*.2,v);this.nt=t+.06+R()*.09+.20*(this.dr||0)}
     this.duck=1},
-  lift(d,x){if(!this.ready()||!this.on||d<.07)return;const R=Math.random;let i;do i=R()*14|0;while(i===this.ll);this.ll=i;this.x=x;this.one('lift',this.pLift[i],this.now()+.015,Math.min(1,.22+d*1.0)*(.85+R()*.3),1.18-d*.35+(R()-.5)*.16,x)},
+  lift(d,x){if(!this.ready()||!this.on||d<.07)return;const R=Math.random;let i;do i=R()*14|0;while(i===this.ll);this.ll=i;this.x=x;this.one('lift',this.pLift[i],this.now()+.015,Math.min(1,.22+d*1.0)*(.85+R()*.3),(1.18-d*.35+(R()-.5)*.16)*(MILK?.84:1),x)},
   // 爆浆“噗嗤”：先是闷闷一声破开，紧接着带气的液体从缝里挤喷出来
   squirt(g,x){if(!this.ready()||!this.on)return;const t=this.now()+.008,R=Math.random;let i;do i=R()*10|0;while(i===this.lq);this.lq=i;const big=g>.8;this.one('squirt',this.pSquirt[i],t,g*(.9+R()*.2),(big?.86:1.08)+R()*.16,x);if(big)this.one('squirt',this.pSquirt[(i+3)%10],t+.15+R()*.05,.42,1.12+R()*.15,x)},
   // 底壳：隔着粘土，闷、低、短
   under(n,x){if(!this.ready()||!this.on)return;this.x=x;const A=this.ac,t=this.now()+.01,R=Math.random;for(let k=0;k<Math.min(3,1+(n>2)+(R()<.4));k++){const s=A.createBufferSource(),l=A.createBiquadFilter(),g=A.createGain();s.buffer=this.draw(k?1:0);s.playbackRate.value=.62+R()*.16;l.type='lowpass';l.frequency.value=1500+R()*900;l.Q.value=.6;g.gain.value=(k?.45:.85)*(1-.35*late);s.connect(l);l.connect(g);g.connect(this.bus.shell);s.start(t+k*(.03+R()*.05))}},
   ping(x){if(this.ready()&&this.on)this.shell(this.now(),2,.05+Math.random()*.08,.8)},
-  feed(c,d,v,x){if(EGG)this.snow=Math.max(this.snow,c>.2||d>.12?Math.min(1,(c*.30+d*.55)*(bag?1:.6))*grit:0);this.sp=Math.max(this.sp*.94,Math.min(1,c*.16+d*.4));this.clay=Math.max(this.clay,c>.2||d>.15?Math.min(1,c*.42+d*.34):0);this.bagE=Math.max(this.bagE,d>.35?Math.min(1,d*.25)*(1-.6*late):0);this.wet=Math.max(this.wet,Math.min(1,v*.8));this.dr=Math.max(this.dr*.94||0,Math.min(1,d*1.8));if(d>.12){this.x=x;this.E=Math.min(1,this.E+d*.0045*Math.min(1,this.frac*2.2))}},
+  feed(c,d,v,x){if(EGG)this.snow=Math.max(this.snow,c>.2||d>.12?Math.min(1,(c*.30+d*.55)*(bag?1:.6))*grit:0);this.sp=Math.max(this.sp*.94,Math.min(1,c*.16+d*.4));this.clay=Math.max(this.clay,c>.2||d>.15?Math.min(1,c*.42+d*.34):0);this.bagE=Math.max(this.bagE,d>.35?Math.min(1,d*.25)*(1-.6*late):0);this.wet=Math.max(this.wet,Math.min(1,v*.8));if(MILK)this.goo=Math.max(this.goo||0,Math.min(1,v*.75+c*.22));this.dr=Math.max(this.dr*.94||0,Math.min(1,d*1.8));if(d>.12){this.x=x;this.E=Math.min(1,this.E+d*.0045*Math.min(1,this.frac*2.2))}},
   many(rate,dt,f){let k=rate*dt;while(k>0){if(Math.random()<k)f(this.now()+Math.random()*dt);k--}},
   tick(dt){if(!this.ac||this.ac.state!=='running'||this.dead){this.lost+=this.q;this.q=this.E=this.clay=this.bagE=this.wet=0;return}if(this.lost){this.q+=Math.max(7,this.lost);this.qb=.8;this.lost=0}this.frac=Math.min(1,broken/(EGG?110:TOTAL));const R=Math.random;
     if(this.on){
       this.snap();if(this.E>.02)this.many(7.5*this.E,dt,t=>this.shell(t,R()<.8?1:2,(.08+.38*R()**1.8)*Math.min(1,.35+this.E)*(1-.45*(this.dr||0))*(1-.85*late),0));const du=1-.55*(this.duck||0);
-      if(this.clay>.08)this.many((EGG?45:85)*(1-.6*late)*this.clay,dt,t=>this.one('clay',this.pClay[R()*40|0],t,du*(.25+R()*.55)*(1-.6*late)*Math.min(1,.12+this.clay),(.75+R()*.55)*(1-.25*late),this.x));
-      if(fill&&this.wet>.08)this.many(9*this.wet,dt,t=>this.one('wet',this.pWet[R()*16|0],t,.12+R()*.3*this.wet,.7+R()*.7,this.x));
+      if(this.clay>.08)this.many((EGG?45:85)*(1-.6*late)*this.clay,dt,t=>this.one('clay',this.pClay[R()*40|0],t,du*(.25+R()*.55)*(1-.6*late)*Math.min(1,.12+this.clay),(.75+R()*.55)*(1-.25*late)*(MILK?.76:1),this.x));
+      if(MILK){if(this.goo>.07)this.many(8.5*Math.min(1,.25+this.goo),dt,t=>{let i;do i=R()*18|0;while(i===this.lg);this.lg=i;this.one('goo',this.pGoo[i],t,(.35+R()*.65)*Math.min(1,.2+this.goo),.74+R()*.36,this.x)})}
+      else if(fill&&this.wet>.08)this.many(9*this.wet,dt,t=>this.one('wet',this.pWet[R()*16|0],t,.12+R()*.3*this.wet,.7+R()*.7,this.x));
       // 盐粒和团子互相碾：踩雪声，揉得越匀越明显
       if(EGG&&this.snow>.07)this.many(15*Math.min(1,.35+this.snow),dt,t=>{let i;do i=R()*this.pSnow.length|0;while(i===this.ls);this.ls=i;this.one('snow',this.pSnow[i],t,(.25+R()*.75)*Math.min(1,this.snow*1.25),.68+R()*.30,this.x)});
       if(bag&&this.bagE>.05)this.many(70*this.bagE,dt,t=>this.one('bag',this.pBag[R()*24|0],t,(.2+R()**3*.8)*(1-.45*late),.5+R()*.45,this.x))}
-    this.duck=(this.duck||0)*Math.exp(-dt/.045);this.E*=Math.exp(-dt/.055);if(this.E<.01)this.E=0;this.clay*=Math.exp(-dt/.045);this.bagE*=Math.exp(-dt/.05);this.wet*=Math.exp(-dt/.05);this.snow*=Math.exp(-dt/.05)}
+    this.duck=(this.duck||0)*Math.exp(-dt/.045);this.E*=Math.exp(-dt/.055);if(this.E<.01)this.E=0;this.clay*=Math.exp(-dt/.045);this.bagE*=Math.exp(-dt/.05);this.wet*=Math.exp(-dt/.05);this.goo=(this.goo||0)*Math.exp(-dt/.07);this.snow*=Math.exp(-dt/.05)}
 };
 
 /* ───────── 渲染 ───────── */
