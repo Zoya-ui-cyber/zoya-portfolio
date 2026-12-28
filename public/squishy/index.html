@@ -11,7 +11,7 @@
 <style>
 :root{color-scheme:light}
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;overflow:hidden;background:#f6f6f5;color:#4a2a22;font:16px/1.5 "PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#f9f6f1;color:#4a2a22;font:16px/1.5 "PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
 canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
 button{font:inherit;color:inherit;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}button:focus-visible,a:focus-visible{outline:3px solid #4a2a22;outline-offset:2px}
 #open{position:fixed;top:calc(14px + env(safe-area-inset-top));right:calc(14px + env(safe-area-inset-right));width:48px;height:48px;border-radius:50%;background:#fff;box-shadow:0 3px 10px #5a606a2e;display:grid;place-items:center;padding:0}
@@ -548,7 +548,7 @@ const FS=HEAD+`uniform sampler2D tA,tH,tW,tG,tL,tM,tR,tS;uniform float uBag,uT,u
 vec3 L=normalize(vec3(-.5,.62,.72));
 float H(vec2 u){return texture(tH,u).r;}
 float win(vec2 r,vec2 c,vec2 s,float b){vec2 d=abs(r-c)-s;return smoothstep(b,-b,max(d.x,d.y));}
-vec3 table(vec2 p){return vec3(.962,.963,.962)-.022*smoothstep(1.2,4.5,length((uv-vec2(.35,.75))*vec2(2.,4.)));}
+vec3 table(vec2 p){return mix(vec3(.978,.966,.946),vec3(.962,.963,.962),max(uToy,uMk))-.022*smoothstep(1.2,4.5,length((uv-vec2(.35,.75))*vec2(2.,4.)));}
 // 袋膜被手指拽着走：越靠近落点拉得越紧
 vec2 warp(vec2 p){vec2 o=p;for(int i=0;i<5;i++){vec2 d=p-uPr[i].xy;o+=d*uPr[i].z*(.20*exp(-dot(d,d)*.75)+.16*exp(-dot(d,d)*4.5))-uPd[i]*exp(-dot(d,d)*1.3);}return o;}
 float cr0;
@@ -559,8 +559,8 @@ void main(){float uTp=max(uToy,uMk);if(uTp>.5)L=normalize(mix(vec3(-.42,.34,.84)
  // 袋子轮廓
  vec2 pw=warp(p);vec2 bp=pw-vec2(0,.36);bp.x+=(ns(vec2(p.y*2.1,3.))-.5)*.03;bp.y+=(ns(vec2(p.x*2.3,8.))-.5)*.025;float zig=abs(fract(p.x*9.)-.5)*.035;float bag=mix(9.,sdB(bp,vec2(1.5,1.98+(p.y>0.?zig:0.)),.07),uBag);
  vec3 T=table(p);float pr=length(p);
- float sh=smoothstep(.34,-.12,sdB(bp-vec2(.09,-.12),vec2(1.44,1.86),.2))*uBag;T*=mix(vec3(1),vec3(.80,.82,.85),sh*.42);
- float sw=texture(tW,U+vec2(-.05,.065)*mix(1.,.62,uTp)*s).r;T*=mix(vec3(1),vec3(.60,.63,.68),smoothstep(.01,.30,sw)*.62);
+ float sh=smoothstep(.34,-.12,sdB(bp-vec2(.09,-.12),vec2(1.44,1.86),.2))*uBag;T*=mix(vec3(1),mix(vec3(.86,.82,.77),vec3(.80,.82,.85),uTp),sh*.42);
+ float sw=texture(tW,U+vec2(-.05,.065)*mix(1.,.62,uTp)*s).r;T*=mix(vec3(1),mix(vec3(.70,.64,.58),vec3(.60,.63,.68),uTp),smoothstep(.01,.30,sw)*.62);
  if(uBag>.5&&bag>.02){o=vec4(pow(T,vec3(1)),1);return;}
  vec3 col=T;float wide=texture(tW,U).r;
  vec4 g0=cub(tG,guv(p),128.),l0=cub(tM,guv(p),128.);float M=h.a*(1.-uToy),fE=h.a*uToy;
@@ -569,7 +569,7 @@ void main(){float uTp=max(uToy,uMk);if(uTp>.5)L=normalize(mix(vec3(-.42,.34,.84)
  float pb=0.;if(uLiq<.5){vec4 S=texture(tS,U);pb=smoothstep(.35,.75,S.a);}float inF=max(max(max(puck,liq*mix(.80,1.,th)),m),pb);
  // 袋壁上挂住的残膜和拉丝
  float web=inF>.995?0.:pow(1.-abs(2.*fb(p*3.6+g0.yz*1.5)-1.),7.);float film=(1.-inF)*uLiq*smoothstep(.0,-.06,sdB(p-vec2(0.,.16),vec2(1.455,1.64),.32));
- col=mix(col,mix(vec3(.835,.965,.945),vec3(1.,.990,.975),uMk),film*(mix(.72,.90,uMk)+mix(.2,.1,uMk)*web)*(1.-.85*uMk*(1.-smoothstep(.0,.40,uLate))*smoothstep(-.12,-.24,sqd(p))));
+ col=mix(col,mix(mix(vec3(.935,.975,.950),vec3(.835,.965,.945),uToy),vec3(1.,.990,.975),uMk),film*(mix(.72,.90,uMk)+mix(.2,.1,uMk)*web)*(1.-.85*uMk*(1.-smoothstep(.0,.40,uLate))*smoothstep(-.12,-.24,sqd(p))));
  float puckIn=max(puck,m)*inF;
  if(inF>0.){
   vec3 N=normalize(vec3(-(H(U+vec2(e.x,0))-H(U-vec2(e.x,0)))/(2.*ew.x),-(H(U+vec2(0,e.y))-H(U-vec2(0,e.y)))/(2.*ew.y),1.));
@@ -609,18 +609,18 @@ void main(){float uTp=max(uToy,uMk);if(uTp>.5)L=normalize(mix(vec3(-.42,.34,.84)
   // 裸手：里面夹着一层薄荷芯
   float core=uLiq>.5?0.:smoothstep(.42,.62,fb(q*2.6+1.))*smoothstep(.02,.2,sqd(q))*smoothstep(.10,.42,oz);mint=mix(core*.62,mint,uLiq);
   cream=vec3(.975,.98,.965);
-  vec3 mc=mix(vec3(.89,.98,.965),vec3(.70,.925,.895),th);// 薄处透白，厚处深青
+  vec3 mc=mix(vec3(.980,.990,.972),vec3(.838,.948,.910),th);// 薄处透白，厚处深青
   float sw1=fb(q*vec2(3.1,3.1)+vec2(fb(q*2.3)*2.6,fb(q*2.1+5.)*2.6));
-  mc=mix(mc,vec3(.95,.995,.985),smoothstep(.12,.0,abs(sw1-.5))*.7*stir*(1.-.4*th));mc=mix(mc,vec3(.58,.875,.85),smoothstep(.60,.78,sw1)*.5*th*stir);
-  cream=mix(cream,uLiq>.5?mc:vec3(.58,.88,.86),mint);
+  mc=mix(mc,vec3(.995,.997,.982),smoothstep(.12,.0,abs(sw1-.5))*.7*stir*(1.-.4*th));mc=mix(mc,vec3(.775,.918,.872),smoothstep(.60,.78,sw1)*.5*th*stir);
+  cream=mix(cream,uLiq>.5?mix(mc,vec3(.74,.965,.89),fm*.9):vec3(.58,.88,.86),mint);
   float w2=clamp(dot(N2,L)*.6+.4,0.,1.);
-  cr=cream*mix(vec3(.70,.79,.82)*mix(vec3(1),cream,.35),vec3(1.12,1.09,1.03),mix(wr,w2,.55)*mix(mix(.62,.86,clamp(l0.y*1.7,0.,1.)),1.,lit));
-  cr*=mix(mix(mix(vec3(.66,.78,.79),cream,.35),vec3(.88,.955,.945),clamp(l0.y*1.7,0.,1.)),vec3(1),ao);
-  cr+=pow(max(0.,dot(N,normalize(L+vec3(0,0,1)))),38.)*(.12+.30*liq*uLiq);
-  cr*=mix(vec3(1),vec3(.875,.955,.94),clamp(l0.y*1.9,0.,1.)*uLiq);
+  cr=cream*mix(vec3(.845,.835,.815)*mix(vec3(1),cream,.35),vec3(1.075,1.05,1.0),mix(wr,w2,.55)*mix(mix(.62,.86,clamp(l0.y*1.7,0.,1.)),1.,lit));
+  cr*=mix(mix(mix(vec3(.815,.825,.80),cream,.35),vec3(.950,.965,.950),clamp(l0.y*1.7,0.,1.)),vec3(1),ao);
+  cr+=pow(max(0.,dot(N,normalize(L+vec3(0,0,1)))),38.)*(.12+.30*liq*uLiq);cr=mix(cr,max(cr,vec3(.72,.90,.83)),fm*.75*uLiq);
+  cr*=mix(vec3(1),vec3(.965,.980,.970),clamp(l0.y*1.9,0.,1.)*uLiq);
   }
-  {float gapS=smoothstep(.0,.9,texture(tH,U+vec2(-.011,.014)*s).g)*(1.-m);cr*=mix(vec3(1),mix(vec3(.70,.74,.78),vec3(.84,.795,.755),uMk),gapS*.45);}
-  vec3 sb=uMk>.5?vec3(.988,.965,.920)*mix(vec3(.775,.725,.68),vec3(1.02,1.015,1.),clamp(d*.8+.2,0.,1.)*mix(.55,1.,lit)):uToy>.5?vec3(.80,.885,.86)*mix(vec3(.66,.74,.78),vec3(1.10,1.09,1.06),clamp(d*.8+.2,0.,1.)*mix(.6,1.,lit)):mix(vec3(.245,.138,.108),vec3(.315,.182,.142),fb(q*3.)*.8)*mix(vec3(.50,.47,.56),vec3(1.32,1.24,1.14),clamp(d*.8+.2,0.,1.)*mix(.45,1.,lit));cr=mix(cr,sb*mix(.62,1.,ao),side);
+  {float gapS=smoothstep(.0,.9,texture(tH,U+vec2(-.011,.014)*s).g)*(1.-m);cr*=mix(vec3(1),mix(mix(vec3(.80,.79,.75),vec3(.70,.74,.78),uToy),vec3(.84,.795,.755),uMk),gapS*.45);}
+  vec3 sb=uMk>.5?vec3(.988,.965,.920)*mix(vec3(.775,.725,.68),vec3(1.02,1.015,1.),clamp(d*.8+.2,0.,1.)*mix(.55,1.,lit)):uToy>.5?vec3(.80,.885,.86)*mix(vec3(.66,.74,.78),vec3(1.10,1.09,1.06),clamp(d*.8+.2,0.,1.)*mix(.6,1.,lit)):mix(vec3(.245,.138,.108),vec3(.315,.182,.142),fb(q*3.)*.8)*mix(vec3(.55,.47,.47),vec3(1.34,1.24,1.11),clamp(d*.8+.2,0.,1.)*mix(.45,1.,lit));cr=mix(cr,sb*mix(.62,1.,ao),side);
   }
   // 巧克力
   vec3 cc=vec3(0.);if(m>.004){
@@ -644,21 +644,21 @@ void main(){float uTp=max(uToy,uMk);if(uTp>.5)L=normalize(mix(vec3(-.42,.34,.84)
   }else{
   vec3 ch=mix(vec3(.245,.138,.108),vec3(.315,.182,.142),fb(rq*3.)*.8);ch*=.94+.12*ns(rq*150.);
   
-  cc=ch*mix(vec3(.50,.47,.56),vec3(1.32,1.24,1.14),clamp(d*.8+.2,0.,1.)*mix(.45,1.,lit))*mix(.62,1.,ao);
+  cc=ch*mix(vec3(.55,.47,.47),vec3(1.34,1.24,1.11),clamp(d*.8+.2,0.,1.)*mix(.45,1.,lit))*mix(.62,1.,ao);
   float nh=max(0.,dot(N,normalize(L+vec3(0,0,1))));cc+=vec3(1.,.93,.86)*(pow(nh,14.)*.10+pow(nh,90.)*.22)*lit;
   cc+=vec3(.55,.30,.2)*smoothstep(.95,.55,N.z)*.10;
   {vec2 q3=normalize(L.xy)*e*2.6;float up1=h.r-min(H(U+q3),H(U+q3*1.8)),up2=h.r-min(H(U-q3),H(U-q3*1.8));cc=mix(cc,vec3(.62,.41,.31),smoothstep(.022,.085,up1)*.62*lit);cc*=1.-smoothstep(.03,.12,up2)*.38;}
   float es=sqd(rq)+(fb(rq*5.5)-.5)*.075,vl=smoothstep(.078,.006,es);
   cc*=mix(1.,.80,smoothstep(.16,.0,sqd(rq))*(1.-uLiq*.6));cc+=vec3(.62,.36,.26)*smoothstep(.13,.03,sqd(rq))*clamp(dot(N2,L)-.35,0.,1.)*.22;
-  cc=mix(cc,vec3(.70,.92,.89)*mix(vec3(.70,.79,.82),vec3(1.12,1.09,1.03),wr*.75+.12)*mix(.86,1.,lit),vl*.97*uLiq);
+  cc=mix(cc,vec3(.900,.985,.948)*mix(vec3(.92,.93,.91),vec3(1.09,1.07,1.04),wr*.75+.12)*mix(.86,1.,lit),vl*.97*uLiq);
   }
   }
-  float vm=m*(1.-m)*4.*fm*uLiq;col=mix(col,mix(cr,cc,m)*mix(vec3(1),vec3(.95,1.05,1.03),clamp(vm*3.,0.,1.)*(1.-uMk)),inF);
+  float vm=m*(1.-m)*4.*fm*uLiq;col=mix(col,mix(cr,cc,m)*mix(vec3(1),mix(vec3(1.01,1.03,1.0),vec3(.95,1.05,1.03),uToy),clamp(vm*3.,0.,1.)*(1.-uMk)),inF);
  }
  // 坑里的明暗
  {vec2 gp=guv(p),h2=vec2(2.2/128.,0.);float t0=l0.w;vec2 gt=vec2(texture(tM,gp+h2.xy).w-texture(tM,gp-h2.xy).w,texture(tM,gp+h2.yx).w-texture(tM,gp-h2.yx).w)/.12;
   float k=puckIn;pit+=k*(1.-t0)*1.35;sl+=k*gt*.55;}
- float wall=dot(sl,normalize(L.xy));{float D1=clamp(l0.y*1.6,0.,1.);vec3 dk=uMk>.5?mix(vec3(.94,.915,.89),vec3(.88,.835,.79),m):uToy>.5?mix(vec3(.86,.80,.78),vec3(.72,.76,.79),m):mix(mix(vec3(.80,.90,.90),vec3(.90,.965,.955),D1),vec3(.58),m);col*=mix(vec3(1),dk,clamp(pit*.9,0.,1.));float wd=1.-clamp(wall*mix(mix(.26,.14,D1),.42,m),-.24,.30);col*=uMk>.5?pow(vec3(wd),vec3(.42,.53,.66)):vec3(wd);}
+ float wall=dot(sl,normalize(L.xy));{float D1=clamp(l0.y*1.6,0.,1.);vec3 dk=uMk>.5?mix(vec3(.94,.915,.89),vec3(.88,.835,.79),m):uToy>.5?mix(vec3(.86,.80,.78),vec3(.72,.76,.79),m):mix(mix(vec3(.86,.90,.86),vec3(.935,.965,.935),D1),vec3(.58),m);col*=mix(vec3(1),dk,clamp(pit*.9,0.,1.));float wd=1.-clamp(wall*mix(mix(.26,.14,D1),.42,m),-.24,.30);col*=uMk>.5?pow(vec3(wd),vec3(.42,.53,.66)):vec3(wd);}
  // 透明袋
  float seal=smoothstep(.02,.0,abs(p.y-1.93))+smoothstep(.012,.0,abs(p.y-1.86))*.6;
  float flat_=1.-inF;float eg=max(inF,0.);
@@ -675,8 +675,8 @@ void main(){float uTp=max(uToy,uMk);if(uTp>.5)L=normalize(mix(vec3(-.42,.34,.84)
  float bi=smoothstep(.006,-.006,bag)*uBag;
  float shd=dot(gw,vec2(-.6,.75));
  vec2 lu=(pw+gw*.012-vec2(0.,-1.285*uToy))*mix(.55,.64,uToy)+.5;vec4 lb=texture(tL,vec2(lu.x,1.-lu.y));col=mix(col,lb.rgb/max(lb.a,.01)*(1.-clamp(-shd*.6,0.,.35)),lb.a*bi);
- col=mix(col,mix(vec3(.93,.95,.96),vec3(.965,.962,.955),uMk),bi*(.30*flat_+fr*.34+seal*.10));col*=1.-bi*(seal*.10+.02);
- col=mix(col,col*mix(vec3(.66,.71,.76),mix(vec3(.84,.805,.775),vec3(.80,.81,.825),flat_),uMk),bi*clamp(-shd*1.3,0.,.62)*mix(.55,1.,flat_));
+ col=mix(col,mix(mix(vec3(.972,.964,.948),vec3(.93,.95,.96),uToy),vec3(.965,.962,.955),uMk),bi*(.30*flat_+fr*.34+seal*.10));col*=1.-bi*(seal*.10+.02);
+ col=mix(col,col*mix(mix(vec3(.84,.815,.785),vec3(.66,.71,.76),uToy),mix(vec3(.84,.805,.775),vec3(.80,.81,.825),flat_),uMk),bi*clamp(-shd*1.3,0.,.62)*mix(.55,1.,flat_));
  sp*=mix(smoothstep(1.1,.45,length(gW)),1.,smoothstep(.2,.7,cr0));sp*=smoothstep(.05,.17,wide+cr0*.05);col+=sp*mix(.26,.40,eg)*(1.-.70*uToy*eg-.68*uMk)*bi*vec3(1.,.99,.96);
  col*=1.-bi*smoothstep(.012,.0,abs(bag+.006))*.16;col+=bi*(smoothstep(.012,.0,abs(bag+.026))*.10+clamp(shd,0.,.4)*.22);
  if(uBag>.5)col=mix(T,col,bi);
@@ -786,7 +786,7 @@ addEventListener('resize',resize);cv.addEventListener('webglcontextlost',()=>loc
 /* ───────── 换捏捏：旧的往左推走，新的从右边拿进来 ─────────
    以后加新款：往 TOYS 里加一项，并在 load() 里按 id 切换造型/配色/音色 */
 let ups=0;const muted=()=>{$('mute').hidden=!Snd.on||Snd.ready()};
-const TOYS=[{id:'mint',name:'薄巧方方',color:'#17aaa8',icon:'<i class="mint"><b></b><b></b><b></b><b></b></i>'},{id:'egg',name:'爆浆咸鸭蛋',color:'#e8651c',icon:'<i class="egg"><b></b></i>'},{id:'milk',name:'特浓牛乳棒',color:'#b4511f',icon:'<i class="milk"><b></b><b></b><b></b><b></b></i>'}];
+const TOYS=[{id:'mint',name:'薄巧方方',color:'#2f9a83',icon:'<i class="mint"><b></b><b></b><b></b><b></b></i>'},{id:'egg',name:'爆浆咸鸭蛋',color:'#e8651c',icon:'<i class="egg"><b></b></i>'},{id:'milk',name:'特浓牛乳棒',color:'#b4511f',icon:'<i class="milk"><b></b><b></b><b></b><b></b></i>'}];
 const MPM={mint:FEEL.mpm,milk:{...FEEL.mpm,G:12,Y:5,creep:.8,vis:.14,jam:[6.5,40],dough:5.8,paste:1.7,drag:[14,4.4],knead:2.2,level:.5,pack:.66,back:.20},egg:{...FEEL.mpm,G:12,Y:5,creep:.8,vis:.14,jam:[6.5,34],dough:5.6,paste:.30,drag:[15,2.0],mu:.05,knead:2.7,pack:.62,back:.22}};let toy='mint',slide=null;
 function load(id,b){toy=id;bag=b;EGG=id==='egg';MILK=id==='milk';WHOLE=MILK?.95:1.2;fill=b&&!EGG;ooze=0;gather=0;MPM[id].sub=FEEL.mpm.sub;FEEL.mpm=MPM[id];if(WX){WX.shape(EGG?1:MILK?2:0);WX.vac((EGG||MILK)&&b?1:0)}{const t=TOYS.find(t=>t.id===id);label(t.name,t.color)}for(const k of[...press.keys()])press.delete(k);bits=[];setGrid();makeShell();spawn();rest();sprinkle();rev=9;heal=0;vmax=0;shell(0,false);marks()}
 function next(id=toy,b=bag){if(slide)return;menu(false);for(const k of[...press.keys()])press.delete(k);slide={t:0,id,b,in:false};active=2}
