@@ -332,7 +332,7 @@ function shell(dt,live){
 
 /* ───────── 声音：四层 ─────────
    1 脆壳：真实录音切片（最响，素材署名见右上角菜单，授权要求保留）  2 纸粘土软芯的“宣宣”声  3 薄荷液黏糊声  4 袋子沙沙声（最轻） */
-const Snd={on:true,ac:null,E:0,clay:0,bagE:0,wet:0,x:0,frac:0,q:0,qb:0,nt:0,sp:0,lost:0,mix:{shell:1.7,clay:.50,wet:.24,bag:.004,lift:.34},now(){return this.ac.currentTime},
+const Snd={on:true,ac:null,E:0,clay:0,bagE:0,wet:0,x:0,frac:0,q:0,qb:0,nt:0,sp:0,lost:0,mix:{shell:1.7,clay:.32,wet:.24,bag:.40,lift:.34},now(){return this.ac.currentTime},
   make(A,n,ms,fn){const sr=A.sampleRate,out=[];for(let g=0;g<n;g++){const L=sr*ms/1000|0,b=A.createBuffer(1,L,sr),d=b.getChannelData(0);fn(d,sr,g/n);let p=0;for(let i=0;i<L;i++)p=Math.max(p,Math.abs(d[i]));for(let i=0;i<L;i++)d[i]/=p||1;out.push(b)}return out},
   pools(A){const R=Math.random;
     // 脆壳：真实录音切片，三档：0 大裂 / 1 中裂 / 2 小碎响
@@ -386,14 +386,14 @@ const Snd={on:true,ac:null,E:0,clay:0,bagE:0,wet:0,x:0,frac:0,q:0,qb:0,nt:0,sp:0
   // 底壳：隔着粘土，闷、低、短
   under(n,x){if(!this.ready()||!this.on)return;this.x=x;const A=this.ac,t=this.now()+.01,R=Math.random;for(let k=0;k<Math.min(3,1+(n>2)+(R()<.4));k++){const s=A.createBufferSource(),l=A.createBiquadFilter(),g=A.createGain();s.buffer=this.draw(k?1:0);s.playbackRate.value=.62+R()*.16;l.type='lowpass';l.frequency.value=1500+R()*900;l.Q.value=.6;g.gain.value=(k?.45:.85)*(1-.35*late);s.connect(l);l.connect(g);g.connect(this.bus.shell);s.start(t+k*(.03+R()*.05))}},
   ping(x){if(this.ready()&&this.on)this.shell(this.now(),2,.05+Math.random()*.08,.8)},
-  feed(c,d,v,x){this.sp=Math.max(this.sp*.94,Math.min(1,c*.16+d*.4));this.clay=Math.max(this.clay,c>.2||d>.15?Math.min(1,c*.42+d*.34):0);this.bagE=Math.max(this.bagE,d>.35?Math.min(1,d*.25)*(1-late):0);this.wet=Math.max(this.wet,Math.min(1,v*.8));this.dr=Math.max(this.dr*.94||0,Math.min(1,d*1.8));if(d>.12){this.x=x;this.E=Math.min(1,this.E+d*.0045*Math.min(1,this.frac*2.2))}},
+  feed(c,d,v,x){this.sp=Math.max(this.sp*.94,Math.min(1,c*.16+d*.4));this.clay=Math.max(this.clay,c>.2||d>.15?Math.min(1,c*.42+d*.34):0);this.bagE=Math.max(this.bagE,d>.35?Math.min(1,d*.25)*(1-.6*late):0);this.wet=Math.max(this.wet,Math.min(1,v*.8));this.dr=Math.max(this.dr*.94||0,Math.min(1,d*1.8));if(d>.12){this.x=x;this.E=Math.min(1,this.E+d*.0045*Math.min(1,this.frac*2.2))}},
   many(rate,dt,f){let k=rate*dt;while(k>0){if(Math.random()<k)f(this.now()+Math.random()*dt);k--}},
   tick(dt){if(!this.ac||this.ac.state!=='running'||this.dead){this.lost+=this.q;this.q=this.E=this.clay=this.bagE=this.wet=0;return}if(this.lost){this.q+=Math.max(7,this.lost);this.qb=.8;this.lost=0}this.frac=Math.min(1,broken/TOTAL);const R=Math.random;
     if(this.on){
       this.snap();if(this.E>.02)this.many(7.5*this.E,dt,t=>this.shell(t,R()<.8?1:2,(.08+.38*R()**1.8)*Math.min(1,.35+this.E)*(1-.45*(this.dr||0))*(1-.85*late),0));const du=1-.55*(this.duck||0);
-      if(this.clay>.08)this.many(85*this.clay,dt,t=>this.one('clay',this.pClay[R()*40|0],t,du*(.25+R()*.55)*Math.min(1,.12+this.clay),.75+R()*.55,this.x));
+      if(this.clay>.08)this.many(85*(1-.6*late)*this.clay,dt,t=>this.one('clay',this.pClay[R()*40|0],t,du*(.25+R()*.55)*(1-.6*late)*Math.min(1,.12+this.clay),(.75+R()*.55)*(1-.25*late),this.x));
       if(bag&&this.wet>.08)this.many(9*this.wet,dt,t=>this.one('wet',this.pWet[R()*16|0],t,.12+R()*.3*this.wet,.7+R()*.7,this.x));
-      if(bag&&this.bagE>.05)late<.9&&this.many(70*this.bagE,dt,t=>this.one('bag',this.pBag[R()*24|0],t,.2+R()**3*.8,.8+R()*.6,this.x))}
+      if(bag&&this.bagE>.05)this.many(70*this.bagE,dt,t=>this.one('bag',this.pBag[R()*24|0],t,(.2+R()**3*.8)*(1-.45*late),.5+R()*.45,this.x))}
     this.duck=(this.duck||0)*Math.exp(-dt/.045);this.E*=Math.exp(-dt/.055);if(this.E<.01)this.E=0;this.clay*=Math.exp(-dt/.045);this.bagE*=Math.exp(-dt/.05);this.wet*=Math.exp(-dt/.05)}
 };
 
