@@ -519,7 +519,7 @@ const FS_COV=HEAD+`uniform sampler2D t;void main(){vec2 e=.5/uR;o=vec4((texture(
 const FS_H=HEAD+`uniform sampler2D tA,tB,tG,tM,tS,tF;
 // 顶面上的几滩薄荷液（x,y,半径），每块四个，左上最少、左下最多
 const vec3 BL[16]=vec3[16](vec3(-.30,.42,.17),vec3(-.42,.52,.10),vec3(9.,9.,.01),vec3(9.,9.,.01), vec3(1.02,.46,.20),vec3(.92,.66,.13),vec3(.30,1.12,.13),vec3(9.,9.,.01),
- vec3(-.94,-1.02,.23),vec3(-.74,-.84,.19),vec3(-.52,-.70,.12),vec3(-1.14,-.42,.17), vec3(.94,-1.04,.21),vec3(.72,-1.02,.15),vec3(.18,-.60,.15),vec3(9.,9.,.01));
+ vec3(-.96,-1.00,.25),vec3(-.66,-1.10,.20),vec3(-.40,-.74,.13),vec3(-1.14,-.42,.17), vec3(.94,-1.04,.21),vec3(.72,-1.02,.15),vec3(.18,-.60,.15),vec3(9.,9.,.01));
 void main(){vec2 p=uC+(uv*2.-1.)*uV;
  vec4 a=texture(tA,uv);vec2 e=1./uR;float raw=(a.a*4.+2.*(texture(tA,uv+vec2(e.x,0)).a+texture(tA,uv-vec2(e.x,0)).a+texture(tA,uv+vec2(0,e.y)).a+texture(tA,uv-vec2(0,e.y)).a)+texture(tA,uv+e).a+texture(tA,uv-e).a+texture(tA,uv+vec2(e.x,-e.y)).a+texture(tA,uv+vec2(-e.x,e.y)).a)/16.;
  vec2 gu=guv(p);float in_=step(abs(gu.x-.5),.495)*step(abs(gu.y-.5),.495);vec4 g=cub(tG,gu,128.)*in_,l=cub(tM,gu,128.)*in_;if(g.x<.0005&&raw<.004){o=vec4(0.);return;}float c=texture(tB,uv).r,oz=clamp(g.w,0.,1.);
@@ -535,9 +535,12 @@ void main(){vec2 p=uC+(uv*2.-1.)*uV;
  m*=1.-S.b*smoothstep(.05,.10,g.x);
  float hh=mix(hc,mix(hs,max(hc,hs-.02),.65*smoothstep(.0,.03,w)*cvr)+mix(.011,.036,uMk)*smoothstep(-.004,.02,w)*cvr,m);m*=1.-.97*cvr;m*=1.-.20*smoothstep(-.035,.0,w)*step(.002,S.g);if(fl>.01){float v=fb(p*6.5+g.yz*2.);float veil=uToy>.5?smoothstep(1.16-.78*fl,1.30-.78*fl,v+.62*smoothstep(-.115,.01,w)):smoothstep(.98-.50*fl,1.40-.50*fl,v+.62*smoothstep(-.115,.01,w));hh+=mix(.005,.022,uToy)*veil*fl*m;m*=1.-mix(.62,.97,uToy)*veil;}
  if(uToy<.5&&uMk<.5&&uLiq>.5&&oz<.35){float se=sqd(g.yz);hh+=(1.-m)*(1.-smoothstep(.15,.35,oz))*.075*smoothstep(-.115,-.005,se)*(1.-smoothstep(.0,.03,se));}
- if(uToy<.5&&uMk<.5&&uLiq>.5&&a.a>.5&&m>.004){vec2 r_=a.gb;float e1=sqd(r_)+(fb(r_*5.5+2.)-.5)*.045,big=smoothstep(.40,.72,fb(r_*1.9+6.)),wd=.034+.085*big+.022*fb(r_*4.3+1.)+.05*clamp(f0,0.,1.),in1=wd-e1,lap=smoothstep(-.012,.034,in1);
-  hh+=lap*(.010+.040*smoothstep(.0,.055,in1)*smoothstep(.20,.05,in1)+.012*fb(r_*5.+3.));m*=1.-.985*lap;
-  {int b0=(r_.y>.06?0:8)+(r_.x>0.?4:0);vec2 w_=r_+(vec2(fb(r_*2.6+1.),fb(r_*2.6+8.))-.5)*.20;float F=0.;for(int j=0;j<4;j++){vec3 B=BL[b0+j];vec2 d=w_-B.xy;F+=exp(1.-dot(d,d)/(B.z*B.z));}vec2 u_=(r_+(vec2(fb(r_*6.),fb(r_*6.+5.))-.5)*.10)*4.9+1.7,ci=floor(u_);float hr=hash(ci+9.1),rd=.205+.13*hr*hr+.03*hr,dd=length(fract(u_)-.5-(vec2(hash(ci+1.3),hash(ci+4.7))-.5)*(1.-2.0*rd)),on=step(hash(ci+2.9),r_.y<.06?(r_.x<0.?.34:.26):(r_.x<0.?.10:.20)),dp=on*exp(-dd*dd/(rd*rd)*(1.+1.1*(fb(r_*9.+4.)-.5)))*smoothstep(.5,.40,dd);float rg=1.-abs(2.*fb(w_*3.4+vec2(2.,6.))-1.),nz=.42*(fb(r_*10.5+1.)-.5),v=max(.36*min(F,1.3)+.66*fb(w_*5.2+2.)+.40*rg*rg+nz+.20*smoothstep(.22,.03,e1)*min(1.,F*2.),.40+.80*dp+nz*.7),ms=max(smoothstep(.06,.34,F),smoothstep(.02,.2,dp)),k=smoothstep(.86,1.13,v)*ms,th2=smoothstep(.95,1.45,v)*ms,t=k*(.70+.25*th2);hh+=(k*.013+th2*.020)*(1.-.62*smoothstep(.02,.2,dp)*(1.-smoothstep(.06,.34,F)));m*=1.-t;}}
+ if(uToy<.5&&uMk<.5&&uLiq>.5&&a.a>.5&&m>.004){vec2 r_=a.gb;float big=smoothstep(.40,.72,fb(r_*1.9+6.)),in1=.030+.075*big+.030*(ns(r_*4.6+1.)-.5)+.05*clamp(f0,0.,1.)-sqd(r_)-(ns(r_*3.1+2.)-.5)*.045;
+  int b0=(r_.y>.06?0:8)+(r_.x>0.?4:0);vec2 w_=r_+(vec2(ns(r_*3.4+1.),ns(r_*3.4+8.))-.5)*.17+(vec2(ns(r_*8.+3.),ns(r_*8.+11.))-.5)*.035;
+  float G=exp(clamp(in1/.050,-7.,1.1));for(int j=0;j<4;j++){vec3 B=BL[b0+j];vec2 d=w_-B.xy;G+=exp(1.-dot(d,d)/(B.z*B.z*.74));}
+  vec2 u_=(r_+(w_-r_)*.35)*4.9+1.7,ci=floor(u_);float hr=hash(ci+9.1),rd=.25+.17*hr*hr,dd=length(fract(u_)-.5-(vec2(hash(ci+1.3),hash(ci+4.7))-.5)*(1.-2.2*rd));
+  G+=step(hash(ci+2.9),r_.y<.06?(r_.x<0.?.34:.26):(r_.x<0.?.10:.20))*1.9*pow(max(0.,1.-dd*dd/(1.2*rd*rd)),2.);
+  float k=smoothstep(.84,1.06,G),x=1.-exp(-.75*max(G-.86,0.));hh+=(.004*k+.066*pow(x+1e-5,.62)*k+.010*(ns(r_*6.+4.)-.5)*x)*smoothstep(.24,.05,in1);m*=1.-k;}
  if(uToy>.5)hh+=.018*smoothstep(.12,.6,f0+(fb(p*5.+3.)-.5)*.35)*(1.-m)*step(.03,g.x);
  o=vec4(hh,m,oz,uToy>.5?f0:M);}`;
 const FS_W=HEAD+`uniform float uBag,uLate;uniform vec4 uPr[5];uniform vec4 uPz[5];
