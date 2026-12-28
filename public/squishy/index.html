@@ -220,7 +220,7 @@ const ok=P=>P.length>2&&areaOf(P)>.0072;
 const inPoly=(P,x,y,e=0)=>{for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length];if((b.x-a.x)*(y-a.y)-(b.y-a.y)*(x-a.x)<-e)return false}return true};
 const newCrack=(x,y,v)=>{cracks.push({x,y,t0:clock,v});return cracks.length-1};
 function replace(i,polys){const old=cells[i],kids=polys.map(p=>piece(old.u,p,old));if(kids.length<2||cells.length+kids.length>MAXC)return 0;
-  const id=kids.map((k,j)=>j?cells.push(k)-1:(cells[i]=k,i));for(const k of kids){k.wear=old.wear;k.cool=clock+.25}
+  const id=kids.map((k,j)=>j?cells.push(k)-1:(cells[i]=k,i));for(const k of kids){k.wc=old.wc;k.oz=old.oz;k.cx=k.x;k.cy=k.y;k.wear=old.wear;k.cool=clock+.25}
   for(const j of id){for(let q=0;q<6;q++)cv_[j*6+q]=cv_[i*6+q];cv_[j*6+3]=cells[j].x;cv_[j*6+4]=cells[j].y}
   const find=(x,y)=>{for(let j=0;j<kids.length;j++)if(inPoly(kids[j].poly,x,y))return id[j];let b=0,m=9;kids.forEach((k,j)=>{const d=(k.rx-x)**2+(k.ry-y)**2;if(d<m){m=d;b=j}});return id[b]};
   for(let p=0;p<np;p++)if(ty[p]&&pc[p]===i)pc[p]=find(rx[p],ry[p]);
@@ -713,7 +713,7 @@ function label(t,color){const g=lab.getContext('2d'),K='"PingFang SC","Hiragino 
 
 let W=0,Ht=0,fb={},view={cx:0,cy:.2,vx:1,vy:1},q=1;
 function resize(){
-  const cw=innerWidth,ch=innerHeight,D=Math.min(devicePixelRatio||1,2,Math.sqrt(1.2e6/(cw*ch))||2)*q;W=Math.max(2,Math.round(cw*D));Ht=Math.max(2,Math.round(ch*D));cv.width=W;cv.height=Ht;
+  const cw=innerWidth,ch=innerHeight,D=Math.min(devicePixelRatio||1,2,Math.sqrt(1.2e6/(cw*ch))||2)*q;W=Math.max(2,Math.round(cw*D));Ht=Math.max(2,Math.round(ch*D));if(cv.width!==W)cv.width=W;if(cv.height!==Ht)cv.height=Ht;
   const s=Math.max(1.60/cw,2.16/ch);view.vx=cw*s;view.vy=ch*s;view.cy=.36;
   for(const k in fb){gl.deleteTexture(fb[k].t);if(fb[k].s)gl.deleteTexture(fb[k].s);gl.deleteFramebuffer(fb[k].b);if(fb[k].d)gl.deleteRenderbuffer(fb[k].d)}
   const w2=W>>1,h2=Ht>>1,w4=W>>2,h4=Ht>>2;fb={A:mkS(mkD(mkF(W,Ht,gl.NEAREST))),H:mkF(W,Ht),b1:mkF(w2,h2),b2:mkF(w2,h2),wr:mkF(w2,h2),w1:mkF(w4,h4),w2:mkF(w4,h4)};active=2;
@@ -783,7 +783,7 @@ cv.addEventListener('pointerdown',e=>{if(e.pointerType==='touch')return;try{cv.s
 cv.addEventListener('pointermove',e=>{if(e.pointerType!=='touch')move(e.pointerId,e.clientX,e.clientY,null,e.pointerType==='pen'?e.pressure:null)});
 for(const n of['pointerup','pointercancel'])cv.addEventListener(n,e=>{if(e.pointerType!=='touch')up(e.pointerId)});
 addEventListener('contextmenu',e=>e.preventDefault());addEventListener('blur',()=>{for(const k of[...press.keys()])up(k)});
-addEventListener('resize',resize);cv.addEventListener('webglcontextlost',()=>location.reload());
+let dirty=false,vw=innerWidth,vh=innerHeight;addEventListener('resize',()=>{if(innerWidth!==vw||innerHeight!==vh){vw=innerWidth;vh=innerHeight;dirty=true}});cv.addEventListener('webglcontextlost',()=>location.reload());
 
 /* ───────── 换捏捏：旧的往左推走，新的从右边拿进来 ─────────
    以后加新款：往 TOYS 里加一项，并在 load() 里按 id 切换造型/配色/音色 */
@@ -817,10 +817,10 @@ let last=0,acc=0,cost=0,fN=0,fT=0,was=null,lock=false;
 const snap=dt=>Math.abs(dt-1/60)<.005?1/60:Math.abs(dt-1/30)<.006?1/30:dt;
 function tick(dt){acc=Math.min(.0345,acc+snap(dt));while(acc>=1/60-1e-4){acc=Math.max(0,acc-1/60);const t=performance.now();step(1/60);cost+=(performance.now()-t-cost)*.04;if(cost>9&&FEEL.mpm.sub>3){FEEL.mpm.sub=3;cost=4}}}
 // 每 45 帧看一次：掉帧就降一点清晰度；降了也没变快（比如省电模式锁 30 帧）就还原，不白白变糊
-function pace(dt){if(lock||dt>.09)return;fT+=dt;if(++fN<45)return;const m=fT/fN;fN=fT=0;if(was){if(m>was.m*.93){q=was.q;lock=true;resize()}was=null;return}if(m>.0195&&q>.62){was={m,q};q=Math.max(.6,q*.82);resize()}}
+function pace(dt){if(lock||dt>.09)return;fT+=dt;if(++fN<45)return;const m=fT/fN;fN=fT=0;if(was){if(m>was.m*.93){q=was.q;lock=true;dirty=true}was=null;return}if(m>.0195&&q>.62){was={m,q};q=Math.max(.6,q*.82);dirty=true}}
 function frame(t){
   if(window.__stop)return;requestAnimationFrame(frame);const dt=Math.min(.1,(t-last)/1000||.016);last=t;
-  sliding(Math.min(dt,.034));if(active>0){active-=dt;tick(dt);render();if(press.size)pace(dt)}
+  if(dirty){dirty=false;resize()}sliding(Math.min(dt,.034));if(active>0){active-=dt;tick(dt);render();if(press.size)pace(dt)}
   Snd.watch(dt);Snd.tick(dt);
 }
 resize();load(['egg','milk'].find(k=>location.hash==='#'+k)||'mint',true);
