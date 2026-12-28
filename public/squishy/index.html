@@ -382,7 +382,7 @@ function shell(dt,live){
     c.wt+=(c.wc*(.45+.55*Math.min(1,so*1.6))-c.wt)*Math.min(1,dt*(.10+.9*pn+1.6*Math.min(1,Math.hypot(uv[0],uv[1]))))}
   // 受力 → 开裂。能量攒够一次裂一次，所以轻摁只有一两道，重摁连着炸开
   let nb=0,sv=0,fx=0;
-  for(const p of press.values()){if(p.up)continue;if(MILK&&!p.sn&&p.d>.045){p.sn=1;Snd.crunch(Math.min(1,.25+p.S*.75),p.x)}const g=Math.max(0,p.d-(p.pd||0)),mv=p.ds*dt*(p.d>.12?1:0);p.pd=Math.max(p.d,p.pd||0);p.en=(p.en||0)+(g*FEEL.brittle+(p.still?0:dt*p.d*FEEL.crush+mv*1.15))*(MILK?.42:1);if(p.still)continue;
+  for(const p of press.values()){if(p.up)continue;if(MILK&&!p.sn&&p.d>.045){p.sn=1;const k=Math.min(1,.25+p.S*.75);Snd.crunch(k,p.x);Snd.dough(k,p.x)}const g=Math.max(0,p.d-(p.pd||0)),mv=p.ds*dt*(p.d>.12?1:0);p.pd=Math.max(p.d,p.pd||0);p.en=(p.en||0)+(g*FEEL.brittle+(p.still?0:dt*p.d*FEEL.crush+mv*1.15))*(MILK?.42:1);if(p.still)continue;
     if(p.d>.34&&(soft(p.x,p.y)>.10||!fill&&samp(ETA,p.x,p.y)<.2)){p.eb=(p.eb||0)+g*7+dt*p.d*2.0+mv*.9;if(p.eb>.9&&clock>(p.nb||0)){p.eb=0;p.nb=clock+.12+rnd()*.12;const n=fracture(p.x+(rnd()-.5)*.12,p.y+(rnd()-.5)*.12,Math.min(1,p.d*.9),FEEL.foot*1.15,1);if(n)Snd.under(n,p.x)}}
     if(p.need==null)p.need=.95+rnd()*.35;if(p.en>p.need&&clock>(p.nx||0)){const sev=Math.min(1,p.d*1.55),R=FEEL.foot*(.95+.5*p.d),a=rnd()*6.283,r=rnd()*FEEL.foot*.35*(p.ev?1:0),n=fracture(p.x+Math.cos(a)*r,p.y+Math.sin(a)*r,sev,R);p.ev=(p.ev||0)+1;p.en-=p.need;p.need=.55+rnd()*.75;p.nx=clock+.045+rnd()*.08;
       if(n){nb+=n;sv=Math.max(sv,Math.min(1,sev*.7+n*.05));fx=p.x;chip({x:p.x,y:p.y});if(n>3)chip({x:p.x,y:p.y})}}}
@@ -400,7 +400,7 @@ function shell(dt,live){
 
 /* ───────── 声音：四层 ─────────
    1 脆壳：真实录音切片（最响，素材署名见右上角菜单，授权要求保留）  2 纸粘土软芯的“宣宣”声  3 薄荷液黏糊声  4 袋子沙沙声（最轻） */
-const Snd={on:true,level:1,snow:0,ac:null,E:0,clay:0,bagE:0,wet:0,x:0,frac:0,q:0,qb:0,nt:0,sp:0,lost:0,mix:{shell:1.7,clay:.32,wet:.24,bag:.40,lift:.34,snow:.24,squirt:.80,goo:.17},now(){return this.ac.currentTime},
+const Snd={on:true,level:1,snow:0,ac:null,E:0,clay:0,bagE:0,wet:0,x:0,frac:0,q:0,qb:0,nt:0,sp:0,lost:0,mix:{shell:1.7,clay:.32,wet:.24,bag:.40,lift:.34,snow:.24,squirt:.80,goo:.095},now(){return this.ac.currentTime},
   make(A,n,ms,fn){const sr=A.sampleRate,out=[];for(let g=0;g<n;g++){const L=sr*ms/1000|0,b=A.createBuffer(1,L,sr),d=b.getChannelData(0);fn(d,sr,g/n);let p=0;for(let i=0;i<L;i++)p=Math.max(p,Math.abs(d[i]));for(let i=0;i<L;i++)d[i]/=p||1;out.push(b)}return out},
   pools(A){const R=Math.random;
     // 脆壳：真实录音切片，三档：0 大裂 / 1 中裂 / 2 小碎响
@@ -421,6 +421,10 @@ const Snd={on:true,level:1,snow:0,ac:null,E:0,clay:0,bagE:0,wet:0,x:0,frac:0,q:0
         const g=1-Math.exp(-u/.018),c1=2*Math.sin(Math.PI*Math.min(.24,(420+f1*g*Math.exp(-u*2.6))/sr)),c2=2*Math.sin(Math.PI*Math.min(.24,(900+f2*g*Math.exp(-u*1.9))/sr));
         l1+=c1*b1;b1+=c1*(w-l1-.55*b1);l2+=c2*b2;b2+=c2*(w-l2-.75*b2);const e=(u>0?(1-Math.exp(-u/.007))*Math.exp(-Math.pow(u/D,1.5)*1.6):0)*am;
         const p=t<.05?Math.sin(6.2832*(70*t+1.05*(1-Math.exp(-t/.011))))*Math.exp(-t/.013)*Math.min(1,t/.0012):0,q=t<.03?w*Math.exp(-t/.005):0;hp=.0;d[i]=(b1*1.0+b2*.42)*e+p*.85+q*.28}for(let i=0;i<300;i++)d[d.length-1-i]*=i/300});
+    this.pDough=this.make(A,14,430,(d,sr)=>{const n=d.length,bq=(x,f,hp)=>{const w=6.28319*f/sr,c=Math.cos(w),a=Math.sin(w)/1.41421,k=1+a,b=hp?(1+c)/2:(1-c)/2,m=hp?-2*b:2*b;let x1=0,x2=0,y1=0,y2=0;for(let i=0;i<n;i++){const v=x[i],y=(b*v+m*x1+b*x2+2*c*y1-(1-a)*y2)/k;x2=x1;x1=v;y2=y1;y1=y;x[i]=y}},mx=x=>{let m=1e-6;for(const v of x)m=Math.max(m,Math.abs(v));return m};
+      const p=new Float32Array(n),q=new Float32Array(n);for(let i=0;i<n;i++)p[i]=R()*2-1;bq(p,420);bq(p,120,1);for(let i=0;i<n;i++){const t=i/sr;p[i]*=Math.exp(-t/.06)*Math.min(1,t/.012)}
+      for(let t=.01,g=.022;t<.38;t+=g*(.7+R()*.6),g*=1.07){const L=(.010+R()*.012)*sr|0,o=t*sr|0,k=.4+R()*.6;for(let i=0;i<L&&o+i<n;i++)q[o+i]+=(R()*2-1)*k*Math.sin(Math.PI*i/L)**4}bq(q,650);bq(q,140,1);for(let i=0;i<n;i++){const u=i/(.42*sr);q[i]*=u<1?Math.min(1,u/.06)*Math.pow(Math.min(1,(1-u)/.94),.8):0}
+      const a=.8/mx(p),b=.7/mx(q);for(let i=0;i<n;i++)d[i]=p[i]*a+q[i]*b});
     this.pWet=this.make(A,16,90,(d,sr)=>{const f=240+R()*420,k=1.4+R()*1.2,t=.018*sr;let ph=0;for(let i=0;i<d.length;i++){ph+=f*(1+k*i/d.length)*6.2832/sr;d[i]=Math.sin(ph)*Math.min(1,i/(.003*sr))*Math.exp(-i/t)}});},
   graph(A){this.ac=A;const R=Math.random;if(!this.cut)this.pools(A);
     const c=A.createDynamicsCompressor();c.threshold.value=-4;c.ratio.value=3;c.attack.value=.003;c.release.value=.08;const o=A.createGain();o.gain.value=.95*this.level;this.master=o;c.connect(o);o.connect(A.destination);
@@ -467,11 +471,12 @@ const Snd={on:true,level:1,snow:0,ac:null,E:0,clay:0,bagE:0,wet:0,x:0,frac:0,q:0
   under(n,x){if(!this.ready()||!this.on)return;this.x=x;const A=this.ac,t=this.now()+.01,R=Math.random;for(let k=0;k<Math.min(3,1+(n>2)+(R()<.4));k++){const s=A.createBufferSource(),l=A.createBiquadFilter(),g=A.createGain();s.buffer=this.draw(k?1:0);s.playbackRate.value=.62+R()*.16;l.type='lowpass';l.frequency.value=1500+R()*900;l.Q.value=.6;g.gain.value=(k?.45:.85)*(1-.35*late);s.connect(l);l.connect(g);g.connect(this.bus.shell);s.start(t+k*(.03+R()*.05))}},
   // 捏一下 = 一声：慢慢踩实一脚厚雪，长而轻，越压越沉
   crunch(g,x){if(!this.ready()||!this.on)return;const A=this.ac,R=Math.random,t=this.now()+.012,D=.50+.22*g+R()*.12,h=A.createBiquadFilter(),l=A.createBiquadFilter(),e=A.createGain(),v=.45+.55*g;
-    h.type='highpass';h.frequency.value=240;h.Q.value=.6;l.type='lowpass';l.frequency.setValueAtTime(3800,t);l.frequency.linearRampToValueAtTime(1900,t+D);l.Q.value=.5;
+    h.type='highpass';h.frequency.value=380;h.Q.value=.6;l.type='lowpass';l.frequency.setValueAtTime(3800,t);l.frequency.linearRampToValueAtTime(2900,t+D);l.Q.value=.5;
     e.gain.setValueAtTime(0,t);e.gain.linearRampToValueAtTime(v,t+.07);e.gain.setValueAtTime(v,t+D*.38);e.gain.linearRampToValueAtTime(0,t+D);h.connect(l);l.connect(e);
     if(A.createStereoPanner){const p=A.createStereoPanner();p.pan.value=Math.max(-.6,Math.min(.6,(x||0)*.4));e.connect(p);p.connect(this.bus.goo)}else e.connect(this.bus.goo);
-    for(let q=0;q<D;q+=.085+R()*.045){let i;do i=R()*this.pSnow.length|0;while(i===this.ls);this.ls=i;const s=A.createBufferSource(),w=A.createGain(),r=.74-.16*q/D+R()*.06,L=.145/r,T=t+q,a=.6+R()*.4;s.buffer=this.pSnow[i];s.playbackRate.value=r;
+    for(let q=0;q<D;q+=.085+R()*.045){let i;do i=R()*this.pSnow.length|0;while(i===this.ls);this.ls=i;const s=A.createBufferSource(),w=A.createGain(),r=.95-.12*q/D+R()*.08,L=.145/r,T=t+q,a=.6+R()*.4;s.buffer=this.pSnow[i];s.playbackRate.value=r;
       w.gain.setValueAtTime(0,T);w.gain.linearRampToValueAtTime(a,T+L*.3);w.gain.linearRampToValueAtTime(0,T+L);s.connect(w);w.connect(h);s.start(T);s.stop(T+L+.01)}},
+  dough(g,x){if(!this.ready()||!this.on)return;const R=Math.random;let i;do i=R()*14|0;while(i===this.lg);this.lg=i;this.one('clay',this.pDough[i],this.now()+.01,(.55+.45*g)*(.85+R()*.3)*.85,.93+R()*.14,x)},
   ping(x){if(this.ready()&&this.on)this.shell(this.now(),2,.05+Math.random()*.08,.8)},
   feed(c,d,v,x){if(EGG)this.snow=Math.max(this.snow,c>.2||d>.12?Math.min(1,(c*.30+d*.55)*(bag?1:.6))*grit:0);this.sp=Math.max(this.sp*.94,Math.min(1,c*.16+d*.4));this.clay=Math.max(this.clay,c>.2||d>.15?Math.min(1,c*.42+d*.34):0);this.bagE=Math.max(this.bagE,d>.35?Math.min(1,d*.25)*(1-.6*late):0);this.wet=Math.max(this.wet,Math.min(1,v*.8));if(MILK)this.goo=Math.max(this.goo||0,Math.min(1,v*.75+c*.22));this.dr=Math.max(this.dr*.94||0,Math.min(1,d*1.8));if(d>.12){this.x=x;this.E=Math.min(1,this.E+d*.0045*Math.min(1,this.frac*2.2))}},
   many(rate,dt,f){let k=rate*dt;while(k>0){if(Math.random()<k)f(this.now()+Math.random()*dt);k--}},
