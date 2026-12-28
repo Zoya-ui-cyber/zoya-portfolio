@@ -4,6 +4,12 @@ import { supabase } from "@/lib/supabase";
 const MAX_NAME_LENGTH = 40;
 const MAX_MESSAGE_LENGTH = 500;
 const LIST_LIMIT = 100;
+// Supabase 连不上时（例如免费项目被暂停）最多等 5 秒，不让访客一直转圈。
+const DB_TIMEOUT_MS = 5000;
+
+function timedOut(error: { message?: string; name?: string } | null) {
+  return !!error && /abort|timeout/i.test(`${error.name ?? ""} ${error.message ?? ""}`);
+}
 
 // 简易限流：同一 IP 10 分钟内最多留言 3 次。
 // 内存实现，在 Vercel 多实例下是"尽力而为"，用来挡住最常见的刷屏即可。
@@ -46,14 +52,15 @@ export async function GET() {
     .select("id, name, message, created_at")
     .eq("status", "published")
     .order("created_at", { ascending: false })
-    .limit(LIST_LIMIT);
+    .limit(LIST_LIMIT)
+    .abortSignal(AbortSignal.timeout(DB_TIMEOUT_MS));
 
   if (error) {
     console.error("Guestbook GET error:", error);
 
     return NextResponse.json(
-      { error: "无法读取留言" },
-      { status: 500 }
+      { error: timedOut(error) ? "留言板暂时连不上，请稍后再试" : "无法读取留言" },
+      { status: timedOut(error) ? 503 : 500 }
     );
   }
 
@@ -108,6 +115,7 @@ export async function POST(request: Request) {
         status: "published",
       })
       .select("id, name, message, created_at")
+      .abortSignal(AbortSignal.timeout(DB_TIMEOUT_MS))
       .single();
 
     if (error) {

@@ -679,7 +679,75 @@ function resize(){
  firstFit=false;
 }
 new ResizeObserver(resize).observe(host);window.addEventListener('resize',resize);resize();
-let previous=performance.now();function render(now){const dt=Math.min((now-previous)/1000,.05);previous=now;const t=motion?1-Math.exp(-dt*7):1;for(const k of Object.keys(view))view[k]+=(desired[k]-view[k])*t;const dx=motion&&!active?pointer.x*.10:0;const horizontal=view.distance*Math.cos(view.pitch);camera.position.set(view.x+Math.sin(view.yaw)*horizontal+dx,view.y+Math.sin(view.pitch)*view.distance,Math.cos(view.yaw)*horizontal);camera.lookAt(view.x,view.y,0);const ease=1-Math.exp(-dt*9),reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+// ---- Performance: bake static geometry into a few merged meshes per material ----
+// Everything that moves, changes at run time, is transparent, carries a texture or is used for
+// picking stays a separate object. Merged meshes keep the original material objects (no clones),
+// so applyTime() and the hover highlight keep working on them.
+const perf={merged:0,removed:0};
+{
+ const keep=new Set([cat,miniature,mailDoor,chimeSwing,trophy,hoop,screenShape,screenShape2,bedsideBulb,cinemaBulb,portrait,vendGlow,roofSign,skyDay,skyNight,...clouds,...swayers.map(w=>w.o)]);
+ const kept=o=>{for(let q=o;q;q=q.parent)if(keep.has(q))return true;return false};
+ const hasMap=m=>m&&(m.map||m.alphaMap||m.envMap);
+ const roomGroups=Object.values(groups);
+ const roomOf=o=>{for(let q=o;q;q=q.parent)if(roomGroups.includes(q))return q;return scene};
+ const hot=furniture.filter(h=>h!==catHit).map(h=>({h,box:new T.Box3().setFromObject(h),center:new T.Box3().setFromObject(h).getCenter(new T.Vector3())}));
+ scene.updateMatrixWorld(true);
+ const buckets=new Map(),lineBuckets=new Map(),drop=[];const v=new T.Vector3(),n=new T.Vector3(),wp=new T.Vector3();
+ function bucket(map,key,make){let b=map.get(key);if(!b){b=make();map.set(key,b)}return b}
+ function bakeMesh(mesh,matrix,into,parent,center,tag){
+  let g=mesh.geometry;if(g.index)g=g.toNonIndexed();if(!g.attributes.normal)g.computeVertexNormals();
+  const pos=g.attributes.position,nor=g.attributes.normal,nm=new T.Matrix3().getNormalMatrix(matrix);
+  const groupsList=g.groups.length?g.groups:[{start:0,count:pos.count,materialIndex:0}];
+  for(const gr of groupsList){const mat=Array.isArray(mesh.material)?mesh.material[gr.materialIndex]:mesh.material;if(!mat)continue;
+   const b=bucket(into,tag+'|'+mat.uuid,()=>({mat,parent,center,pos:[],nor:[]}));
+   for(let i=gr.start;i<gr.start+gr.count&&i<pos.count;i++){v.fromBufferAttribute(pos,i).applyMatrix4(matrix);if(center)v.sub(center);n.fromBufferAttribute(nor,i).applyMatrix3(nm).normalize();b.pos.push(v.x,v.y,v.z);b.nor.push(n.x,n.y,n.z)}}
+  if(g!==mesh.geometry)g.dispose();
+ }
+ function bakeLine(line,matrix,into,parent){
+  const g=line.geometry,pos=g.attributes.position,idx=g.index,b=bucket(into,line.material.uuid+'|'+parent.uuid,()=>({mat:line.material,parent,pos:[]}));
+  const push=i=>{v.fromBufferAttribute(pos,i).applyMatrix4(matrix);b.pos.push(v.x,v.y,v.z)};
+  if(line.isLineSegments){if(idx)for(let i=0;i<idx.count;i++)push(idx.getX(i));else for(let i=0;i<pos.count;i++)push(i)}
+  else{const c=idx?idx.count:pos.count,at=i=>idx?idx.getX(i):i;for(let i=0;i+1<c;i++){push(at(i));push(at(i+1))}}
+ }
+ scene.traverse(o=>{
+  if(kept(o)||!o.visible)return;
+  if(o.isMesh&&!o.isInstancedMesh&&!o.isSkinnedMesh){const ms=[].concat(o.material);
+   if(ms.some(m=>!m||m.visible===false||m.transparent||hasMap(m)))return;
+   o.getWorldPosition(wp);const hit=hot.find(x=>x.box.containsPoint(wp));const parent=roomOf(o);
+   bakeMesh(o,o.matrixWorld,buckets,parent,hit?hit.center:null,(hit?'h'+hot.indexOf(hit):'r')+parent.uuid);drop.push(o)}
+  else if(o.isLine&&(o.material===lineMat||o.material===wireMat||!o.material.transparent)){bakeLine(o,o.matrixWorld,lineBuckets,scene);drop.push(o)}
+ });
+ // Moving pieces: merge only inside each piece, so the piece itself still turns or swings as one object.
+ for(const piece of [miniature,mailDoor,chimeSwing]){const inv=new T.Matrix4().copy(piece.matrixWorld).invert(),local=new Map();
+  piece.traverse(o=>{if(o===piece||!o.isMesh||[].concat(o.material).some(m=>m.transparent||hasMap(m)))return;bakeMesh(o,new T.Matrix4().multiplyMatrices(inv,o.matrixWorld),local,piece,null,'p');drop.push(o)});
+  for(const b of local.values()){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(b.pos,3));g.setAttribute('normal',new T.Float32BufferAttribute(b.nor,3));piece.add(new T.Mesh(g,b.mat));perf.merged++}}
+ for(const o of drop){o.parent?.remove(o);if(!o.isMesh||!keep.has(o))o.geometry?.dispose();perf.removed++}
+ for(const b of buckets.values()){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(b.pos,3));g.setAttribute('normal',new T.Float32BufferAttribute(b.nor,3));const m=new T.Mesh(g,b.mat);if(b.center)m.position.copy(b.center);b.parent.add(m);perf.merged++}
+ for(const b of lineBuckets.values()){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(b.pos,3));b.parent.add(new T.LineSegments(g,b.mat));perf.merged++}
+}
+// Grass blades and reeds: one instanced mesh per material. Each blade keeps its own object, which
+// still sways; its world matrix is copied into the instance every frame.
+const bladeSets=[];
+{
+ const unit=new T.BoxGeometry(1,1,1).translate(0,.5,0),byMat=new Map();
+ for(const w of swayers){const list=w.o.isGroup?w.o.children:[w.o];for(const m of list){if(!m.isMesh||m.geometry?.type!=='BoxGeometry')continue;const pr=m.geometry.parameters;if(pr.width>.06)continue;
+  const arr=byMat.get(m.material)||[];arr.push({m,s:new T.Matrix4().makeScale(pr.width,pr.height,pr.depth)});byMat.set(m.material,arr)}}
+ for(const [mat,list] of byMat){const im=new T.InstancedMesh(unit,mat,list.length);im.frustumCulled=false;scene.add(im);for(const x of list){x.m.visible=false;x.m.geometry.dispose()}bladeSets.push({im,list})}
+}
+const bladeM=new T.Matrix4();
+function updateBlades(){for(const {im,list} of bladeSets){for(let i=0;i<list.length;i++){const x=list[i];x.m.updateWorldMatrix(true,false);im.setMatrixAt(i,bladeM.multiplyMatrices(x.m.matrixWorld,x.s))}im.instanceMatrix.needsUpdate=true}}
+updateBlades();
+// ---- Redraw only as often as needed ----
+let lastInput=performance.now(),lastDraw=0,lastBusy=true,rafId=0,paused=false;
+for(const ev of ['pointermove','pointerdown','pointerup','wheel','keydown','click','resize'])window.addEventListener(ev,()=>{lastInput=performance.now()},{passive:true,capture:true});
+function schedule(){if(!paused&&!rafId)rafId=requestAnimationFrame(t=>{rafId=0;render(t)})}
+function pause(p){if(p===paused)return;paused=p;if(p){cancelAnimationFrame(rafId);rafId=0}else{previous=performance.now();lastInput=previous;schedule()}}
+let pageHidden=document.hidden,offscreen=false;
+document.addEventListener('visibilitychange',()=>{pageHidden=document.hidden;pause(pageHidden||offscreen)});
+new IntersectionObserver(es=>{offscreen=!es[0].isIntersecting;pause(pageHidden||offscreen)}).observe(host);
+let previous=performance.now();function render(now){
+ if(!lastBusy&&!drag&&now-lastInput>150&&now-lastDraw<32){schedule();return}
+ lastDraw=now;const dt=Math.min((now-previous)/1000,.05);previous=now;const t=motion?1-Math.exp(-dt*7):1;for(const k of Object.keys(view))view[k]+=(desired[k]-view[k])*t;const dx=motion&&!active?pointer.x*.10:0;const horizontal=view.distance*Math.cos(view.pitch);camera.position.set(view.x+Math.sin(view.yaw)*horizontal+dx,view.y+Math.sin(view.pitch)*view.distance,Math.cos(view.yaw)*horizontal);camera.lookAt(view.x,view.y,0);const ease=1-Math.exp(-dt*9),reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
  miniature.rotation.y+=(modelTarget-miniature.rotation.y)*(reduce?1:ease);
  if(!document.querySelector('#mailbox-dialog').open)mailboxOpen=false;
  mailDoor.rotation.x+=((mailboxOpen?1.25:0)-mailDoor.rotation.x)*(reduce?1:ease);
@@ -689,7 +757,7 @@ let previous=performance.now();function render(now){const dt=Math.min((now-previ
  chimeSwing.rotation.z=chimeTime&&!reduce?Math.sin((3-chimeTime)*8)*.22*chimeTime/3:0;
  nightMix+=((night?1:0)-nightMix)*(reduce?1:1-Math.exp(-dt*3));applyTime(nightMix);
  for(const [id,l] of Object.entries(roomLights)){const want=nightMix*2.2+((hover===id||active===id)?3.2:0);l.intensity+=(want-l.intensity)*(reduce?1:ease)}
- {const tt=now/1000;for(const w of swayers)w.o.rotation.z=reduce||!motion?0:Math.sin(tt*w.sp+w.ph)*w.amp+Math.sin(tt*w.sp*2.3+w.ph)*w.amp*.3}
+ {const tt=now/1000;for(const w of swayers)w.o.rotation.z=reduce||!motion?0:Math.sin(tt*w.sp+w.ph)*w.amp+Math.sin(tt*w.sp*2.3+w.ph)*w.amp*.3;updateBlades()}
  if(motion&&!reduce)for(const c of clouds){c.position.x+=dt*.35;if(c.position.x>80)c.position.x=-80}
  if(!jump&&catQueue.length&&catQueue[0].jump){const j=catQueue.shift();jump={from:cat.position.toArray(),to:j.jump,t:0,rest:false};if(catMixer)catMixer.setTime(0)}
  if(!jump&&!catQueue.length&&rests[catDest]&&catState==='idle'){const r=rests[catDest];jump={from:cat.position.toArray(),to:r.p,t:0,rest:true,rot:r.r};catState='jump';if(catMixer)catMixer.setTime(0)}
@@ -704,7 +772,9 @@ let previous=performance.now();function render(now){const dt=Math.min((now-previ
  else if(catState==='idle'){let d=.95-cat.rotation.y;d=Math.atan2(Math.sin(d),Math.cos(d));cat.rotation.y+=d*Math.min(1,dt*4);if(catMixer){catWalk.time+=(catIdleT-catWalk.time)*Math.min(1,dt*8);catMixer.update(0)}}
  catHit.position.set(cat.position.x,cat.position.y+.6,cat.position.z);
  if(bubbleTime>0){bubbleTime-=dt;const below=innerWidth<700;bubble.classList.toggle('below',below);const v=new T.Vector3(cat.position.x,cat.position.y+(below?0:1.25),cat.position.z).project(camera),r=host.getBoundingClientRect(),on=v.z<1&&Math.abs(v.x)<.98&&v.y<.95&&v.y>-1;bubble.hidden=!on;if(on){bubble.style.left=(r.left+(v.x+1)/2*r.width)+'px';bubble.style.top=(r.top+(1-v.y)/2*r.height)+'px'}}else bubble.hidden=true;
- renderer.render(scene,camera);requestAnimationFrame(render)}requestAnimationFrame(render);document.querySelector('#loading').hidden=true;setTimeout(()=>milliSay('我是米利，点一个房间，我带你去～',"I'm Millie. Pick a room and I'll show you around!",5),900);
+ const settling=Object.keys(view).some(k=>Math.abs(desired[k]-view[k])>1e-3)||Math.abs(modelTarget-miniature.rotation.y)>1e-3||Math.abs((mailboxOpen?1.25:0)-mailDoor.rotation.x)>1e-3||Math.abs((night?1:0)-nightMix)>1e-3||Object.entries(roomLights).some(([id,l])=>Math.abs(nightMix*2.2+((hover===id||active===id)?3.2:0)-l.intensity)>.01);
+ lastBusy=settling||catTime>0||chimeTime>0||bubbleTime>0||catQueue.length>0||!!jump||!!drag;
+ renderer.render(scene,camera);schedule()}schedule();document.querySelector('#loading').hidden=true;setTimeout(()=>milliSay('我是米利，点一个房间，我带你去～',"I'm Millie. Pick a room and I'll show you around!",5),900);
 renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();document.querySelector('#fallback').hidden=false;host.hidden=true});
 }catch(error){console.error('3D scene unavailable',error);document.querySelector('#canvas').hidden=true;document.querySelector('#fallback').hidden=false;document.querySelector('#loading').hidden=true;motionButton.hidden=true;document.querySelector('#time-toggle')?.remove();}
 
