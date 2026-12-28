@@ -738,7 +738,7 @@ fillDirectory=function(){
  const has=(p,re)=>p.category.some(c=>re.test(c));
  const groups=active==='portfolio'
   ?[[en?'Architecture and urban':'建筑与城市',items.filter(p=>has(p,/architecture|urban/i)).map(asItem)],[en?'Installations and builds':'装置与搭建',items.filter(p=>!has(p,/architecture|urban/i)).map(asItem)]]
-  :[[en?'UI / UX product design':'UI / UX 产品设计',items.filter(p=>has(p,/^(ui|ux|uiux)$/i)).map(asItem)],[en?'Game':'游戏',[{title:en?'Millie · playable demo':'《米利》试玩版',meta:en?'Unity game · 2026':'Unity 小游戏 · 2026',href:'/cat-game/'},{title:en?'Crunchy Mint Squishy · play':'《薄荷脆脆捏》',meta:en?'Web game · 2026':'网页小游戏 · 2026',href:'/squishy'}]],[en?'Visual work and internship tools':'视觉与实习作品',items.filter(p=>!has(p,/^(ui|ux|uiux)$/i)).map(asItem)]];
+  :[[en?'UI / UX product design':'UI / UX 产品设计',items.filter(p=>has(p,/^(ui|ux|uiux)$/i)).map(asItem)],[en?'Game':'游戏',[{title:en?'Millie · playable demo':'《米利》试玩版',meta:en?'Unity game · 2026':'Unity 小游戏 · 2026',href:'/cat-game/'},{title:en?'Crispy Squishies · play':'《脆皮捏捏》',meta:en?'Web game · 2026':'网页小游戏 · 2026',href:'/squishy'}]],[en?'Visual work and internship tools':'视觉与实习作品',items.filter(p=>!has(p,/^(ui|ux|uiux)$/i)).map(asItem)]];
  let n=0;
  for(const [label,list] of groups){if(!list.length)continue;const h=document.createElement('h2');h.textContent=label;container.append(h);const ul=document.createElement('ul');
   for(const it of list){n++;const li=document.createElement('li'),link=document.createElement('a'),meta=document.createElement('small'),num=document.createElement('span');num.className='dir-num';num.textContent=String(n).padStart(2,'0');link.textContent=it.title;link.target='_top';
