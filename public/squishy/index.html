@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>脆皮捏捏 · Zoya Yin</title>
-<meta name="description" content="脆皮捏捏：可以在手机、平板和电脑上捏的解压小玩具，有薄巧方方、爆浆咸鸭蛋、特浓牛乳棒、奶油苹果糖、冰裂葵口盘和青铜金面像，还能换桌面。Crispy-shell squishies you can press, crack and knead.">
+<meta name="description" content="脆皮捏捏：可以在手机、平板和电脑上捏的解压小玩具，有薄巧方方、爆浆咸鸭蛋、特浓牛乳棒、奶油苹果糖和冰裂葵口盘，还能换桌面。Crispy-shell squishies you can press, crack and knead.">
 <meta name="theme-color" content="#f6f6f5">
 <link rel="icon" href="/favicon.ico">
 <link rel="canonical" href="https://zoyayin.com/squishy">
@@ -987,7 +987,7 @@ let dirty=false,vw=innerWidth,vh=innerHeight;addEventListener('resize',()=>{if(i
    以后加新款：往 TOYS 里加一项，并在 load() 里按 id 切换造型/配色/音色 */
 let ups=0;const muted=()=>{$('mute').hidden=!Snd.on||Snd.ready()};
 const DESKS=[['white','白桌面'],['check','奶黄格'],['wood','原木']];
-const TOYS=[{id:'mint',name:'薄巧方方',color:'#2f9a83',icon:'<i class="mint"><b></b><b></b><b></b><b></b></i>'},{id:'egg',name:'爆浆咸鸭蛋',color:'#e8651c',icon:'<i class="egg"><b></b></i>'},{id:'milk',name:'特浓牛乳棒',color:'#b4511f',icon:'<i class="milk"><b></b><b></b><b></b><b></b></i>'},{id:'apple',name:'奶油苹果糖',color:'#b5521a',icon:'<i class="apple"><b></b></i>'},{id:'tile',name:'冰裂葵口盘',color:'#3f7f74',icon:'<i class="tile"><b></b></i>'},{id:'mask',name:'青铜金面像',color:'#a8741c',icon:'<i class="mask"><b></b></i>'}];
+const TOYS=[{id:'mint',name:'薄巧方方',color:'#2f9a83',icon:'<i class="mint"><b></b><b></b><b></b><b></b></i>'},{id:'egg',name:'爆浆咸鸭蛋',color:'#e8651c',icon:'<i class="egg"><b></b></i>'},{id:'milk',name:'特浓牛乳棒',color:'#b4511f',icon:'<i class="milk"><b></b><b></b><b></b><b></b></i>'},{id:'apple',name:'奶油苹果糖',color:'#b5521a',icon:'<i class="apple"><b></b></i>'},{id:'tile',name:'冰裂葵口盘',color:'#3f7f74',icon:'<i class="tile"><b></b></i>'},{id:'mask',off:1,name:'青铜金面像',color:'#a8741c',icon:'<i class="mask"><b></b></i>'}];
 const MPM={mint:FEEL.mpm,apple:{...FEEL.mpm,G:15,Y:8,creep:.35,vis:.12,jam:[7,42],dough:8.5,paste:6.5,table:3.2,drag:[17,13],knead:1.7,level:.5,pack:.40,back:.10},get apple2(){return this.apple},mask:{...FEEL.mpm,table:3.6,drag:[16,3],pack:.36,back:.10,G:13,Y:5.5,creep:.8,vis:.14,jam:[4,42],dough:5.2,paste:1.7,knead:2},tile:{...FEEL.mpm,table:2.6,drag:[12,3],pack:.50,back:.16,G:11.5,Y:4,vis:.15,jam:[2.6,40],dough:3.6,paste:1.7,knead:2.3},milk:{...FEEL.mpm,G:12,Y:5,creep:.8,vis:.14,jam:[6.5,40],dough:5.8,paste:1.7,drag:[14,4.4],knead:2.2,level:.5,pack:.66,back:.20},egg:{...FEEL.mpm,G:12,Y:5,creep:.8,vis:.14,jam:[6.5,34],dough:5.6,paste:.30,drag:[15,2.0],mu:.05,knead:2.7,pack:.62,back:.22}};let toy='mint',slide=null;
 function load(id,b){toy=id;bag=b;EGG=id==='egg';MILK=id==='milk';SX=id==='mask';TILE=id==='tile'||SX;APPLE=id==='apple'||id==='apple2';AV=id==='apple2'?0:1;ROUND=TILE||APPLE;WHOLE=MILK?.95:SX?2.0:ROUND?3.4:1.2;fill=b&&!EGG&&!TILE;ooze=0;gather=0;MPM[id].sub=FEEL.mpm.sub;FEEL.mpm=MPM[id];if(WX){WX.shape(EGG?1:MILK?2:SX?6:TILE?3:APPLE?4+AV:0);WX.vac(!fill&&b||(MILK||APPLE)&&b?1:0)}label(id);for(const k of[...press.keys()])press.delete(k);bits=[];setGrid();makeShell();spawn();rest();sprinkle();rev=9;heal=0;vmax=0;shell(0,false);marks()}
 function next(id=toy,b=bag){if(slide)return;menu(false);for(const k of[...press.keys()])press.delete(k);slide={t:0,id,b,in:false};active=2}
@@ -996,7 +996,7 @@ function sliding(dt){if(!slide)return;active=2;slide.t+=dt;const far=view.vx+1.7
   else{const t=Math.max(0,Math.min(1,slide.t/.62)),u=t-1;view.cx=-far*(1-(1+2.0*u*u*u+1.0*u*u));Snd.bagE=bag?Math.max(Snd.bagE,.45*(1-t)):0;if(t>=1){view.cx=0;slide=null}}}
 const menu=o=>{$('menu').hidden=!o;$('open').setAttribute('aria-expanded',o)};
 function marks(){$('mb').setAttribute('aria-pressed',bag);$('mh').setAttribute('aria-pressed',!bag);for(const e of $('toys').children)e.setAttribute('aria-pressed',e.dataset.id===toy)}
-for(const t of TOYS){const e=document.createElement('button');e.dataset.id=t.id;e.innerHTML=t.icon;e.append(t.name);e.onclick=()=>next(t.id);$('toys').append(e)}
+for(const t of TOYS){if(t.off)continue;const e=document.createElement('button');e.dataset.id=t.id;e.innerHTML=t.icon;e.append(t.name);e.onclick=()=>next(t.id);$('toys').append(e)}
 {const D=$('desk'),set=n=>{desk=n;active=Math.max(active,.3);[...D.children].forEach((e,i)=>e.setAttribute('aria-pressed',i===n))};
   DESKS.forEach(([c,t],i)=>{const e=document.createElement('button'),k=document.createElement('i');k.className=c;e.append(k,t);e.onclick=()=>{set(i);try{localStorage.setItem('nie-desk',i)}catch{}};D.append(e)});
   let n=0;try{n=+localStorage.getItem('nie-desk')||0}catch{}set(DESKS[n]?n:0)}
@@ -1033,7 +1033,7 @@ function frame(t){
   if(dirty){dirty=false;resize()}sliding(Math.min(dt,.034));if(active>0){active-=dt;tick(dt);render();if(press.size)pace(dt)}
   Snd.watch(dt);Snd.tick(dt);
 }
-resize();load(['egg','milk','tile','apple','apple2','mask'].find(k=>location.hash==='#'+k)||'mint',true);
+resize();load(['egg','milk','tile','apple','apple2'].find(k=>location.hash==='#'+k)||'mint',true);
 window.__t={wx:()=>!!WX,js:()=>{WX=null},raw:()=>({px,py,cf,np}),tick:n=>{for(let i=0;i<n;i++)step(1/60)},render,down,up,move,Snd,next,sliding,view,isSliding:()=>!!slide,mode2:(b,id='mint')=>load(id,b),desk:n=>{desk=n},burst:()=>ooze,vol:()=>{let v=0;for(let p=0;p<np;p++)if(ty[p])v+=h0(rx[p],ry[p])*(.12+.88*th[p]);let top=0,n=0,e=0;for(let k=0;k<NN;k++)top=Math.max(top,HR[k]);return[v,top]},np:()=>[np,vmax],late:()=>late,under:()=>{const b=cells.filter(c=>c.L);return[b.length,b.filter(c=>c.vis>.5).length]},stat:()=>{const a=cells.filter(c=>!c.L).map(c=>c.A).sort((x,y)=>x-y);return[broken,cells.length,+a[0].toFixed(4),+a[a.length>>1].toFixed(4),+a[a.length-1].toFixed(3)]}};
 requestAnimationFrame(frame);
 }
