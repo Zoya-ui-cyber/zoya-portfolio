@@ -1,4 +1,4 @@
-/* 明暗斗地主：两副牌带王 108 张，五人，每人 20 张，8 张底牌。不叫地主：发完牌翻一张牌（不翻王），
+/* 明暗斗地主：两副牌带王 108 张，五人，每人 21 张，3 张底牌。不叫地主：发完牌翻一张牌（不翻王），
    第一副的这张在谁手里，谁就是明地主（拿底牌、先出）；第二副的这张在谁手里，谁就是暗地主，这张牌是他的万能牌（除了王什么都能当）。
    明地主 + 暗地主一伙，另外三人是农民；谁先出完，他那一伙就赢。两张都在同一人手里：他一个人打四个。
    炸弹 4 张起，张数多的大，同张数比点数；四张王是天王炸，最大。计分简单输赢：赢的每人 +1、输的每人 −1，一个人打四个时他 ±2。
@@ -58,13 +58,13 @@ function deal(S, ctx) {
   const seated = S.seats.filter(Boolean).length; if (seated < N) return '明暗斗地主要五个人都坐下，空位可以加机器人';
   let cards, hands, k, a, d;
   for (let t = 0; t < 50; t++) {
-    cards = C.shuffle(C.deck(2, true)); hands = Array.from({ length: N }, (_, s) => cards.slice(s * 20, s * 20 + 20));
+    cards = C.shuffle(C.deck(2, true)); hands = Array.from({ length: N }, (_, s) => cards.slice(s * 21, s * 21 + 21));
     const faces = Array.from({ length: 52 }, (_, i) => i).filter(i => hands.some(h => h.includes(i)) && hands.some(h => h.includes(i + 54)));
     if (!faces.length) continue; k = faces[ctx.pick(faces.length)];
     a = hands.findIndex(h => h.includes(k)); d = hands.findIndex(h => h.includes(k + 54)); break;
   }
-  S.hands = hands; S.hands[a] = [...S.hands[a], ...cards.slice(100)];
-  S.md = { flip: k, lord: a, dark: d, wild: k + 54, shown: false, bottom: cards.slice(100), n: Array(N).fill(0), bombs: 0, win: '', solo: a === d };
+  S.hands = hands; S.hands[a] = [...S.hands[a], ...cards.slice(105)];
+  S.md = { flip: k, lord: a, dark: d, wild: k + 54, shown: false, bottom: cards.slice(105), n: Array(N).fill(0), bombs: 0, win: '', solo: a === d };
   S.dz = S.md;   // table.js 里斗地主的通用代码看 S.dz
   Object.assign(S, { rest: [], gid: ctx.rid(), phase: 'play', plays: Array(N).fill(null), done: [], top: null, trib: null, hist: [], turn: a,
     note: `翻到 ${C.info(k).label}：${S.seats[a].name}是明地主，拿走底牌先出。另一副的 ${C.info(k).label} 在谁手里，谁就是暗地主` });
@@ -136,7 +136,7 @@ function decide(v) {
   const h = v.hand, wild = z.iDark ? z.wild : null, L = z.lord, D = z.dark;
   const lordSide = me === L || me === D, mates = lordSide ? [L, D].filter(q => q >= 0 && q !== me) : v.seats.map((x, q) => q).filter(q => q !== me && q !== L && q !== D && D >= 0);
   const enemies = v.seats.map((x, q) => q).filter(q => q !== me && !mates.includes(q) && (lordSide || q === L || q === D));
-  const en = Math.min(...enemies.map(q => v.seats[q]?.n ?? 20), 20), top = v.top && v.top.seat !== me ? v.topCombo : null;
+  const en = Math.min(...enemies.map(q => v.seats[q]?.n ?? 21), 21), top = v.top && v.top.seat !== me ? v.topCombo : null;
   const all = analyze(h, wild).filter(x => beats(x, top)); if (all.length) return { t: 'play', c: h, k: all[0].type };
   const list = cands(h, wild);
   if (!top) {
@@ -177,7 +177,7 @@ function hints(v) {
 const cd = (r, s = 0) => r === '小王' ? 52 : r === '大王' ? 53 : s * 13 + RK.indexOf(r);
 const RULES = [
   { id: 'win', h: '怎么赢', body: [['p', '五个人，两副牌带王。明地主和暗地主一伙，另外三个人是农民。'], ['p', '谁先出完，他那一伙就赢。'], ['p', '暗地主是谁一开始只有他自己知道，打出万能牌就暴露了。']] },
-  { id: 'lord', h: '明地主和暗地主', body: [['ol', ['每人 20 张，留 8 张底牌。不叫地主。', '发完牌翻一张牌（不会翻到王）。第一副的这张在谁手里，谁就是明地主，拿走 8 张底牌先出。', '第二副的这张在谁手里，谁就是暗地主。这张牌是他的万能牌，除了大小王，当什么牌都行。', '两张都在同一个人手里：他一个人打四个。']]] },
+  { id: 'lord', h: '明地主和暗地主', body: [['ol', ['每人 21 张，留 3 张底牌。不叫地主。', '发完牌翻一张牌（不会翻到王）。第一副的这张在谁手里，谁就是明地主，拿走 8 张底牌先出。', '第二副的这张在谁手里，谁就是暗地主。这张牌是他的万能牌，除了大小王，当什么牌都行。', '两张都在同一个人手里：他一个人打四个。']]] },
   { id: 'rank', h: '牌的大小', body: [['p', '不分花色，从小到大：'], ['order', [cd('3'), cd('10', 1), cd('K', 2), cd('A', 3), cd('2'), cd('小王'), cd('大王')]]] },
   { id: 'combo', h: '牌型', body: [
     ['ex', [['单张', [cd('7')]], ['对子', [cd('9'), cd('9', 1)]], ['三张', [cd('5'), cd('5', 1), cd('5', 2)]], ['三带一', [cd('8'), cd('8', 1), cd('8', 2), cd('3', 3)]], ['三带一对', [cd('J'), cd('J', 1), cd('J', 2), cd('4'), cd('4', 3)]]]],
