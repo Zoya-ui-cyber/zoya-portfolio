@@ -342,12 +342,15 @@ function seat(V, s) {
   return r;
 }
 const stage = V => V.g?.ph === 'day' && ['speak', 'last'].includes(V.g.step) ? V.g.actor : -1;
-/* 通话规则：白天大家都能说；出局的人闭麦但画面照常（遗言时可以说）。天黑每个人只看得到、听得到自己；狼人行动时狼队友之间能互相看到、听到。
-   返回 null = 不限制；{ mic: 自己能不能出声, only: 只看/听这些人（[] = 谁都不看不听）, msg: 提示 } */
+/* 通话规则：白天大家都能说；出局的人之间可以互相说话，活着的人（和旁观的人）听不到出局的人，画面照常；留遗言时大家都听得到。
+   天黑每个人只看得到、听得到自己；狼人行动时狼队友之间能互相看到、听到；出局的人天黑也只和出局的人互相看、互相听。
+   返回 null = 不限制；{ mic: 自己能不能出声, only: 只看/听这些人（[] = 谁都不看不听）, deaf: 听不到这些人（画面照常）, msg: 提示 } */
 const hush = V => { const g = V.g; if (!g?.ph || g.ph === 'end') return null; const me = V.you, id = s => V.seats[s]?.id;
-  if (g.ph === 'night') { if (me >= 0 && g.up && g.role === 'wolf' && g.step === 'wolf') return { mic: true, only: (g.mates || []).filter(s => g.alive.includes(s)).map(id).filter(Boolean), msg: '狼人行动：只有狼队友看得到、听得到你' }; return { mic: false, only: [], msg: '天黑了：麦克风已静音，也看不到、听不到别人' }; }
-  if (me >= 0 && !g.up && !(g.actor === me && g.step === 'last')) return { mic: false, only: null, msg: '你已出局：麦克风已静音，画面照常' };
-  return null; };
+  const dead = V.seats.map((x, s) => x && !x.bot && !g.alive.includes(s) ? s : -1).filter(s => s >= 0 && s !== me), deadIds = dead.map(id).filter(Boolean), out = me >= 0 && !g.up;
+  if (g.ph === 'night') { if (out) return { mic: true, only: deadIds, msg: '天黑了：只有出局的人之间看得到、听得到彼此' }; if (me >= 0 && g.up && g.role === 'wolf' && g.step === 'wolf') return { mic: true, only: (g.mates || []).filter(s => g.alive.includes(s)).map(id).filter(Boolean), msg: '狼人行动：只有狼队友看得到、听得到你' }; return { mic: false, only: [], msg: '天黑了：麦克风已静音，也看不到、听不到别人' }; }
+  if (out && !(g.actor === me && g.step === 'last')) return { mic: true, only: null, msg: '你已出局：只有出局的人听得到你说话' };
+  const mute = deadIds.filter((x, i) => !(g.step === 'last' && dead[i] === g.actor));   // 留遗言的人大家都听得到
+  return mute.length ? { mic: true, only: null, deaf: mute } : null; };
 function turnMsg(V) {
   const g = V.g; if (!g?.ph || V.you < 0) return '';
   if (myStep(V)) return { guard: '守卫请行动', wolf: '狼人请行动', witch: '女巫请行动', seer: '预言家请行动' }[g.step];

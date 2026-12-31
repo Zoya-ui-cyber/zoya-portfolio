@@ -103,7 +103,7 @@ async function gotRoom(m) {
 
 /* ---------- 进出房间 ---------- */
 let libP = null;
-const lib = () => window.supabase ? Promise.resolve() : libP ||= new Promise((ok, no) => { const s = mk('script'); s.src = 'assets/supabase.js?v=2612311607'; s.onload = ok; s.onerror = () => { libP = null; no(); }; document.head.append(s); });
+const lib = () => window.supabase ? Promise.resolve() : libP ||= new Promise((ok, no) => { const s = mk('script'); s.src = 'assets/supabase.js?v=2612311633'; s.onload = ok; s.onerror = () => { libP = null; no(); }; document.head.append(s); });
 async function join(id) {
   if (!api.canOnline()) return api.toast('联机需要高级账号');
   const my = ++token; rid = id; rev = 0; tries = 0; status('正在连接…');
@@ -331,7 +331,7 @@ function bcUI() {
 }
 function setVol(p, v) { vols[p.name] = Math.max(0, Math.min(2, v)); try { localStorage.setItem(VK, JSON.stringify(vols)); } catch {} voice(p); }
 function voice(p) {
-  if (blocked(p.id) || (!p.bc && api.apart?.(p))) { if (p.gn) p.gn.gain.value = 0; p.a.muted = true; return; }   // 天黑等、或者隔着关上的门：这个人的声音不放   // 天黑等：这个人的声音不放
+  if (blocked(p.id) || deafTo(p.id) || (!p.bc && api.apart?.(p))) { if (p.gn) p.gn.gain.value = 0; p.a.muted = true; return; }   // 天黑等、或者隔着关上的门：这个人的声音不放   // 天黑等：这个人的声音不放
   const v = p.bc ? bcOf(p) : volOf(p), s = p.a.srcObject;
   if (v > 1 && s) try {
     vac ||= new AudioContext(); if (vac.state === 'suspended') vac.resume().catch(() => {});
@@ -344,10 +344,10 @@ function voice(p) {
 /* ---------- 麦克风 ---------- */
 let mic = null, hushed = false;
 /* 狼人杀天黑：麦克风暂时不出声（轨道不断，天亮恢复） */
-let veil = null, veilK = 'null';   // 游戏里的看/听限制：veil 是允许的人（Set），null 不限制
-const blocked = id => !!veil && !veil.has(id);
+let veil = null, veilK = 'null', deaf = null;   // 游戏里的看/听限制：veil 是允许的人（Set），null 不限制
+const blocked = id => !!veil && !veil.has(id), deafTo = id => !!deaf?.has(id);   // deaf：只是听不到（狼人杀出局的人），画面照常
 function hush(o) { if (typeof o === 'boolean') o = o ? { mic: false, only: [] } : null; const k = JSON.stringify(o); if (k === veilK) return; const was = veilK; veilK = k;
-  hushed = !!o && o.mic === false; if (mic) mic.enabled = !hushed; veil = o?.only ? new Set(o.only) : null;
+  hushed = !!o && o.mic === false; if (mic) mic.enabled = !hushed; veil = o?.only ? new Set(o.only) : null; deaf = o?.deaf?.length ? new Set(o.deaf) : null;
   peers.forEach(p => { voice(p); paint(p); }); api.peersChanged?.(); if (o?.msg && JSON.parse(was || 'null')?.msg !== o.msg) api.toast(o.msg); }
 async function micOn() {
   try { const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); if (!rid) return s.getTracks().forEach(t => t.stop()); mic = s.getAudioTracks()[0]; mic.enabled = !hushed; mic.onended = micOff; }
@@ -406,5 +406,5 @@ function init(a) {
   $('invCopy').onclick = async () => { try { await navigator.clipboard.writeText($('invLink').value); } catch { $('invLink').select(); document.execCommand('copy'); } $('invCopy').textContent = '已复制'; setTimeout(() => $('invCopy').textContent = '复制链接', 1800); };
   $('invClose').onclick = () => $('inv').close(); addEventListener('pagehide', () => { if (ch) leave(); });
 }
-return { revoice: () => peers.forEach(voice), hush, blocked, party: () => party, sfuSoon, game, isOwner: () => !!owner, voice: { get: volOf, set: setVol }, shareInfo: () => ({ ...info, down, pick: hw }), micTrack: () => mic, sync: (d, to) => { if (ch && admitted && peers.size) send('sync', d, to); }, quality, init, join, leave, invite, place, urlRoom, status, pushRoom, stateSoon, startShow, stopShow, peers, isGuest: () => !!rid && !owner, inRoom: () => !!rid, sameDev: id => !!dev && peers.get(id)?.dev === dev, meId: () => me, repaint: () => peers.forEach(paint) };
+return { revoice: () => peers.forEach(voice), hush, blocked, deaf: deafTo, party: () => party, sfuSoon, game, isOwner: () => !!owner, voice: { get: volOf, set: setVol }, shareInfo: () => ({ ...info, down, pick: hw }), micTrack: () => mic, sync: (d, to) => { if (ch && admitted && peers.size) send('sync', d, to); }, quality, init, join, leave, invite, place, urlRoom, status, pushRoom, stateSoon, startShow, stopShow, peers, isGuest: () => !!rid && !owner, inRoom: () => !!rid, sameDev: id => !!dev && peers.get(id)?.dev === dev, meId: () => me, repaint: () => peers.forEach(paint) };
 })();
