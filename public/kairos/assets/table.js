@@ -1,6 +1,8 @@
-/* 牌桌：自由出牌 + 掼蛋。房主的浏览器当裁判（房主不在时由先开桌的人当），负责洗牌、发牌、判牌、进贡、升级。
+/* 牌桌：自由出牌 + 掼蛋等。每张牌桌各一份（mkTable），最先上这张桌的人的浏览器当裁判，负责洗牌、发牌、判牌、进贡、升级。
+   裁判走了由还在的人重新开桌。第一张牌桌的消息不带桌号（和旧版兼容），其他桌带 tb = 家具编号。
    每个人只收到自己的手牌；桌上的牌、每人剩几张发给所有人。牌型规则在 cards.js */
-window.TABLE = (() => {
+const TB_VER = (document.currentScript?.src.match(/[?&]v=(\d+)/) || [])[1] || '';   // 发布时加的版本号
+const mkTable = (TB, HUB) => (() => {
 'use strict';
 const mk = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
 const B = (t, f, cls) => { const b = mk('button', 'btn' + (cls ? ' ' + cls : ''), t); b.type = 'button'; b.onclick = e => { e.stopPropagation(); f(); }; return b; };
@@ -10,9 +12,9 @@ let feltOpen = false, felt = (() => { try { return localStorage.getItem('kairos-
 let shown = null, talkF = null; const vids = new Map(), seatEls = new Map();
 let api, el = null, S = null, V = null, refId = null, turnWas = false, meSeat = null, vmOpen = false, waitT = 0, order = [], sel = new Set(), gid = null, drag = null, lay = { x0: 0, step: 0, cw: 64 }, seenTurn = '', setOpen = false, choice = null;
 
-const VER = (document.currentScript?.src.match(/[?&]v=(\d+)/) || [])[1] || '';   // 发布时加的版本号
+const VER = TB_VER, NG = (d, to) => NET.game(TB ? { ...d, tb: TB } : d, to);
 const myId = () => NET.meId() || 'local';
-const KEYS = () => 'kairos-table-' + (NET.urlRoom() || 'local');
+const KEYS = () => 'kairos-table-' + (NET.urlRoom() || 'local') + (TB ? '-' + TB : '');
 const iAmRef = () => !!refId && refId === myId();
 const present = () => new Set([myId(), ...NET.peers.keys()]);
 const nameOf = id => id === myId() ? api.name() : NET.peers.get(id)?.name || '朋友';
@@ -20,7 +22,7 @@ const faceOf = id => id === myId() ? ME.faceIdx() : NET.peers.get(id)?.face ?? 0
 const rid = () => crypto.randomUUID().slice(0, 8);
 const pick = n => { const r = new Uint32Array(1); crypto.getRandomValues(r); return r[0] % n; };
 const rankName = (i, n) => n === 4 && i < 4 ? RANKN[i] : `第${i + 1}名`;
-const canRef = () => !NET.inRoom() || NET.isOwner() || ![...NET.peers.values()].some(p => p.own);
+const canRef = () => true;   // 谁先上桌谁当裁判（不再等房主）
 const R = CARDS.RANKS;
 /* 今晚游戏之王：每局按名次给分（第 1 名 3 分、第 2 名 2 分、第 3 名 1 分；分队的游戏赢的一方每人 3 分），机器人也算。
    积分跟着房间走：房间里的人都走了（超过 10 分钟没人）再开桌就清零 */
@@ -46,9 +48,9 @@ const TOM = '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 9.5c9-1.2 
 const SPLAT = '<svg viewBox="0 0 80 80" aria-hidden="true"><path d="M41 11c5 .3 5.6 8.6 9.8 7.6s7.5-7.4 11-3.6-2.6 9.4.4 12.3 11.3.4 11.2 5.8-9 5.3-8.2 9.5 7.6 8.6 3.4 12-8.1-3.2-11-.3-1.6 11.4-7 11.4-5.2-8.3-9.4-7.4-6.6 8.5-11 5.6.8-9.3-2.1-12.2-11.5 1.6-11.6-3.8 8-6.2 7.1-10.3-8.5-6.6-5.5-10.9 9 .4 11-3-4.6-10 .2-12.2 8 5.2 11 2.2 3.2-8.6 8.7-8.5z" fill="#E0452B" stroke="#3A2415" stroke-width="2.4" stroke-linejoin="round"/><g fill="#F5BE34" stroke="#3A2415" stroke-width="1.1"><ellipse cx="33" cy="37" rx="2.7" ry="1.8" transform="rotate(-20 33 37)"/><ellipse cx="47" cy="45" rx="2.7" ry="1.8" transform="rotate(25 47 45)"/><ellipse cx="39" cy="51" rx="2.5" ry="1.7"/><ellipse cx="48" cy="33" rx="2.5" ry="1.7" transform="rotate(40 48 33)"/></g><path d="M29 29c3-3.2 7-4.3 10.4-3.4" fill="none" stroke="#FFFDF6" stroke-width="2.3" stroke-linecap="round" opacity=".6"/></svg>';
 let aim = false, lastTom = 0;
 function tomBtn() { const b = B('', () => { aim = !aim; sayOpen = setOpen = feltOpen = false; render(); if (aim) api.toast('点一个人，把番茄扔过去'); }, 'ktom' + (aim ? ' on' : '')); b.innerHTML = TOM; b.title = '扔番茄'; b.setAttribute('aria-label', '扔番茄'); b.setAttribute('aria-pressed', aim); return b; }
-function throwTom(to) { aim = false; if (Date.now() - lastTom < 1200) { render(); return api.toast('手酸了，歇一下'); } lastTom = Date.now(); NET.game({ t: 'tom', to }); tomFly(myId(), to); render(); }
+function throwTom(to) { aim = false; if (Date.now() - lastTom < 1200) { render(); return api.toast('手酸了，歇一下'); } lastTom = Date.now(); NG({ t: 'tom', to }); tomFly(myId(), to); render(); }
 function tomFly(from, to) {
-  if (iAmRef() && isBot(to) && !isBot(from) && Math.random() < .5) setTimeout(() => { if (!iAmRef() || !V?.seats.some(x => x && x.id === to)) return; NET.game({ t: 'tom', to: from, b: to }); tomFly(to, from); if (Math.random() < .5) botSay(to, [0, 1, 4].map(BS)); }, 900 + pick(900));   // 机器人有一半机会扔回来
+  if (iAmRef() && isBot(to) && !isBot(from) && Math.random() < .5) setTimeout(() => { if (!iAmRef() || !V?.seats.some(x => x && x.id === to)) return; NG({ t: 'tom', to: from, b: to }); tomFly(to, from); if (Math.random() < .5) botSay(to, [0, 1, 4].map(BS)); }, 900 + pick(900));   // 机器人有一半机会扔回来
   if (!shown || !el || !ui.fx) return; const dst = seatEls.get(to)?.querySelector('.av'); if (!dst || !el.contains(dst)) return;
   const src = seatEls.get(from)?.querySelector('.av'), b = rel(dst), a = src && el.contains(src) ? rel(src) : { x: el.offsetWidth / 2 - 20, y: el.offsetHeight - 60, w: 40, h: 40 };
   const x0 = a.x + a.w / 2 - 18, y0 = a.y + a.h / 2 - 18, x1 = b.x + b.w / 2 - 18, y1 = b.y + b.h / 2 - 18, up = Math.min(140, Math.hypot(x1 - x0, y1 - y0) * .35);
@@ -58,7 +60,7 @@ function tomFly(from, to) {
   const mx = (x1 - x0) / 2, my = (y1 - y0) / 2 - up;
   t.animate([{ transform: 'translate(0,0) rotate(0) scale(.8)' }, { transform: `translate(${mx}px,${my}px) rotate(300deg) scale(1.15)`, offset: .5 }, { transform: `translate(${x1 - x0}px,${y1 - y0}px) rotate(620deg) scale(1)` }], { duration: 620, easing: 'cubic-bezier(.3,.1,.7,1)' }).onfinish = () => { t.remove(); splat(); };
 }
-function say(k) { if (Date.now() - lastSay < 1500) return api.toast('说慢一点'); lastSay = Date.now(); sayOpen = false; NET.game({ t: 'say', k }); sayShow(myId(), k); }
+function say(k) { if (Date.now() - lastSay < 1500) return api.toast('说慢一点'); lastSay = Date.now(); sayOpen = false; NG({ t: 'say', k }); sayShow(myId(), k); }
 function drawSay() {
   ui.sp.hidden = !sayOpen; if (!sayOpen) return;
   const g = mk('div', 'ksays'); SAYS.forEach((t, k) => g.append(B(t, () => say(k), 'ghost'))); SAYS2.forEach((t, k) => g.append(B(t, () => say(S2 + k), 'ghost hot')));
@@ -75,8 +77,9 @@ function valid(s) {
   return s && s.cfg && Array.isArray(s.seats) && s.seats.length === s.cfg.n && Array.isArray(s.hands) && s.hands.length === s.cfg.n && s.match && Array.isArray(s.hist)
     && ['seat', 'tribute', 'return', 'play', 'bid', 'over', 'match'].includes(s.phase) && Array.isArray(s.plays) && Array.isArray(s.done);
 }
+let refSince = 0;
 function becomeRef() {
-  refId = myId(); let s = null; try { s = JSON.parse(localStorage.getItem(KEYS())); } catch {}
+  refId = myId(); refSince = Date.now(); let s = null; try { s = JSON.parse(localStorage.getItem(KEYS())); } catch {}
   S = valid(s) ? s : fresh(); if (!S.king || (present().size <= 1 && Date.now() - (S.king.seen || 0) > 6e5)) S.king = { pts: {} }; S.seats.forEach(x => { if (x?.bot && /^机器人./.test(x.name) && !S.seats.some(y => y && y.name === x.name.slice(3))) x.name = x.name.slice(3); }); push();
 }
 /* 断线重进会换新编号：座位上的人不在了、又来了同名的人，就把座位还给他 */
@@ -97,7 +100,7 @@ function need(s) {   // 这个座位现在要做什么（进贡、还贡）
 }
 function viewFor(id) {
   const here = present(), you = seatOf(id), last = S.hist[S.hist.length - 1];
-  return { ver: VER, gid: S.gid, ref: myId(), refName: api.name(), own: !!NET.isOwner(), mode: S.mode, cfg: S.cfg, phase: S.phase, turn: S.turn, done: S.done, rest: S.rest.length, note: S.note,
+  return { ver: VER, gid: S.gid, ref: myId(), refName: api.name(), own: !!NET.isOwner(), since: refSince, mode: S.mode, cfg: S.cfg, phase: S.phase, turn: S.turn, done: S.done, rest: S.rest.length, note: S.note,
     top: S.top && { seat: S.top.seat, name: S.top.combo?.name || '' }, match: S.match,
     trib: S.trib && { give: S.trib.give, back: S.trib.back, recv: S.trib.recv },
     seats: S.seats.map((x, i) => x && { id: x.id, name: x.name, face: x.face, n: S.hands[i].length, on: !!x.bot || here.has(x.id), bot: !!x.bot, auto: !!x.auto }), plays: S.plays, you, hand: you >= 0 ? S.hands[you] : [],
@@ -106,7 +109,7 @@ function viewFor(id) {
 function push() {
   if (!iAmRef()) return; rebind(); pushN++; (S.king || (S.king = { pts: {} })).seen = Date.now();
   try { localStorage.setItem(KEYS(), JSON.stringify(S)); } catch {}
-  NET.peers.forEach((p, id) => NET.game({ t: 'view', v: viewFor(id) }, id));
+  NET.peers.forEach((p, id) => NG({ t: 'view', v: viewFor(id) }, id));
   apply(viewFor(myId()));
   botPlan();
 }
@@ -166,7 +169,7 @@ function newBot() {
 /* 机器人说话：裁判替它发；最多 6 秒一句 */
 function botSay(id, list, p = 1) {
   if (!id || Date.now() - botSaid < 6000 || Math.random() > p) return; botSaid = Date.now();
-  const k = list[pick(list.length)]; NET.game({ t: 'say', k, b: id }); sayShow(id, k);
+  const k = list[pick(list.length)]; NG({ t: 'say', k, b: id }); sayShow(id, k);
 }
 function botReact(s, d, x) {
   const id = x.id, h = S.hands[s] || [];
@@ -230,7 +233,7 @@ function botSlow(s, x, d) {
 }
 function act(d, from) {
   const me = from === myId(), seat = seatOf(from), n = S.cfg.n, G = S.mode === 'guandan', live = LIVE.includes(S.phase);
-  const no = m => { if (!m) return; if (isBot(from)) botBad = true; else if (me) api.toast(m); else NET.game({ t: 'err', m }, from); };
+  const no = m => { if (!m) return; if (isBot(from)) botBad = true; else if (me) api.toast(m); else NG({ t: 'err', m }, from); };
   if (S.mode === 'uno' && UNO.ACTS.includes(d.t)) { const r = UNO.act(S, d, { from, me, here: present(), name: nameOf, face: faceOf, snap, newBot }); if (r === true) push(); else if (typeof r === 'string') no(r); return; }
   { const P = GM(S.mode); if (P && P.ACTS.includes(d.t)) { const r = P.act(S, d, { from, me, here: present(), name: nameOf, face: faceOf, snap, newBot }); if (r === true) push(); else if (typeof r === 'string') no(r); return; }
     if (P && !P.bots && ['bot', 'auto'].includes(d.t)) return; if (P && ['trib', 'ret', 'play', 'pass', 'undo'].includes(d.t)) return; }
@@ -331,7 +334,7 @@ setInterval(() => { try { if (iAmRef() && S && GM(S.mode)?.tick?.(S, Date.now())
 setInterval(() => { if (!el || !shown) return; el.querySelectorAll('.pgcd').forEach(e => { e.textContent = Math.max(0, Math.ceil((+e.dataset.end - Date.now()) / 1000)) + ' 秒'; }); }, 1000);
 let voiceKey = null, speechKey = null;
 /* ================= 消息 ================= */
-const beatsV = (a, b, aid, bid) => (LIVE.includes(a.phase) - LIVE.includes(b.phase)) || (!!a.own - !!b.own) || (aid < bid ? 1 : -1);
+const beatsV = (a, b, aid, bid) => (LIVE.includes(a.phase) - LIVE.includes(b.phase)) || ((b.since || 0) - (a.since || 0) > 0 ? 1 : (b.since || 0) - (a.since || 0) < 0 ? -1 : 0) || (aid < bid ? 1 : -1);   // 正在打的优先，再看谁先开的桌
 function okView(v) {
   return v && typeof v.gid === 'string' && v.cfg && v.match && Array.isArray(v.seats) && v.seats.length >= (v.mode === 'uno' || GM(v.mode) ? 0 : 2) && v.seats.length <= (v.mode === 'uno' ? UNO.MAX : GM(v.mode)?.MAX || MAXN) && Array.isArray(v.hand) && v.hand.length <= 300 && v.hand.every(x => Number.isInteger(x) && x >= 0 && x < 216) && Array.isArray(v.plays);
 }
@@ -341,7 +344,7 @@ function got(d, from) {
   if (d.t === 'tom') { if (from === myId() || typeof d.to !== 'string') return; if (d.b) { if (from === refId && isBot(d.b)) tomFly(d.b, d.to); } else tomFly(from, d.to); return; }
   if (d.t === 'view') {
     if (!okView(d.v) || from === myId()) return;
-    if (iAmRef()) { if (beatsV(viewFor(myId()), d.v, myId(), from) > 0) { NET.game({ t: 'view', v: viewFor(from) }, from); return; } S = null; api.toast(`牌桌改由${d.v.refName || '朋友'}当裁判`); }
+    if (iAmRef()) { if (beatsV(viewFor(myId()), d.v, myId(), from) > 0) { NG({ t: 'view', v: viewFor(from) }, from); return; } S = null; api.toast(`牌桌改由${d.v.refName || '朋友'}当裁判`); }
     else if (refId && refId !== from && present().has(refId) && V && beatsV(V, d.v, refId, from) > 0) return;
     refId = from; clearTimeout(waitT); apply(d.v); return;
   }
@@ -352,21 +355,21 @@ function got(d, from) {
     else { refId = d.id; api.toast(`${nameOf(d.id)}现在是裁判`); render(); }
     return;
   }
-  if (d.t === 'ask') { if (iAmRef()) NET.game({ t: 'view', v: (rebind(), viewFor(from)) }, from); else if (!refId && NET.isOwner()) becomeRef(); return; }
+  if (d.t === 'ask') { if (iAmRef()) NG({ t: 'view', v: (rebind(), viewFor(from)) }, from); return; }
   if (iAmRef()) act(d, from);
 }
-const ask = d => iAmRef() ? act(d, myId()) : refId && NET.game(d, refId);
+const ask = d => iAmRef() ? act(d, myId()) : refId && NG(d, refId);
 /* 把裁判交给房间里的另一个人：整桌状态（不带撤回记录）发给他，自己不再保存这一桌 */
 /* 同一账号在新设备进房间：这台把座位（是裁判的话连整桌）交过去，然后退出 */
 function remap(a, b) { S = JSON.parse(JSON.stringify(S).split(JSON.stringify(a)).join(JSON.stringify(b))); }
 function yieldTo(id) {
   if (iAmRef() && S) { remap(myId(), id); handoff(id); return true; }
-  if (refId && V && V.you >= 0) NET.game({ t: 'give', to: id }, refId);
+  if (refId && V && V.you >= 0) NG({ t: 'give', to: id }, refId);
   return false;
 }
 function handoff(id) {
   if (!iAmRef() || !NET.peers.has(id)) return;
-  NET.game({ t: 'ref', id, s: { ...S, hist: [] } }, id); NET.game({ t: 'ref', id });
+  NG({ t: 'ref', id, s: { ...S, hist: [] } }, id); NG({ t: 'ref', id });
   clearTimeout(botT); botT = 0; botAnim = false; try { localStorage.removeItem(KEYS()); } catch {}
   refId = id; S = null; api.toast(`${nameOf(id)}现在是裁判`); render();
 }
@@ -391,7 +394,7 @@ function apply(v) {
   if (!isOpen()) { if (mine && seenTurn !== key) api.toast(gt ? '牌桌：' + gt : v.need ? '牌桌：轮到你进贡/还贡' : v.phase === 'bid' ? '牌桌：轮到你叫地主' : '牌桌：轮到你出牌了'); else if (v.you >= 0 && was?.gid !== v.gid && v.phase !== 'seat') api.toast('牌桌发牌了'); }
   if (mine && !turnWas && was) sfx('turn'); turnWas = mine;
   if (mine) seenTurn = key;
-  { const P = GM(v.mode), st = P?.stage?.(v); window.CAMS?.stage?.(st >= 0 ? v.seats[st]?.id || null : null); NET.hush?.(P?.hush?.(v) || null);
+  if (HUB.lead(self, v)) { const P = GM(v.mode), st = P?.stage?.(v); window.CAMS?.stage?.(st >= 0 ? v.seats[st]?.id || null : null); NET.hush?.(P?.hush?.(v) || null);
     const vc = P?.voice?.(v); if (P && !vc && voiceKey === null) voiceKey = '';   // 开局前就在：开局时要念
     const sp = P?.speech?.(v); if (sp && sp.key !== speechKey) { const fresh = speechKey === null || !was; speechKey = sp.key; const who = v.seats[sp.s]; if (!fresh && who) { const bid = who.id, tx = sp.text; PG.botSpeak?.(tx, who.name || String(sp.s), on => { const cur = says.get(bid); if (on) says.set(bid, { t: tx, until: Date.now() + 60000, long: true }); else if (cur && cur.t === tx) says.delete(bid); else return; render(); });   /* 气泡跟着声音：开口才冒，说完就收 */ } } else if (P && !sp && speechKey === null) speechKey = '';
     PG.listen?.(!!P?.listen?.(v), txt => { const items = GM()?.parse?.(V, txt); if (items?.length) ask({ t: 'claim', items }); });
@@ -411,7 +414,7 @@ function drawVer() {
 }
 function start() {
   if (!NET.inRoom()) return becomeRef();
-  NET.game({ t: 'ask' }); clearTimeout(waitT);
+  NG({ t: 'ask' }); clearTimeout(waitT);
   waitT = setTimeout(() => { if (!refId && canRef()) becomeRef(); else render(); }, 900);
 }
 /* 牌桌放在家具窗口里：app 把 element() 放进窗口，窗口展开/家具模式/隐藏时调用 show() */
@@ -426,7 +429,7 @@ function fit() {
   fitPlays(); fitCenter(); placeSlots(); placeSays();
 }
 const zoomOf = () => { const r = ui.hand.getBoundingClientRect(); return r.width / (ui.hand.offsetWidth || 1) || 1; };
-function show(m) { shown = m || null; document.body.classList.toggle('carding', !!shown); if (shown !== 'full') stopDeal(); if (!shown) { setOpen = feltOpen = false; return; } if (!refId) start(); if (!fitObs && el.parentElement) { fitObs = new ResizeObserver(() => { fit(); clearTimeout(reT); reT = setTimeout(() => { if (shown && V) render(); }, 160); });   /* 转屏、窗口变大小后座位重新排 */ fitObs.observe(el.parentElement); } fit(); render(); }
+function show(m) { shown = m || null; HUB.shown(); if (shown !== 'full') stopDeal(); if (!shown) { setOpen = feltOpen = false; return; } if (!refId) start(); if (!fitObs && el.parentElement) { fitObs = new ResizeObserver(() => { fit(); clearTimeout(reT); reT = setTimeout(() => { if (shown && V) render(); }, 160); });   /* 转屏、窗口变大小后座位重新排 */ fitObs.observe(el.parentElement); } fit(); render(); }
 function peersChanged() {
   if (!api) return;
   if (refId && !iAmRef() && !NET.peers.has(refId)) { refId = null; V = null; gid = null; render(); if (shown) { api.toast('裁判离开了，正在重新开桌'); setTimeout(() => { if (!refId) start(); }, 1500); } return; }
@@ -1209,5 +1212,27 @@ function drawRules() {
 }
 
 function init(a) { api = a; }
-return { init, element, show, talk, got, peersChanged, reset, yieldTo, live: () => V && LIVE.includes(V.phase) ? V.seats.filter(Boolean).length : 0, isOpen };
+const self = { init, element, show, talk, got, peersChanged, reset, yieldTo, live: () => V && LIVE.includes(V.phase) ? V.seats.filter(Boolean).length : 0, isOpen, isShown: () => !!shown, seated: () => !!V && V.you >= 0 };
+return self;
+})();
+/* 房间里的几张牌桌：按家具编号各开一份。房间家具里第一张牌桌用空桌号 */
+window.TABLE = (() => {
+  let api = null, lead = null, talkF = null; const T = new Map();
+  const first = () => api?.tables?.()[0] || '';
+  const keyOf = u => !u || u === first() ? '' : String(u);
+  const HUB = {
+    shown: () => document.body.classList.toggle('carding', [...T.values()].some(t => t.isShown())),
+    lead: (t, v) => { if (v.you >= 0 || !lead || !T.has(lead.k) || !(lead.t.seated() || lead.t.isShown())) lead = { t, k: [...T].find(([, x]) => x === t)?.[0] }; return lead.t === t; }   // 狼人杀闭眼、发言放大这些全局效果只听自己坐的那桌
+  };
+  const of = u => { const k = keyOf(u); let t = T.get(k); if (!t) { t = mkTable(k, HUB); T.set(k, t); if (api) t.init(api); if (talkF) t.talk(talkF); } return t; };
+  const all = f => T.forEach(f);
+  return {
+    init: a => { api = a; all(t => t.init(a)); of(''); }, of,
+    element: u => of(u).element(), show: (m, u) => of(u).show(m),
+    got: (d, from) => { if (!d) return; const k = typeof d.tb === 'string' ? d.tb.slice(0, 40) : ''; if (k && !(api?.tables?.() || []).includes(k)) return; of(k).got(d, from); },
+    talk: f => { talkF = f; all(t => t.talk(f)); }, peersChanged: () => all(t => t.peersChanged()), reset: () => all(t => t.reset()),
+    yieldTo: id => { let r = false; all(t => { if (t.yieldTo(id)) r = true; }); return r; },
+    live: u => u === undefined ? [...T.values()].reduce((n, t) => n + t.live(), 0) : (T.has(keyOf(u)) ? T.get(keyOf(u)).live() : 0),
+    isOpen: () => [...T.values()].some(t => t.isOpen())
+  };
 })();

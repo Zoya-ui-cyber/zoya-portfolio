@@ -18,7 +18,7 @@ const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 let doors = {}, walkNow = null;
 let seq = Date.now(), night = load('kairos-night') === '1';   // 白天/夜晚：每人自己记，有人切换时同步给房间里的人
 const uid = () => 'u' + (seq++).toString(36);
-const fresh = (map = 'flat') => ({ map, items: copy(MAPS[map].layout), floors: {}, walls: {}, v: 2, r: 7 });
+const fresh = (map = 'flat') => ({ map, items: copy(MAPS[map].layout), floors: {}, walls: {}, v: 2, r: 8 });
 function initial() {
   try { const s = JSON.parse(load(KEY)); if (s && Array.isArray(s.items)) { s.items = s.items.filter(o => DEF[o.id]); Object.values(s.other || {}).forEach(m => m.items = (m.items || []).filter(o => DEF[o.id])); s.floors ||= {}; s.walls ||= {}; return s; } } catch {}
   const base = fresh();
@@ -63,6 +63,7 @@ function cardsDefault(r) {
   if ((r.r | 0) < 3) { r.r = 3; cardsTea(r); }
   if ((r.r | 0) < 6) { r.r = 6; cardsSet(r); }
   if ((r.r | 0) < 7) { r.r = 7; r.map ||= 'small'; }   // 旧存档留在原来的房子，房主可以在编辑里换户型
+  if ((r.r | 0) < 8) { r.r = 8; cardsRead(r.map === 'flat' ? r : null); cardsRead(r.other?.flat); }
   return r;
 }
 function cardsTea(r) {
@@ -87,6 +88,14 @@ function cardsSet(r) {
   r.items.filter(o => at(o, 'pouf', 7.95, 2.6)).forEach(o => { o.x = 7.75; });
   if (!r.items.some(o => o.id === 'rug_card')) { const n = copy(L0.find(q => q.id === 'rug_card')); if (r.items.some(o => o.uid === n.uid)) n.uid = uid(); r.items.push(n); }   // 牌桌下的地毯
 }
+/* 2026-12-31 大平层客厅的阅读桌（还在默认位置的）换成第二张牌桌 + 四个坐墩 + 地毯；书桌上的小东西一起收走 */
+function cardsRead(r, add) {
+  if (!r?.items) return; const at = (o, id, x, y) => o.id === id && Math.abs(o.x - x) < .05 && Math.abs(o.y - y) < .05;
+  if (!add && !r.items.some(o => at(o, 'readtable', 2.5, 8))) return;
+  r.items = r.items.filter(o => !at(o, 'readtable', 2.5, 8) && !at(o, 'chair', 2.5, 7.05) && !at(o, 'tablet', 2.1, 7.45) && !at(o, 'book', 2.65, 7.55) && !at(o, 'mug', 3.05, 7.3));
+  const fresh = LF.filter(o => (o.id === 'cardtable' || o.id.startsWith('pouf_') || o.id === 'rug_card') && o.x < 4 && o.y > 6), used = new Set(r.items.map(o => o.uid));
+  fresh.forEach(o => { if (r.items.some(q => at(q, o.id, o.x, o.y))) return; const n = copy(o); if (used.has(n.uid)) n.uid = uid(); r.items.push(n); });
+}
 /* 第一次从原来的房子换到大平层：家具按区域整体平移到新房间；还在旧默认位置的直接放到新默认位置 */
 function bigFlat(r) {
   const near = (o, q) => Math.abs(o.x - q.x) < .05 && Math.abs(o.y - q.y) < .05, used = new Set();
@@ -100,6 +109,7 @@ function bigFlat(r) {
   Object.entries(r.floors || {}).forEach(([k, v]) => { const n = map[k] || (k in MAPS.flat.rooms ? k : null); if (n) fl[n] = v; });
   r.floors = fl; r.walls = r.walls?.[0] ? { 2: r.walls[0] } : {};
   LF.slice(L0.length).forEach(o => r.items.push({ ...copy(o), uid: uid() }));   // 大平层才有的：厨房、卫生间、和室、院子
+  cardsRead(r, true);   // 客厅第二张牌桌
 }
 function switchMap(id) {   // 在草稿上换户型；另一套的布置收在 other 里，换回来还在
   const cur = mapOf(room); if (cur === id || !MAPS[id]) return;
@@ -300,9 +310,8 @@ function rectOf(o, part) {
 /* ---------- 标签 ---------- */
 const DOING = { screen: '共享屏幕', video: '放视频', photo: '放照片' };
 function drawTags() {
-  const cards = window.TABLE?.live() || 0;
   $('tags').replaceChildren(...room.items.filter(o => o.url || o.open === 'cards' || o.id === 'fireworks' || shareOn(o.uid)).map(o => {
-    const sh = shareOn(o.uid), card = o.open === 'cards' && cards, b = mk('button', 'tag' + (sh || card ? ' live' : ''), sh ? `${sh.who}正在${DOING[sh.kind]}` : card ? `${title(o)} · ${cards} 人在打牌` : title(o)); b.dataset.u = o.uid;
+    const sh = shareOn(o.uid), card = o.open === 'cards' && (window.TABLE?.live(o.uid) || 0), b = mk('button', 'tag' + (sh || card ? ' live' : ''), sh ? `${sh.who}正在${DOING[sh.kind]}` : card ? `${title(o)} · ${card} 人在打牌` : title(o)); b.dataset.u = o.uid;
     b.setAttribute('aria-label', '打开' + title(o));
     if (view === 'edit') b.tabIndex = -1;
     b.onclick = () => tap(o.uid);
@@ -389,7 +398,7 @@ function openCards(u) {
   if (view !== 'room') return; const o = byId(u); if (!o) return;
   const w = wins.get(u); if (w) { setMode(w, 'full'); return; }
   const b = wrap.getBoundingClientRect(), W = Math.min(1040, b.width - 24), H = Math.min(700, b.height - 92);   // 下面留出摄像头、共享那一排按钮
-  makeWin({ key: u, u, fr: TABLE.element(), name: title(o), sub: '', cards: true, box: { x: b.left + (b.width - W) / 2, y: b.top + 10, w: W, h: H } });
+  makeWin({ key: u, u, fr: TABLE.element(u), name: title(o), sub: '', cards: true, box: { x: b.left + (b.width - W) / 2, y: b.top + 10, w: W, h: H } });
 }
 /* 临时换网址：同一个窗口重新打开，一起看的人跟着换，不改家具绑定 */
 function reopen(n, url) {
@@ -613,7 +622,7 @@ function setMode(n, m) {
   if (m !== 'full' && isFs(n)) document.exitFullscreen();
   else if (n.mode === 'full' && m !== 'full' && n.el.offsetWidth && !pinned(n)) { n.box.w = n.el.offsetWidth; n.box.h = n.el.offsetHeight; }
   n.mode = m; n.el.className = 'win ' + (m === 'hidden' ? 'gone' : m) + (n.media ? ' media' : '') + (n.cards ? ' cards' : '');
-  if (n.cards) TABLE.show(m === 'hidden' ? null : m);
+  if (n.cards) TABLE.show(m === 'hidden' ? null : m, n.u);
   if (n.from) { if (m === 'full' && !n.with) { n.with = n.from; setTimeout(() => { badges(); NET.repaint(); }); } n.fr.muted = !n.with; }
   if (n.media && m === 'full') n.fr.play?.().catch(() => {});
   if (m === 'full') {
@@ -641,7 +650,7 @@ function closeWin(n) {
   SYNC.detach(n);
   if (n.media && !n.from) { NET.stopShow(); n.end?.(); n.fr.onerror = null; n.fr.pause(); n.stream?.getTracks().forEach(t => { t.onended = null; t.stop(); }); n.fr.srcObject = null; if (n.src) { n.fr.removeAttribute('src'); n.fr.load(); URL.revokeObjectURL(n.src); } }
   if (n.from) n.fr.srcObject = null;
-  if (n.cards) TABLE.show(null);
+  if (n.cards) TABLE.show(null, n.u);
   n.el.remove(); wins.delete(n.key); if (n.media) { drawTags(); shareUI(); } NET.stateSoon(); setTimeout(NET.repaint); if (cur === n) cur = null; dock(); place(); }
 /* 打开的网页列在左侧面板；YouTube、放映的视频、朋友共享的声音能单独调音量 */
 const volMem = new Map();
@@ -911,7 +920,7 @@ function safeRoom(d) {
   }); };
   const map = MAPS[d?.map] ? d.map : 'small', fl = (o, m) => pick(o, k => k in MAPS[m].rooms), wl = (o, m) => pick(o, k => /^\d$/.test(k) && +k < MAPS[m].walls.length), other = {};
   Object.keys(MAPS).forEach(m => { const q = d?.other?.[m]; if (m !== map && q && typeof q === 'object') other[m] = { items: clean(q.items), floors: fl(q.floors, m), walls: wl(q.walls, m) }; });
-  const r = { items: clean(d?.items), floors: fl(d?.floors, map), walls: wl(d?.walls, map), v: 2, r: Math.min(7, Math.max(2, d?.r | 0)) };
+  const r = { items: clean(d?.items), floors: fl(d?.floors, map), walls: wl(d?.walls, map), v: 2, r: Math.min(8, Math.max(2, d?.r | 0)) };
   if (d?.map) r.map = map; if (Object.keys(other).length) r.other = other;
   return cardsDefault(r);
 }
@@ -947,7 +956,7 @@ CAMS.init({ name: () => nick, micOn: () => !!NET.micTrack(), micTrack: () => NET
 { const c = ME.hooks.cam, f = ME.hooks.face; ME.hooks.cam = () => { c?.(); CAMS.refresh(); }; ME.hooks.face = () => { f?.(); CAMS.refresh(); }; }
 $('micBtn').addEventListener('click', () => setTimeout(() => { CAMS.refresh(); SIDE.refresh(); }, 600));
 SIDE.init({ name: () => nick, micOn: () => !!NET.micTrack() });
-TABLE.init({ name: () => nick, toast, changed: drawTags, cam: id => { if (id === 'me') return ME.camTrack() || null; const p = NET.peers.get(id); return p && p.cam && !NET.blocked?.(id) && (p.on || NET.party()) && p.stream?.getVideoTracks().length ? p.stream : null; } });
+TABLE.init({ tables: () => room.items.filter(o => o.open === 'cards').map(o => o.uid), name: () => nick, toast, changed: drawTags, cam: id => { if (id === 'me') return ME.camTrack() || null; const p = NET.peers.get(id); return p && p.cam && !NET.blocked?.(id) && (p.on || NET.party()) && p.stream?.getVideoTracks().length ? p.stream : null; } });
 
 /* ---------- 账号 ---------- */
 const OWN = 'kairos-owner', MARK = 'kairos-uid', wipe = k => { try { localStorage.removeItem(k); } catch {} };
