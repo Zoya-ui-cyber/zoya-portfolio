@@ -21,7 +21,8 @@ const boardText = n => { if (n < MIN) return `${MIN} 到 ${MAX} 人`; const b = 
 const name = (S, id) => { const i = S.seats.findIndex(x => x.id === id); return i >= 0 ? `${i + 1}号` : '有人'; };   // 狼人杀里一律用座位号称呼
 const num = (h, s) => s === undefined || s === null || s < 0 ? h.nm(s) : h.nm(s) === '你' ? '你' : `${s + 1}号`;
 const live = S => S.phase === 'play';
-function enter(S) { PG.enter(S, MAX, { talk: S.cfg.talk ?? 0 }); S.note = `${MIN} 到 ${MAX} 人，坐下后裁判点「开始」`; }
+const DT = 9, dtOn = (c, n) => c?.dtalk !== false && n >= DT, dsOn = (c, n) => c?.dsee !== false && n >= DT;   // 9 人及以上的局：出局的人互相说话、出局的人看所有人身份，裁判各自可以关
+function enter(S) { PG.enter(S, MAX, { talk: S.cfg.talk ?? 0, dtalk: S.cfg.dtalk !== false, dsee: S.cfg.dsee !== false }); S.note = `${MIN} 到 ${MAX} 人，坐下后裁判点「开始」`; }
 
 function deal(S, now) {
   const n = S.seats.length; if (n < MIN) return `至少 ${MIN} 个人才能开始（现在 ${n} 人）`;
@@ -148,7 +149,7 @@ function act(S, d, X) {
     }
     case 'claim': if (!L || g.ph !== 'day' || !(g.alive.includes(from) || g.actor === from)) return; addClaims(S, from, d.items); return true;   // 真人发言转写出来的要点：只存给机器人看
     case 'end': if (!X.me) return; Object.assign(S, { phase: 'seat', g: null, note: '这一局取消了' }); return true;
-    case 'wcfg': if (!X.me || L) return; if ([0, 60, 90, 120, 180].includes(d.talk | 0)) S.cfg.talk = d.talk | 0; return true;
+    case 'wcfg': if (!X.me || L) return; if (d.talk != null && [0, 60, 90, 120, 180].includes(d.talk | 0)) S.cfg.talk = d.talk | 0; if (typeof d.dtalk === 'boolean') S.cfg.dtalk = d.dtalk; if (typeof d.dsee === 'boolean') S.cfg.dsee = d.dsee; return true;
     case 'guard': if (!L || g.step !== 'guard' || me !== 'guard' || !up) return; if (to && (!okT(to) || to === g.guardLast)) return '不能连续两晚守同一个人'; g.guardPick = to || null; step(S, now); return true;
     case 'wolf': if (!L || g.step !== 'wolf' || me !== 'wolf' || !up) return; if (to && !okT(to)) return; g.picks[from] = to; if (wolfDone(S, false)) step(S, now); return true;
     case 'witch': {
@@ -186,14 +187,14 @@ function rename(S, a, b) {
 }
 function view(S, you) {
   const g = S.g, me = S.seats[you]?.id, idx = id => S.seats.findIndex(x => x.id === id), now = Date.now();
-  const base = { cfg: { talk: S.cfg.talk ?? 0 }, board: boardText(S.seats.length), score: Object.entries(S.match.score || {}).sort((a, b) => b[1] - a[1]).slice(0, 12) };
+  const base = { cfg: { talk: S.cfg.talk ?? 0, dtalk: S.cfg.dtalk !== false, dsee: S.cfg.dsee !== false }, board: boardText(S.seats.length), score: Object.entries(S.match.score || {}).sort((a, b) => b[1] - a[1]).slice(0, 12) };
   if (!g) return base;
   const role = me ? g.roles[me] : null, up = me && alive(S, me), end = g.ph === 'end', st = g.step;
   const v = { ...base, ph: g.ph, step: st, night: g.night, role, up: !!up, alive: g.alive.map(idx), dead: g.dead.map(idx), out: Object.keys(g.cause).map(idx).filter(i => i >= 0),
     actor: g.actor ? idx(g.actor) : -1, left: g.dl ? Math.max(0, g.dl - now) : 0, voted: st === 'vote' ? Object.keys(g.votes).map(idx) : [], myVote: me && st === 'vote' && me in g.votes ? (g.votes[me] ? idx(g.votes[me]) : -1) : null,
     next: st === 'speak' ? g.order.slice(g.cur + 1).filter(id => alive(S, id)).map(idx) : [], last: g.last && { out: g.last.out ? idx(g.last.out) : -1, n: Object.fromEntries(Object.entries(g.last.n).map(([k, x]) => [idx(k), x])) },
     log: g.log.slice(-4), spoke: (g.ph === 'day' ? g.spoke || [] : []).map(idx), nk: Object.keys(g.cause).filter(id => g.cause[id] === 'wolf' || g.cause[id] === 'poison').map(idx), win: g.win, un: g.un || 0, seen: !!g.seen, at: g.at || 0, turnKey: turnKey(g),
-    talk: (() => { const x = g.talk?.[g.talk.length - 1]; return x ? { s: idx(x.id), text: x.text, turn: x.turn, n: x.n } : null; })(), first: g.ph === 'night' && g.si === 0, prev: g.ph === 'night' ? g.steps[g.si - 1] || '' : st === 'dawn' ? g.steps[g.steps.length - 1] || '' : '', cur: g.cur, shot: g.step === 'last' && g.cause[g.actor] === 'shot', round1: g.night === 1 && g.si === 0, roles: end ? Object.fromEntries(S.seats.map((x, i) => [i, g.roles[x.id] || null])) : {} };
+    talk: (() => { const x = g.talk?.[g.talk.length - 1]; return x ? { s: idx(x.id), text: x.text, turn: x.turn, n: x.n } : null; })(), first: g.ph === 'night' && g.si === 0, prev: g.ph === 'night' ? g.steps[g.si - 1] || '' : st === 'dawn' ? g.steps[g.steps.length - 1] || '' : '', cur: g.cur, shot: g.step === 'last' && g.cause[g.actor] === 'shot', round1: g.night === 1 && g.si === 0, peek: !end && !!me && !up && dsOn(S.cfg, S.seats.length), roles: end || (me && !up && dsOn(S.cfg, S.seats.length)) ? Object.fromEntries(S.seats.map((x, i) => [i, g.roles[x.id] || null])) : {} };
   if (role === 'wolf') { v.mates = g.alive.concat(Object.keys(g.cause)).filter(id => g.roles[id] === 'wolf' && id !== me).map(idx); if (st === 'wolf') v.picks = Object.fromEntries(Object.entries(g.picks).map(([k, t]) => [idx(k), t ? idx(t) : -1])); }
   if (role === 'seer') v.checks = g.seerLog.map(e => ({ s: idx(e.id), wolf: e.wolf }));
   if (role === 'witch') { v.pot = { ...g.pot }; if (st === 'witch' && up) v.kill = g.pot.save && g.kill ? idx(g.kill) : -1; }
@@ -263,7 +264,7 @@ function banner(V, h) {
     if (st === 'wolf') { const ps = Object.entries(g.picks || {}).filter(([s]) => +s !== V.you).map(([s, x]) => `${num(h, +s)}选了${x >= 0 ? num(h, x) : '空刀'}`); big = '选一位玩家今晚杀掉'; small = ps.length ? ps.join('，') : '狼队友选得一样就定了'; B('空刀', { t: 'wolf', to: '' }, 'ghost'); }
     if (st === 'witch') { big = g.kill >= 0 ? `今晚 ${num(h, g.kill)} 被杀了` : g.pot.save ? '今晚没人被杀' : '解药已用，看不到今晚谁被杀'; small = g.pot.poison ? '可以用解药，或点一位玩家毒死他' : '毒药已用'; if (g.kill >= 0 && g.kill !== V.you) B(`用解药救 ${num(h, g.kill)}`, { t: 'witch', save: true }, 'primary'); B('不用药', { t: 'witch' }, 'ghost'); }
     if (st === 'seer') { const c = g.seen && g.checks?.[g.checks.length - 1]; if (c) { big = `${num(h, c.s)}是${c.wolf ? '狼人' : '好人'}`; small = c.wolf ? '他是狼！记住结果，等天亮' : '记住结果，等天亮'; } else { big = '点一位玩家查验他的身份'; small = '请点击上方玩家头像进行查验'; } }
-  } else if (g.ph === 'night') { icon = 'moon'; big = '天黑了，请闭眼'; small = g.up ? '等其他人行动，轮到你会提醒' : '你已出局，可以继续看，请不要说话'; }
+  } else if (g.ph === 'night') { icon = 'moon'; big = '天黑了，请闭眼'; small = g.up ? '等其他人行动，轮到你会提醒' : dtOn(g.cfg, V.seats.filter(Boolean).length) ? '你已出局，可以和其他出局的人说话' : '你已出局，可以继续看，请不要说话'; }
   else if (st === 'hunter') { icon = 'aim'; if (g.actor === V.you) { big = '点一位玩家开枪带走他'; small = '也可以不开枪'; B('不开枪', { t: 'shoot', to: '' }, 'ghost'); } else { big = `${num(h, g.actor)}是猎人`; small = '正在选择要不要开枪'; } }
   else if (st === 'speak' || st === 'last') {
     if (g.actor === V.you) { icon = 'mic'; big = st === 'last' ? '请发表遗言' : '轮到你发言了'; small = '说完点「说完了」'; B('说完了', { t: 'said' }, 'primary'); }
@@ -324,7 +325,8 @@ function seat(V, s) {
   r.sub = up ? '' : '出局'; if (up) r.cls += ' wok';
   if (!up) r.cls = 'pgout';
   else if ((st === 'speak' || st === 'last' || st === 'hunter') && g.actor === s) { r.sub = st === 'hunter' ? '猎人开枪' : st === 'last' ? '遗言' : '发言中'; r.cls = 'pgnow'; }
-  if (up && g.mates?.includes(s)) r.tag = '狼队友';
+  if (g.peek && g.roles[s]) r.tag = RN[g.roles[s]];   // 出局后看得到所有人身份
+  else if (up && g.mates?.includes(s)) r.tag = '狼队友';
   else { const c = g.checks?.findLast?.(c => c.s === s) || [...(g.checks || [])].reverse().find(c => c.s === s); if (c) r.tag = c.wolf ? '查验：狼' : '查验：好人'; }
   if (st === 'vote' && g.voted.includes(s) && up) { r.sub = '已投票'; r.cls = r.cls.replace(' wok', ''); }
   if (g.actor === s && st === 'last') { r.sub = '遗言'; r.cls = 'pgnow'; }
@@ -342,10 +344,16 @@ function seat(V, s) {
   return r;
 }
 const stage = V => V.g?.ph === 'day' && ['speak', 'last'].includes(V.g.step) ? V.g.actor : -1;
-/* 通话规则：白天大家都能说；出局的人之间可以互相说话，活着的人（和旁观的人）听不到出局的人，画面照常；留遗言时大家都听得到。
+/* 通话规则（9 人及以上、裁判没关「出局的人互相说话」时）：白天大家都能说；出局的人之间可以互相说话，活着的人（和旁观的人）听不到出局的人，画面照常；留遗言时大家都听得到。
    天黑每个人只看得到、听得到自己；狼人行动时狼队友之间能互相看到、听到；出局的人天黑也只和出局的人互相看、互相听。
+   其他局：出局的人闭麦，画面照常（遗言时可以说）。
    返回 null = 不限制；{ mic: 自己能不能出声, only: 只看/听这些人（[] = 谁都不看不听）, deaf: 听不到这些人（画面照常）, msg: 提示 } */
 const hush = V => { const g = V.g; if (!g?.ph || g.ph === 'end') return null; const me = V.you, id = s => V.seats[s]?.id;
+  if (!dtOn(g.cfg, V.seats.filter(Boolean).length)) {
+    if (g.ph === 'night') { if (me >= 0 && g.up && g.role === 'wolf' && g.step === 'wolf') return { mic: true, only: (g.mates || []).filter(s => g.alive.includes(s)).map(id).filter(Boolean), msg: '狼人行动：只有狼队友看得到、听得到你' }; return { mic: false, only: [], msg: '天黑了：麦克风已静音，也看不到、听不到别人' }; }
+    if (me >= 0 && !g.up && !(g.actor === me && g.step === 'last')) return { mic: false, only: null, msg: '你已出局：麦克风已静音，画面照常' };
+    return null;
+  }
   const dead = V.seats.map((x, s) => x && !x.bot && !g.alive.includes(s) ? s : -1).filter(s => s >= 0 && s !== me), deadIds = dead.map(id).filter(Boolean), out = me >= 0 && !g.up;
   if (g.ph === 'night') { if (out) return { mic: true, only: deadIds, msg: '天黑了：只有出局的人之间看得到、听得到彼此' }; if (me >= 0 && g.up && g.role === 'wolf' && g.step === 'wolf') return { mic: true, only: (g.mates || []).filter(s => g.alive.includes(s)).map(id).filter(Boolean), msg: '狼人行动：只有狼队友看得到、听得到你' }; return { mic: false, only: [], msg: '天黑了：麦克风已静音，也看不到、听不到别人' }; }
   if (out && !(g.actor === me && g.step === 'last')) return { mic: true, only: null, msg: '你已出局：只有出局的人听得到你说话' };
@@ -396,7 +404,10 @@ function parse(V, text) {
 function cfgUI(V, h) {
   const g = V.g, L = V.phase === 'play';
   return [h.mk('p', 'kl2', `${MIN} 到 ${MAX} 人，自动法官。板子按人数配：${g.board}。`),
-    h.row('发言时间', h.sel([[60, '60 秒'], [90, '90 秒'], [120, '2 分钟'], [180, '3 分钟'], [0, '不限时']], g.cfg.talk, v => h.ask({ t: 'wcfg', talk: +v }), L)), h.mk('p', 'kl2', '夜里和猎人开枪不限时，想太久法官会催一句。')];
+    h.row('发言时间', h.sel([[60, '60 秒'], [90, '90 秒'], [120, '2 分钟'], [180, '3 分钟'], [0, '不限时']], g.cfg.talk, v => h.ask({ t: 'wcfg', talk: +v }), L)), h.mk('p', 'kl2', '夜里和猎人开枪不限时，想太久法官会催一句。'),
+    h.mk('p', 'kl2', `${DT} 人及以上的局，出局的人：`),
+    h.row('', h.check(g.cfg.dtalk !== false, '可以互相说话（活着的人听不到）', v => h.ask({ t: 'wcfg', dtalk: v }), L)),
+    h.row('', h.check(g.cfg.dsee !== false, '看得到所有人的身份', v => h.ask({ t: 'wcfg', dsee: v }), L)), h.mk('p', 'kl2', `不到 ${DT} 人时出局就闭麦，也看不到别人的身份。`)];
 }
 const RULES = [
   { h: '怎么玩', p: ['大家分成好人和狼人两边。狼人知道彼此，好人不知道谁是狼。法官由网页自动当，会念提示（可以在身份卡下面关掉语音）。', '板子按人数自动配：6–7 人 2 狼，8–10 人 3 狼，11–12 人 4 狼；7 人起有猎人，10 人起有守卫，其余是村民。'] },
