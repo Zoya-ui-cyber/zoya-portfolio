@@ -333,23 +333,8 @@ function place() {
   });
   wins.forEach(w => w.mode === 'mini' && fitMini(w));
   window.ME?.place(); window.NET?.place();
-  countdown();
 }
 
-/* 院子里的跨年倒计时：按北京时间数到 2027 年 1 月 1 日 0 点，之后一整天显示新年快乐 */
-const CD_T = Date.UTC(2026, 11, 31, 16), CD_END = CD_T + 864e5, cdEl = document.createElement('div'); cdEl.id = 'cd'; cdEl.hidden = true; wrap.append(cdEl);
-function countdown() {
-  const now = Date.now(), on = curMap === 'flat' && view === 'room' && now < CD_END; cdEl.hidden = !on; if (!on) return;
-  const left = Math.ceil((CD_T - now) / 1000), p2 = n => String(n).padStart(2, '0');
-  let html;
-  if (left > 0) { const d = Math.floor(left / 86400), h = Math.floor(left / 3600) % 24, m = Math.floor(left / 60) % 60, x = left % 60;
-    html = `<small>距离 2027 年还有</small><b>${d ? d + ' 天 ' : ''}${p2(h)}:${p2(m)}:${p2(x)}</b><small>北京时间</small>`; }
-  else html = '<b>2027 新年快乐！</b><small>北京时间 2027 年 1 月 1 日</small>';
-  if (cdEl.innerHTML !== html) cdEl.innerHTML = html;
-  cdEl.classList.toggle('soon', left > 0 && left <= 10); cdEl.classList.toggle('done', left <= 0);
-  const q = screenAt(12.3, 11.75); cdEl.style.left = q.x + 'px'; cdEl.style.top = q.y + 'px'; cdEl.style.setProperty('--k', Math.max(.7, Math.min(1.6, q.m / 60)));
-}
-setInterval(countdown, 250);
 
 /* ---------- 网页窗口：展开 / 家具模式 / 隐藏 ---------- */
 const wins = new Map(); let ztop = 1, cur = null;
