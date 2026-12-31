@@ -4,8 +4,8 @@ window.TABLE = (() => {
 'use strict';
 const mk = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
 const B = (t, f, cls) => { const b = mk('button', 'btn' + (cls ? ' ' + cls : ''), t); b.type = 'button'; b.onclick = e => { e.stopPropagation(); f(); }; return b; };
-const MAXN = 6, RANKN = ['头游', '二游', '三游', '末游'], LIVE = ['tribute', 'return', 'play'];
-const FELTS = [['浅绿', '#D7E4CC', '#E5EEDC'], ['浅蓝', '#D3E0EA', '#E2EBF2'], ['米白', '#EADFC6', '#F3EBD8'], ['浅粉', '#EFD9D0', '#F6E6DF'], ['浅灰', '#DFDBD2', '#EAE7E0'], ['浅黄', '#F0DFAE', '#F7EAC6']];
+const MAXN = 6, RANKN = ['头游', '二游', '三游', '末游'], LIVE = ['tribute', 'return', 'play', 'bid'];
+const FELTS = [['浅绿', '#D7E4CC', '#E5EEDC'], ['浅蓝', '#D3E0EA', '#E2EBF2'], ['米白', '#EADFC6', '#F3EBD8'], ['浅粉', '#EFD9D0', '#F6E6DF'], ['浅灰', '#DFDBD2', '#EAE7E0'], ['浅黄', '#F0DFAE', '#F7EAC6'], ['草绿', '#86B24A', '#94BE58']];
 let feltOpen = false, felt = (() => { try { return localStorage.getItem('kairos-felt2') || '浅绿'; } catch { return '浅绿'; } })();
 let shown = null, talkF = null; const vids = new Map(), seatEls = new Map();
 let api, el = null, S = null, V = null, refId = null, turnWas = false, meSeat = null, vmOpen = false, waitT = 0, order = [], sel = new Set(), gid = null, drag = null, lay = { x0: 0, step: 0, cw: 64 }, seenTurn = '', setOpen = false, choice = null;
@@ -22,7 +22,11 @@ const pick = n => { const r = new Uint32Array(1); crypto.getRandomValues(r); ret
 const rankName = (i, n) => n === 4 && i < 4 ? RANKN[i] : `第${i + 1}名`;
 const canRef = () => !NET.inRoom() || NET.isOwner() || ![...NET.peers.values()].some(p => p.own);
 const R = CARDS.RANKS;
-const isU = () => V?.mode === 'uno', isR = () => V?.mode === 'rummy';
+/* 今晚游戏之王：每局按名次给分（第 1 名 3 分、第 2 名 2 分、第 3 名 1 分；分队的游戏赢的一方每人 3 分），机器人也算。
+   积分跟着房间走：房间里的人都走了（超过 10 分钟没人）再开桌就清零 */
+const KPTS = [3, 2, 1];
+window.KING = { add(S, tiers) { const k = S.king || (S.king = { pts: {} }); tiers.forEach((g, i) => (g || []).forEach(nm => { if (nm && KPTS[i]) k.pts[nm] = (k.pts[nm] || 0) + KPTS[i]; })); } };
+const isU = () => V?.mode === 'uno', isR = () => V?.mode === 'rummy', isD = () => V?.mode === 'ddz';
 /* 派对游戏（谁是卧底、狼人杀、飞行棋）：各自一个模块，接口相同；座位跟着人走，和 Uno 一样 */
 const GMS = { spy: 'SPY', wolf: 'WOLF', ludo: 'LUDO' }, GM = m => window[GMS[m === undefined ? V?.mode : m]] || null, isP = () => !!GM();
 const cardEl = id => isU() ? UNO.face(id) : isR() ? RUMMY.face(id) : CARDS.face(id, V.cfg.lv);
@@ -69,11 +73,11 @@ function fresh() {
 }
 function valid(s) {
   return s && s.cfg && Array.isArray(s.seats) && s.seats.length === s.cfg.n && Array.isArray(s.hands) && s.hands.length === s.cfg.n && s.match && Array.isArray(s.hist)
-    && ['seat', 'tribute', 'return', 'play', 'over', 'match'].includes(s.phase) && Array.isArray(s.plays) && Array.isArray(s.done);
+    && ['seat', 'tribute', 'return', 'play', 'bid', 'over', 'match'].includes(s.phase) && Array.isArray(s.plays) && Array.isArray(s.done);
 }
 function becomeRef() {
   refId = myId(); let s = null; try { s = JSON.parse(localStorage.getItem(KEYS())); } catch {}
-  S = valid(s) ? s : fresh(); S.seats.forEach(x => { if (x?.bot && /^机器人./.test(x.name) && !S.seats.some(y => y && y.name === x.name.slice(3))) x.name = x.name.slice(3); }); push();
+  S = valid(s) ? s : fresh(); if (!S.king || (present().size <= 1 && Date.now() - (S.king.seen || 0) > 6e5)) S.king = { pts: {} }; S.seats.forEach(x => { if (x?.bot && /^机器人./.test(x.name) && !S.seats.some(y => y && y.name === x.name.slice(3))) x.name = x.name.slice(3); }); push();
 }
 /* 断线重进会换新编号：座位上的人不在了、又来了同名的人，就把座位还给他 */
 function rebind() {
@@ -97,10 +101,10 @@ function viewFor(id) {
     top: S.top && { seat: S.top.seat, name: S.top.combo?.name || '' }, match: S.match,
     trib: S.trib && { give: S.trib.give, back: S.trib.back, recv: S.trib.recv },
     seats: S.seats.map((x, i) => x && { id: x.id, name: x.name, face: x.face, n: S.hands[i].length, on: !!x.bot || here.has(x.id), bot: !!x.bot, auto: !!x.auto }), plays: S.plays, you, hand: you >= 0 ? S.hands[you] : [],
-    uno: S.mode === 'uno' ? UNO.view(S, you) : null, rummy: S.mode === 'rummy' ? RUMMY.view(S, you) : null, g: GM(S.mode) ? GM(S.mode).view(S, you) : null, left: ['over', 'match'].includes(S.phase) ? S.seats.map((x, i) => x && S.hands[i]?.length ? { s: i, c: S.hands[i].slice() } : null).filter(Boolean) : null, need: need(you), undo: !!last && (id === myId() || last.who === id), topCombo: S.top?.combo || null };
+    uno: S.mode === 'uno' ? UNO.view(S, you) : null, rummy: S.mode === 'rummy' ? RUMMY.view(S, you) : null, ddz: S.mode === 'ddz' ? DDZ.view(S) : null, g: GM(S.mode) ? GM(S.mode).view(S, you) : null, left: ['over', 'match'].includes(S.phase) ? S.seats.map((x, i) => x && S.hands[i]?.length ? { s: i, c: S.hands[i].slice() } : null).filter(Boolean) : null, king: Object.entries(S.king?.pts || {}).sort((a, b) => b[1] - a[1]).slice(0, 3), need: need(you), undo: !!last && (id === myId() || last.who === id), topCombo: S.top?.combo || null };
 }
 function push() {
-  if (!iAmRef()) return; rebind(); pushN++;
+  if (!iAmRef()) return; rebind(); pushN++; (S.king || (S.king = { pts: {} })).seen = Date.now();
   try { localStorage.setItem(KEYS(), JSON.stringify(S)); } catch {}
   NET.peers.forEach((p, id) => NET.game({ t: 'view', v: viewFor(id) }, id));
   apply(viewFor(myId()));
@@ -125,13 +129,15 @@ function endRound() {
   const order = [...S.done, ...[0, 1, 2, 3].filter(s => !S.done.includes(s))], w = team(order[0]), p = order.indexOf((order[0] + 2) % 4), up = [0, 3, 2, 1][p];
   const M = S.match, cur = M.cur, atA = M.lv[cur] === 12; let msg = '';
   S.done = order; S.turn = -1; S.top = null; M.last = order;
-  if (atA && cur === w && p <= 2) { M.win = w; S.phase = 'match'; S.note = `${teamName(w)}过 A，赢下这一场！`; return; }
+  if (atA && cur === w && p <= 2) { window.KING.add(S, [[w, w + 2].map(s => S.seats[s]?.name)]); M.win = w; S.phase = 'match'; S.note = `${teamName(w)}过 A，赢下这一场！`; return; }
   if (atA) { M.fails[cur]++; if (M.fails[cur] >= 3) { M.lv[cur] = 0; M.fails[cur] = 0; msg = `${teamName(cur)}打 A 三次没过，回到 2。`; } else msg = `${teamName(cur)}打 A 第 ${M.fails[cur]} 次没过。`; }
   if (!(atA && cur === w)) { const b = M.lv[w]; M.lv[w] = Math.min(12, b + up); msg += M.lv[w] > b ? `${teamName(w)}升 ${M.lv[w] - b} 级。` : ''; }
+  window.KING.add(S, [[w, w + 2].map(s => S.seats[s]?.name)]);   // 今晚游戏之王：头游那队每人 3 分
   M.cur = w; S.phase = 'over'; S.note = msg + `下一局打 ${R[M.lv[w]]}`;
 }
-function finishFree() { S.seats.forEach((x, i) => { if (x && !S.done.includes(i)) S.done.push(i); }); S.phase = 'over'; S.turn = -1; S.top = null; S.note = ''; }
+function finishFree() { S.seats.forEach((x, i) => { if (x && !S.done.includes(i)) S.done.push(i); }); window.KING.add(S, S.done.map(s => [S.seats[s]?.name])); S.phase = 'over'; S.turn = -1; S.top = null; S.note = ''; }
 function deal() {
+  if (S.mode === 'ddz') return DDZ.deal(S, { pick, rid });
   if (S.mode === 'rummy') return RUMMY.deal(S, pick);
   const seated = S.seats.map((x, i) => x ? i : -1).filter(i => i >= 0), G = S.mode === 'guandan';
   if (G && seated.length < 4) return '掼蛋要四个人都坐下，空位可以加机器人'; if (seated.length < 2) return '至少要两个人入座';
@@ -174,6 +180,7 @@ function botReact(s, d, x) {
     if (d.t !== 'rdone') return; if (!h.length) return botSay(id, [BS(4), BS(0), 8], .8); if (h.length <= 2) return botSay(id, [BS(4), BS(6)], .4);
   } else {
     if (d.t !== 'play') return;
+    if (S.mode === 'ddz' && !h.length) return botSay(id, [BS(4), BS(0), 2], .8);
     if (!h.length && S.done[0] === s) return botSay(id, [BS(4), BS(0), 2], .8);
     if (S.top && S.top.seat === s && S.top.combo?.bomb) return botSay(id, [BS(1), BS(0), 8], .6);
   }
@@ -190,7 +197,7 @@ function botPlan() {
   clearTimeout(botT); botT = 0; idleWatch(); if (!iAmRef() || !S || !window.BOT) return;
   if (S.gid !== botGid) { botGid = S.gid; botWait = LIVE.includes(S.phase) && !GM(S.mode) ? Date.now() + 4600 : 0; }
   if (GM(S.mode) && !GM(S.mode).decide) return;
-  const dec = GM(S.mode) ? GM(S.mode).decide : S.mode === 'uno' ? UNO.decide : S.mode === 'rummy' ? RUMMY.decide : BOT.decide;
+  const dec = GM(S.mode) ? GM(S.mode).decide : S.mode === 'uno' ? UNO.decide : S.mode === 'rummy' ? RUMMY.decide : S.mode === 'ddz' ? DDZ.decide : BOT.decide;
   const cand = S.seats.map((x, i) => x && (x.bot || x.auto) ? [i, dec(viewFor(x.id))] : null).filter(c => c && c[1]); if (!cand.length) return;
   const go = cand.find(c => !c[1].wait); if (!go) { botT = setTimeout(botPlan, Math.max(300, Math.min(...cand.map(c => c[1].wait)))); return; }
   const s = go[0];
@@ -205,7 +212,7 @@ function botPlan() {
 function botDo(s, x, d) {
   botBad = false; const g = pushN; act(d, x.id); if (pushN !== g && !botBad && x.bot) botReact(s, d, x);   /* 托管的真人不替他说挑衅话 */
   if (botBad || pushN === g) {   // 万一出错：能不出就不出，否则出最小的一张
-    botBad = false; if (S.mode === 'uno') act(S.u?.drawn != null ? { t: 'pass' } : { t: 'draw' }, x.id); else if (S.mode === 'rummy') act({ t: 'rdraw' }, x.id); else act(S.top && S.top.seat !== s ? { t: 'pass' } : { t: 'play', c: [CARDS.sortPower(S.hands[s], S.cfg.lv)[0]] }, x.id);
+    botBad = false; if (S.mode === 'uno') act(S.u?.drawn != null ? { t: 'pass' } : { t: 'draw' }, x.id); else if (S.mode === 'rummy') act({ t: 'rdraw' }, x.id); else if (S.mode === 'ddz' && S.phase === 'bid') act({ t: 'bid', yes: false }, x.id); else act(S.top && S.top.seat !== s ? { t: 'pass' } : { t: 'play', c: [CARDS.sortPower(S.hands[s], S.cfg.lv)[0]] }, x.id);
     if (pushN === g) setTimeout(botPlan, 2500);
   }
 }
@@ -227,6 +234,7 @@ function act(d, from) {
   if (S.mode === 'uno' && UNO.ACTS.includes(d.t)) { const r = UNO.act(S, d, { from, me, here: present(), name: nameOf, face: faceOf, snap, newBot }); if (r === true) push(); else if (typeof r === 'string') no(r); return; }
   { const P = GM(S.mode); if (P && P.ACTS.includes(d.t)) { const r = P.act(S, d, { from, me, here: present(), name: nameOf, face: faceOf, snap, newBot }); if (r === true) push(); else if (typeof r === 'string') no(r); return; }
     if (P && !P.bots && ['bot', 'auto'].includes(d.t)) return; if (P && ['trib', 'ret', 'play', 'pass', 'undo'].includes(d.t)) return; }
+  if (S.mode === 'ddz' && DDZ.ACTS.includes(d.t)) { const r = DDZ.act(S, d, { from, snap, pick, rid }); if (r === true) push(); else if (typeof r === 'string') no(r); return; }
   if (S.mode === 'rummy' && RUMMY.ACTS.includes(d.t)) { const r = RUMMY.act(S, d, { from, snap }); if (r === true) push(); else if (typeof r === 'string') no(r); return; }
   switch (d.t) {
     case 'sit': { const s = d.s | 0; if (s < 0 || s >= n) return; const o = S.seats[s];
@@ -235,6 +243,7 @@ function act(d, from) {
     case 'give': { const to = String(d.to || ''), a = NET.peers.get(from)?.dev;   // 同一账号换设备：座位连手牌交给新设备
       if (seat < 0 || !a || NET.peers.get(to)?.dev !== a || seatOf(to) >= 0) return; remap(from, to); break; }
     case 'stand': if (seat < 0 || live) return; S.seats[seat] = null; break;
+    case 'kingclear': if (!me || live) return; S.king = { pts: {}, seen: Date.now() }; S.note = '今晚游戏之王的积分清零了'; break;
     case 'bot': {   // 裁判在空位加机器人；离线的人的座位也能换成机器人（连同手牌）
       if (!me) return; const ss = d.s === 'all' ? S.seats.map((x, i) => x ? -1 : i).filter(i => i >= 0) : [d.s | 0];
       for (const q of ss) { if (q < 0 || q >= n) continue; const o = S.seats[q]; if (o ? (o.bot || present().has(o.id)) : live) continue;
@@ -246,11 +255,11 @@ function act(d, from) {
     case 'cfg': {
       if (!me) return; const c = { ...S.cfg };
       if (d.mode && !live && d.mode !== S.mode) {
-        const was = S.mode; S.mode = ['free', 'uno', 'rummy', ...Object.keys(GMS).filter(k => GM(k))].includes(d.mode) ? d.mode : 'guandan'; S.r = null;
+        const was = S.mode; S.mode = ['free', 'uno', 'rummy', 'ddz', ...Object.keys(GMS).filter(k => GM(k))].includes(d.mode) ? d.mode : 'guandan'; S.r = null;
         if (S.mode === 'uno') { UNO.enter(S); S.note = '随时坐下，2 到 10 人都能玩'; break; }
         if (GM(S.mode)) { GM(S.mode).enter(S); break; }
-        if (was === 'uno' || GMS[was]) { Object.assign(c, { decks: 2, jokers: true, n: Math.max(2, Math.min(MAXN, S.seats.length || 4)), lv: '2' }); S.u = null; S.g = null; S.turn = -1; }
-        if (S.mode === 'guandan') Object.assign(c, { decks: 2, jokers: true, n: 4, lv: R[S.match.lv[S.match.cur]] }); if (S.mode === 'rummy') Object.assign(c, { decks: 1, jokers: true, n: 4, lv: '2', open30: S.cfg.open30 !== false, hint: S.cfg.hint === true }); S.phase = 'seat'; S.done = []; S.note = ''; }
+        if (was === 'uno' || was === 'ddz' || GMS[was]) { Object.assign(c, { decks: 2, jokers: true, n: Math.max(2, Math.min(MAXN, S.seats.length || 4)), lv: '2' }); S.u = null; S.g = null; S.turn = -1; }
+        if (S.mode === 'guandan') Object.assign(c, { decks: 2, jokers: true, n: 4, lv: R[S.match.lv[S.match.cur]] }); S.dz = null; if (S.mode === 'ddz') Object.assign(c, { decks: 1, jokers: true, n: 3, lv: '' }); if (S.mode === 'rummy') Object.assign(c, { decks: 1, jokers: true, n: 4, lv: '2', open30: S.cfg.open30 !== false, hint: S.cfg.hint === true }); S.phase = 'seat'; S.done = []; S.note = ''; }
       if (GM(S.mode)) break;
       if (S.mode === 'uno') { if (!live) { if (typeof d.stack === 'boolean') S.cfg.stack = d.stack; if (typeof d.till === 'boolean') S.cfg.till = d.till; } break; }
       if (S.mode === 'rummy' && !live && typeof d.open30 === 'boolean') c.open30 = d.open30;
@@ -263,8 +272,8 @@ function act(d, from) {
       S.cfg = c; break;
     }
     case 'deal': if (!me) return; { const m = deal(); if (m) return no(m); } break;
-    case 'newmatch': if (!me || live) return; if (S.mode === 'uno' || S.mode === 'rummy' || GM(S.mode)) { S.match.score = {}; S.note = '分数清零了'; break; } S.match = newMatch(); S.phase = 'seat'; S.done = []; S.note = '新的一场，从 2 打起'; if (G) S.cfg.lv = '2'; break;
-    case 'end': if (!me) return; Object.assign(S, { phase: 'seat', hands: S.seats.map(() => []), rest: [], plays: S.seats.map(() => null), turn: -1, top: null, done: [], trib: null, note: '这一局取消了', hist: [], r: null }); break;
+    case 'newmatch': if (!me || live) return; if (S.mode === 'uno' || S.mode === 'rummy' || S.mode === 'ddz' || GM(S.mode)) { S.match.score = {}; S.note = '分数清零了'; break; } S.match = newMatch(); S.phase = 'seat'; S.done = []; S.note = '新的一场，从 2 打起'; if (G) S.cfg.lv = '2'; break;
+    case 'end': if (!me) return; Object.assign(S, { phase: 'seat', hands: S.seats.map(() => []), rest: [], plays: S.seats.map(() => null), turn: -1, top: null, done: [], trib: null, note: '这一局取消了', hist: [], r: null, dz: null }); break;
     case 'undo': {
       const last = S.hist[S.hist.length - 1]; if (!last || !(me || last.who === from)) return;
       const h = S.hist; h.pop(); S = { ...JSON.parse(last.s), hist: h }; S.note = `${nameOf(from)}撤回了一步`; break;
@@ -296,9 +305,15 @@ function act(d, from) {
         let l = CARDS.analyze(c, S.cfg.lv).filter(x => CARDS.beats(x, top)); if (d.k != null) l = l.filter(x => String(x.type) === String(d.k));
         if (!l.length) return no(CARDS.analyze(c, S.cfg.lv).length ? '压不过上一手' : '这几张不成牌型');
         combo = l[0];
+      } else if (S.mode === 'ddz') {
+        const top = S.top && S.top.seat !== seat ? S.top.combo : null;
+        let l = DDZ.analyze(c).filter(x => DDZ.beats(x, top)); if (d.k != null) l = l.filter(x => String(x.type) === String(d.k));
+        if (!l.length) return no(DDZ.analyze(c).length ? '压不过上一手' : '这几张不成牌型');
+        combo = l[0];
       }
       snap(from);
       S.hands[seat] = h.filter(x => !c.includes(x)); S.plays[seat] = { c: CARDS.sortPower(c, S.cfg.lv), name: combo?.name || '' }; S.top = { seat, combo }; S.note = '';
+      if (S.mode === 'ddz') { if (!DDZ.played(S, seat, combo)) advance(seat); break; }
       if (!S.hands[seat].length) S.done.push(seat);
       if (G && [0, 1].some(t => S.done.includes(t) && S.done.includes(t + 2))) endRound();
       else if (!G && S.seats.filter((x, i) => active(i)).length <= 1) finishFree();
@@ -361,7 +376,8 @@ function apply(v) {
   const lv = v.cfg.lv;
   const srt = v.mode === 'uno' ? UNO.sortColor : v.mode === 'rummy' ? RUMMY.sortColor : h => CARDS.sortPower(h, lv);
   if (v.gid !== gid || (V && V.mode !== v.mode)) { gid = v.gid; order = srt(v.hand); sel.clear(); unoCall = colPick = false; }
-  else { const h = new Set(v.hand), keep = order.filter(x => h.has(x)), add = srt(v.hand.filter(x => !keep.includes(x))); order = [...keep, ...add]; const got = v.mode === 'rummy' && prevH && prevH.you === v.you ? v.hand.filter(x => !prevH.ids.has(x)) : []; if (got.length && got.length <= 3) { got.forEach(x => newIds.add(x)); clearTimeout(newTm); newTm = setTimeout(() => { newIds.clear(); if (shown && isR()) drawHand(); }, 4500); } sel.forEach(x => h.has(x) || (v.mode === 'rummy' && W && W.table.some(t => t.includes(x))) || sel.delete(x)); }
+  else { const h = new Set(v.hand), keep = order.filter(x => h.has(x)), add = srt(v.hand.filter(x => !keep.includes(x))); order = [...keep, ...add]; const got = v.mode === 'rummy' && prevH && prevH.you === v.you ? v.hand.filter(x => !prevH.ids.has(x)) : []; if (got.length && got.length <= 3) { got.forEach(x => newIds.add(x)); clearTimeout(newTm); newTm = setTimeout(() => { newIds.clear(); if (shown && (isR() || isD())) drawHand(); }, 4500); } sel.forEach(x => h.has(x) || (v.mode === 'rummy' && W && W.table.some(t => t.includes(x))) || sel.delete(x)); }
+  if (v.mode === 'ddz' && V && V.gid === v.gid && V.phase === 'bid' && v.phase === 'play' && v.ddz?.lord === v.you && v.you >= 0) { order = srt(v.hand); (v.ddz.bottom || []).forEach(x => newIds.add(x)); clearTimeout(newTm); newTm = setTimeout(() => { newIds.clear(); if (shown && isD()) drawHand(); }, 4500); }   /* 当上地主：底牌插进手里，亮一会儿 */
   if (V && V.phase !== v.phase) choice = null;
   if (V && (V.turn !== v.turn || V.phase !== v.phase || V.hand.length !== v.hand.length)) hintI = 0;
   if (V && (V.turn !== v.turn || V.phase !== v.phase)) { colPick = false; if (v.hand.length !== 2) unoCall = false; }
@@ -371,8 +387,8 @@ function apply(v) {
   if (v.mode === 'rummy') { syncOrder(); if (was?.rummy && was.gid === v.gid && JSON.stringify(was.rummy.table) !== JSON.stringify(v.rummy.table) && shown === 'full') sfx('play'); }
   const dealt = !GM(v.mode) && was && was.gid !== v.gid && v.phase !== 'seat' && shown === 'full' && !calm();
   if (D && D.gid !== v.gid) stopDeal();
-  const gt = GM(v.mode)?.turnMsg?.(v) || '', mine = (v.phase === 'play' && v.you >= 0 && v.turn === v.you) || !!v.need || !!gt, key = v.gid + ':' + v.phase + ':' + v.turn + ':' + v.hand.length + ':' + gt + ':' + (v.g?.round || 0);
-  if (!isOpen()) { if (mine && seenTurn !== key) api.toast(gt ? '牌桌：' + gt : v.need ? '牌桌：轮到你进贡/还贡' : '牌桌：轮到你出牌了'); else if (v.you >= 0 && was?.gid !== v.gid && v.phase !== 'seat') api.toast('牌桌发牌了'); }
+  const gt = GM(v.mode)?.turnMsg?.(v) || '', mine = ((v.phase === 'play' || v.phase === 'bid') && v.you >= 0 && v.turn === v.you) || !!v.need || !!gt, key = v.gid + ':' + v.phase + ':' + v.turn + ':' + v.hand.length + ':' + gt + ':' + (v.g?.round || 0);
+  if (!isOpen()) { if (mine && seenTurn !== key) api.toast(gt ? '牌桌：' + gt : v.need ? '牌桌：轮到你进贡/还贡' : v.phase === 'bid' ? '牌桌：轮到你叫地主' : '牌桌：轮到你出牌了'); else if (v.you >= 0 && was?.gid !== v.gid && v.phase !== 'seat') api.toast('牌桌发牌了'); }
   if (mine && !turnWas && was) sfx('turn'); turnWas = mine;
   if (mine) seenTurn = key;
   { const P = GM(v.mode), st = P?.stage?.(v); window.CAMS?.stage?.(st >= 0 ? v.seats[st]?.id || null : null); NET.hush?.(P?.hush?.(v) || null);
@@ -437,6 +453,14 @@ function build() {
   el.addEventListener('pointerdown', e => { if ((setOpen || feltOpen || sayOpen) && !e.target.closest('.kset,.kgear,.kfbtn,.ksbtn')) { setOpen = feltOpen = sayOpen = false; render(); } if (aim && !e.target.closest('.seat.aimable,.ktom')) { aim = false; render(); } });
 }
 const chip = (t, cls) => mk('span', 'kchip' + (cls ? ' ' + cls : ''), t);
+const CROWN = '<svg viewBox="0 0 24 16" aria-hidden="true"><path d="M2.5 13.5 1.6 3.8l5.6 4.4L12 1.6l4.8 6.6 5.6-4.4-.9 9.7z" fill="#F5BE34" stroke="#3A2415" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+/* 顶栏的小榜：今晚游戏之王前三名，每局结束实时更新 */
+function kingChip() {
+  const c = mk('span', 'kchip kking'); c.title = '今晚游戏之王：每局第 1 名 3 分、第 2 名 2 分、第 3 名 1 分，分队的游戏赢的一方每人 3 分';
+  const h = mk('span', 'kkh'); h.innerHTML = CROWN; h.append('今晚游戏之王'); c.append(h);
+  V.king.forEach(([k, p], i) => { const e = mk('span', 'kke'); e.append(mk('b', 'kkn', String(i + 1)), mk('span', 'kknm', V.you >= 0 && k === V.seats[V.you]?.name ? '我' : k), mk('i', '', String(p))); c.append(e); });
+  return c;
+}
 function render() {
   if (vmOpen && !render.vmBound) { render.vmBound = true; document.addEventListener('click', e => { if (vmOpen && !e.target.closest?.('.kvmw')) { vmOpen = false; setTimeout(render); } }, true); }
   if (!shown || !el) return;
@@ -447,20 +471,22 @@ function render() {
     ui.felt.replaceChildren(mk('p', 'kcenter', refId === null && !canRef() ? '等房主开桌…' : '正在开桌…')); ui.act.replaceChildren(); ui.hand.replaceChildren(); ui.tools.replaceChildren(); return;
   }
   el.classList.toggle('kend', ['over', 'match'].includes(V.phase) && !isP() && V.mode !== 'rummy');   // 一局结束：桌心排紧凑（桌面大小不变）
-  el.classList.toggle('kwolf', V.mode === 'wolf');
+  el.classList.toggle('kwolf', V.mode === 'wolf'); el.classList.toggle('kdz', V.mode === 'ddz'); paintFelt();
   el.classList.toggle('klf', !!(isP() && GM().layout && V.g?.cols));
   const P = isP(), c = V.cfg, n = V.seats.length, me = V.you, ref = iAmRef(), G = V.mode === 'guandan', U = V.mode === 'uno' || P, U0 = V.mode === 'uno', Rm = V.mode === 'rummy', M = V.match, live = LIVE.includes(V.phase);
   /* 桌布左上：玩法、打几；右上：裁判、撤回、桌布、设置 */
   if (G) {
     const my = me >= 0 ? me % 2 : 0, lv = t => R[M.lv[t]] + (M.lv[t] === 12 && M.fails[t] ? `（第 ${M.fails[t] + 1} 次）` : '');
     Hd.push(chip('掼蛋', 'mode'), chip(`本局打 ${R[M.lv[M.cur]]}`, 'strong'), chip(me >= 0 ? `我方 ${lv(my)}　对方 ${lv(1 - my)}` : `${teamNameV(0)} ${lv(0)}　${teamNameV(1)} ${lv(1)}`));
-  } else if (Rm) { Hd.push(chip('以色列麻将', 'mode')); if (V.phase === 'play') Hd.push(chip(`牌堆 ${V.rummy.pool}`)); const sc = V.rummy.score.slice(0, 3); if (sc.length) Hd.push(chip('得分　' + sc.map(([k, p]) => `${k} ${p}`).join('　'))); }
+  } else if (V.mode === 'ddz') { Hd.push(chip('斗地主', 'mode dzmode')); if (V.phase !== 'seat' && V.ddz) Hd.push(chip(`倍数 ×${V.ddz.mul}`, 'strong')); const mine = me >= 0 && V.ddz.score.find(([k]) => k === V.seats[me]?.name), sc = V.ddz.score.slice(0, 3); if (mine) Hd.push(chip(`得分：${mine[1]}`, 'dzsc')); else if (sc.length) Hd.push(chip('得分　' + sc.map(([k, p]) => `${k} ${p}`).join('　'), 'dzsc')); }
+  else if (Rm) { Hd.push(chip('以色列麻将', 'mode')); if (V.phase === 'play') Hd.push(chip(`牌堆 ${V.rummy.pool}`)); const sc = V.rummy.score.slice(0, 3); if (sc.length) Hd.push(chip('得分　' + sc.map(([k, p]) => `${k} ${p}`).join('　'))); }
   else if (U0) { Hd.push(chip('Uno', 'mode')); const sc = V.uno.score.slice(0, 3); if (sc.length) Hd.push(chip('得分　' + sc.map(([k, p]) => `${k} ${p}`).join('　'))); }
   else if (P) { Hd.push(chip(GM().title, 'mode')); const sc = V.g.score.slice(0, 3); if (sc.length) Hd.push(chip('得分　' + sc.map(([k, p]) => `${k} ${p}`).join('　'))); }
   else Hd.push(chip('自由出牌', 'mode'), chip(`级牌 ${c.lv}`, 'strong'), chip(`${c.decks} 副牌${c.jokers ? '' : '，不带王'}`));
+  if (V.king?.length) Hd.push(kingChip());
   Hd.push(mk('span', 'grow'), mk('span', 'kref', ref ? '你是裁判' : `裁判 ${V.refName}`));
   if (V.undo) Hd.push(B('撤回', () => ask({ t: 'undo' })));
-  { const q = B('规则', () => { rulesOpen = !rulesOpen; setOpen = feltOpen = false; drawRules(); render(); }, 'krbtn'); q.setAttribute('aria-expanded', rulesOpen); q.title = P ? GM().title + '规则' : U ? 'Uno 规则' : Rm ? '以色列麻将规则' : '掼蛋规则和牌型图示'; Hd.push(q); }
+  { const q = B('规则', () => { rulesOpen = !rulesOpen; setOpen = feltOpen = false; drawRules(); render(); }, 'krbtn'); q.setAttribute('aria-expanded', rulesOpen); q.title = P ? GM().title + '规则' : U ? 'Uno 规则' : Rm ? '以色列麻将规则' : V.mode === 'ddz' ? '斗地主规则和牌型图示' : '掼蛋规则和牌型图示'; Hd.push(q); }
   { const m = B('音效', () => { sfxOn = !sfxOn; try { localStorage.setItem('kairos-sfx', sfxOn ? '1' : '0'); } catch {} if (sfxOn) sfx('pick'); render(); }, 'ksfx' + (sfxOn ? '' : ' off')); m.setAttribute('aria-pressed', sfxOn); m.title = sfxOn ? '音效已开（只影响你自己）' : '音效已关'; m.setAttribute('aria-label', '音效'); m.innerHTML = `<svg class="khi" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h4l5-4v13l-5-4H4z" fill="#FFFDF6" stroke="#3A2415" stroke-width="1.8" stroke-linejoin="round"/>${sfxOn ? '<path d="M16 9c1.3 1.6 1.3 4.4 0 6M18.6 6.6c2.6 3 2.6 7.8 0 10.8" fill="none" stroke="#3A2415" stroke-width="1.8" stroke-linecap="round"/>' : '<path d="M16 9.5l5 5M21 9.5l-5 5" stroke="#3A2415" stroke-width="1.8" stroke-linecap="round"/>'}</svg><span>音效</span>`; const vm = P && GM().voiceMenu?.(); if (!vm) Hd.push(m); else {   // 狼人杀：音效按钮带上法官语音，点开选
     m.onclick = e => { e.stopPropagation(); vmOpen = !vmOpen; render(); }; m.setAttribute('aria-expanded', vmOpen); m.classList.add('kvmb'); m.querySelector('span').textContent = '音效 · ' + vm.cur; m.insertAdjacentHTML('beforeend', '<svg class="kcar" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="#3A2415"/></svg>');
     const wrap = mk('span', 'kvmw'); wrap.append(m);
@@ -500,13 +526,13 @@ function render() {
       if (arc && r) { const q = uPos(r); st.classList.remove('at-t', 'at-tr', 'at-l', 'at-r', 'at-b'); st.classList.add('arc'); if (q.u > .5) st.classList.add('at-r'); else if (q.u < -.5) st.classList.add('at-l'); st.style.left = q.x + '%'; st.style.top = q.y + 'px'; }
       items.push(st);
     }
-    const pl = U ? null : V.plays[s]; if (pl) {
+    const pl = U || (V.mode === 'ddz' && V.phase === 'over' && x && x.n > 0) ? null : V.plays[s]; if (pl) {   // 斗地主结算时桌上只留出完那个人的最后一手
       const z = mk('div', 'pl' + (V.top && V.top.seat === s ? ' top' : '')); const side = Math.abs(cx) > .35; if (side) z.classList.add(cx > 0 ? 'sr' : 'sl');   // 左右两家的牌朝桌心排开，张数多也不压头像
       z.style.left = 50 + cx * (side ? (narrowFelt ? 23 : 30) : 25) + '%'; z.style.top = 50 + cy * (shortFelt ? (cy > 0 ? 29 : 2) : (cy > 0 ? 13 : 10)) + '%';
       if (shortFelt && !narrowFelt && cy < -.5 && x && seatEls.get(x.id)) { const t = seatEls.get(x.id), r = cx > .12; z.classList.add(r ? 'sr' : 'sl'); z.style.left = `calc(${t.style.left} ${r ? '-' : '+'} 52px)`; z.style.top = `calc(${t.style.top} + 30px)`; }   // 矮桌布：上方的人出的牌放在头像旁边，不压头像
-      const k = pl.p ? 'p' : pl.c.join(); plNow[s] = k;
-      if (plSeen && plSeen[s] !== k && shown === 'full') { if (!calm()) { z.classList.add('land'); z.style.setProperty('--fx', cx * 140 + 'px'); z.style.setProperty('--fy', cy * 90 + 'px'); } plSound = pl.p ? 'pass' : 'play'; }
-      if (pl.p) z.append(mk('span', 'pass', '不出')); else { const g = mk('div', 'pc'); pl.c.forEach(id => g.append(CARDS.face(id, c.lv))); z.append(g); if (pl.name) z.append(mk('span', 'pn', pl.name)); }
+      const k = pl.p ? 'p' : pl.w ? 'w' + pl.w : pl.c.join(); plNow[s] = k;
+      if (plSeen && plSeen[s] !== k && shown === 'full') { if (!calm()) { z.classList.add('land'); z.style.setProperty('--fx', cx * 140 + 'px'); z.style.setProperty('--fy', cy * 90 + 'px'); } plSound = pl.c ? 'play' : 'pass'; }
+      if (pl.p || pl.w) z.append(mk('span', 'pass' + (pl.w && /[叫抢]地主/.test(pl.w) ? ' dzw' : ''), pl.w || (V.mode === 'ddz' ? '不要' : '不出'))); else { const g = mk('div', 'pc'); pl.c.forEach(id => g.append(CARDS.face(id, c.lv))); z.append(g); if (pl.name) z.append(mk('span', 'pn', pl.name)); }
       items.push(z);
     }
   });
@@ -524,6 +550,7 @@ function render() {
   else if (ui.act.parentNode !== ui.main) ui.main.append(ui.act, ui.qs, ui.hand, ui.tools, ui.what);
   ui.felt.replaceChildren(...items);
   if (Rm) { const rt = ui.felt.querySelector('.rtable'); if (rt) rt.style.top = Math.max(headB, ...[...ui.felt.querySelectorAll('.seat')].map(e => e.offsetTop + e.offsetHeight)) + 6 + 'px'; }
+  { const bx = ui.felt.querySelector('.dzbox'); if (bx) { const F = ui.felt.getBoundingClientRect(), z = zoomOf(), cx = F.left + F.width / 2, half = (bx.offsetWidth / 2 + 12) * z, hit = [...ui.head.children].some(e => { const r = e.getBoundingClientRect(); return r.width && r.right > cx - half && r.left < cx + half; }); bx.style.top = (hit ? headB + 8 : 12) + 'px'; } }
   meSeat = meEl; ui.me.replaceChildren(...(meEl ? [meEl] : [])); vPlace();
   [...vids.keys()].forEach(id => { if (!V.seats.some(x => x && x.id === id)) { vids.get(id).v.srcObject = null; vids.delete(id); } });
   if (talkF) talk(talkF);
@@ -535,7 +562,7 @@ function fitPlays() {
   if (!ui.felt) return; const ps = [...ui.felt.querySelectorAll('.pl')]; if (!ps.length) return;
   ui.felt.classList.add('nofx'); const z = zoomOf(), F = ui.felt.getBoundingClientRect(), top0 = Math.max(F.top, ui.head.getBoundingClientRect().bottom) + 2, bot0 = F.bottom - 2;
   ps.forEach(p => { p.style.translate = ''; p.style.scale = ''; p.querySelectorAll('.pc .pk').forEach(k => k.style.marginLeft = ''); });
-  const seats = [...ui.felt.querySelectorAll('.seat .av, .seat .nm, .seat .btn, .kleft, .kpill')].filter(e => e.offsetParent).map(e => e.getBoundingClientRect()).filter(r => r.width && r.height);
+  const seats = [...ui.felt.querySelectorAll('.seat .av, .seat .nm, .seat .btn, .kleft, .kpill, .dzbox')].filter(e => e.offsetParent).map(e => e.getBoundingClientRect()).filter(r => r.width && r.height);
   const parts = p => [...p.querySelectorAll('.pc, .pass, .pn')].map(e => e.getBoundingClientRect()), hit = (r, o) => { const w = Math.min(r.right, o.right) - Math.max(r.left, o.left), h = Math.min(r.bottom, o.bottom) - Math.max(r.top, o.top); return w > 1 && h > 1 ? w * h : 0; };
   const done = [], cost = p => { let s = 0; for (const r of parts(p)) { s += (Math.max(0, top0 - r.top) + Math.max(0, r.bottom - bot0)) * r.width * 4; for (const o of seats) s += hit(r, o); for (const q of done) for (const o of parts(q)) s += hit(r, o) * 2; } return s; };
   const place = p => { const out = p.matches('.sl') ? -1 : p.matches('.sr') ? 1 : 0, at = (dy, dx = 0) => { p.style.translate = dy || dx ? `${dx / z}px ${dy / z}px` : ''; return cost(p); }; let best = { dy: 0, dx: 0, s: at(0), k: 1 };
@@ -554,7 +581,7 @@ function fitCenter() {
   const c = ui.felt.querySelector('.kcenter'); if (!c) return; c.style.translate = ''; c.classList.remove('tight');
   const kids = [...c.children].filter(e => e.offsetParent); if (!kids.length) return; ui.felt.classList.add('nofx');
   const z = zoomOf(), F = ui.felt.getBoundingClientRect(), top0 = Math.max(F.top, ui.head.getBoundingClientRect().bottom) + 4, bot0 = F.bottom - 4;
-  const obs = [...ui.felt.querySelectorAll('.seat .av, .seat .nm, .seat .btn, .pl .pc, .pl .pass, .pl .pn, .kleft, .kpill, .uslot, .rtable')].filter(e => e.offsetParent && !c.contains(e)).map(e => e.getBoundingClientRect()).filter(r => r.width && r.height).map(r => ({ left: r.left - 6, right: r.right + 6, top: r.top - 6, bottom: r.bottom + 6 }));   // 留点间距，不贴着牌和名字
+  const obs = [...ui.felt.querySelectorAll('.seat .av, .seat .nm, .seat .btn, .pl .pc, .pl .pass, .pl .pn, .kleft, .kpill, .uslot, .rtable, .dzbox')].filter(e => e.offsetParent && !c.contains(e)).map(e => e.getBoundingClientRect()).filter(r => r.width && r.height).map(r => ({ left: r.left - 6, right: r.right + 6, top: r.top - 6, bottom: r.bottom + 6 }));   // 留点间距，不贴着牌和名字
   const cost = (dy, dx = 0) => {
     c.style.translate = dy || dx ? `${dx / z}px ${dy / z}px` : ''; let s = 0;
     for (const k of kids) { const r = k.getBoundingClientRect(); s += Math.max(0, top0 - r.top) * r.width * 4 + Math.max(0, r.bottom - bot0) * r.width * 4 + (Math.max(0, F.left + 4 - r.left) + Math.max(0, r.right - F.right + 4)) * r.height * 4;
@@ -582,7 +609,7 @@ let spT = 0; const SP = ['sp-up', 'sp-upl', 'sp-upr', 'sp-r', 'sp-l', 'sp-dn'];
 function placeSays() {
   const bs = el ? [...el.querySelectorAll('.ksay')] : []; if (!bs.length) return;
   const R = el.getBoundingClientRect(), box = e => e.getBoundingClientRect();
-  const obs = [...el.querySelectorAll('.seat .av, .seat .cnt, .seat .nm, .seat .btn, .uslot, .kh .btn, .kh .kchip, .kh .kref, .pl .pc, .pl .pass, .pl .pn, .rtable .pk, .kcenter > *, .uinfo > *, .hand, .kact .btn, .kwhat, .kpill')].map(box).filter(r => r.width && r.height);
+  const obs = [...el.querySelectorAll('.seat .av, .seat .cnt, .seat .nm, .seat .btn, .uslot, .kh .btn, .kh .kchip, .kh .kref, .pl .pc, .pl .pass, .pl .pn, .rtable .pk, .kcenter > *, .uinfo > *, .hand, .kact .btn, .kwhat, .kpill, .dzbox')].map(box).filter(r => r.width && r.height);
   const hit = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)), placed = [];
   for (const b of bs) {
     const st = b.closest('.seat'), c = st?.classList;
@@ -615,6 +642,7 @@ function seatEl(x, s, live, ref) {
   else if (pg?.click && !aim) { st.title = '投给' + x.name; st.addEventListener('click', e => { e.stopPropagation(); ask({ t: pg.click.t, to: x.id }); }); }
   if (pg?.no) av.append(mk('span', 'pgno', String(pg.no)));
   if (pg?.mark) av.append(mk('span', 'pgmk ' + (pg.mark.cls || ''), pg.mark.text));
+  if (V.mode === 'ddz') { av.append(mk('span', 'pgno', String(s + 1))); if (V.ddz?.lord >= 0) { av.append(mk('span', 'pgmk dzm' + (V.ddz.lord === s ? ' dzlord' : ''), V.ddz.lord === s ? '地主' : '农民')); if (V.ddz.lord === s) { const k = mk('span', 'dzcrown'); k.innerHTML = CROWN; av.append(k); } } }
   if (pg?.menu) { const m = mk('div', 'pgmenu'); pg.menu.forEach(it => { if (it.sep) return m.append(mk('span', 'pgsep', it.sep)); const b = B(it.label, () => { it.fn(); render(); }, 'pgmi' + (it.on ? ' on' : '')); b.setAttribute('aria-pressed', !!it.on); m.append(b); }); m.addEventListener('click', e => e.stopPropagation()); st.append(m); }
   if (aim && s !== me) { st.classList.add('aimable'); st.addEventListener('click', e => { e.stopPropagation(); throwTom(x.id); }); }
   const d = V.done.indexOf(s); if (d >= 0) av.append(mk('span', 'rk tagb', V.mode === 'rummy' ? `第${d + 1}名` : rankName(d, V.cfg.n)));   // 头游/二游也贴在头像下沿，不压对面出的牌
@@ -673,16 +701,34 @@ function centerBox(ref, G) {
     V.trib.back.forEach(e => { const r = mk('div', 'tr'); r.append(`${nm(e.from)} 还给 ${nm(e.to)}`); if (e.card >= 0) r.append(CARDS.face(e.card, V.cfg.lv)); else r.append(mk('span', 'wait', '选牌中')); l.append(r); });
     box.append(l);
   }
-  if (idle && V.left?.length) out.push(leftBox());   /* 一局结束：亮出没出完的人手里剩的牌 */
+  if (V.mode === 'ddz' && V.phase !== 'seat' && V.ddz) out.push(dzBottom());
+  const dzEnd = V.mode === 'ddz' && V.phase === 'over' && V.ddz?.win; if (dzEnd) { box.querySelector('.knote')?.remove(); box.append(dzResult()); }
+  if (idle && V.left?.length && !(dzEnd && ui.felt.clientWidth < 560)) out.push(leftBox());   // 手机竖屏斗地主放不下，只留结算牌   /* 一局结束：亮出没出完的人手里剩的牌 */
   if (V.mode === 'uno') return unoCenter(box, out, ref, idle, seated);
   if (isP()) return gmCenter(box, out, ref, idle, seated);
   if (idle) {
-    if (V.phase === 'over' && !G && V.mode !== 'rummy') box.append(mk('p', 'knote', V.done.map((s, i) => `${rankName(i, V.cfg.n)} ${nm(s)}`).join('　')));
-    const want = G ? 4 : 2;
-    if (ref) { const b = B(V.phase === 'seat' ? '发牌' : V.phase === 'match' ? '再来一场' : '下一局', () => ask({ t: 'deal' }), 'primary big'); b.disabled = seated < want; box.append(b); if (seated < want) { box.append(mk('p', 'khint', G ? `掼蛋要四个人都坐下（现在 ${seated} 人）` : '至少两个人坐下才能发牌')); if (G || V.mode === 'rummy') box.append(B('空位补上机器人', () => ask({ t: 'bot', s: 'all' }), 'link')); } else if (V.mode === 'rummy' && seated < V.seats.length) box.append(B('空位补上机器人', () => ask({ t: 'bot', s: 'all' }), 'link')); }
+    if (V.phase === 'over' && !G && V.mode !== 'rummy' && V.mode !== 'ddz') box.append(mk('p', 'knote', V.done.map((s, i) => `${rankName(i, V.cfg.n)} ${nm(s)}`).join('　')));
+    const want = G ? 4 : V.mode === 'ddz' ? 3 : 2;
+    if (ref) { const b = B(V.phase === 'seat' ? '发牌' : V.phase === 'match' ? '再来一场' : V.mode === 'ddz' ? '再来一局' : '下一局', () => ask({ t: 'deal' }), 'primary big'); b.disabled = seated < want; box.append(b); if (seated < want) { box.append(mk('p', 'khint', G ? `掼蛋要四个人都坐下（现在 ${seated} 人）` : V.mode === 'ddz' ? `斗地主要三个人都坐下（现在 ${seated} 人）` : '至少两个人坐下才能发牌')); if (G || V.mode === 'rummy' || V.mode === 'ddz') box.append(B('空位补上机器人', () => ask({ t: 'bot', s: 'all' }), 'link')); } else if (V.mode === 'rummy' && seated < V.seats.length) box.append(B('空位补上机器人', () => ask({ t: 'bot', s: 'all' }), 'link')); }
     else box.append(mk('p', 'khint', V.you >= 0 ? '等裁判发牌' : '点一个空位坐下'));
   }
   return out;
+}
+/* 斗地主的底牌：叫地主时扣着，定了地主就翻开 */
+function dzBottom() {
+  const w = mk('div', 'dzbox'), g = mk('div', 'pc'), b = V.ddz.bottom; w.append(mk('span', 'dzbl', '底牌'));
+  if (b) b.forEach(id => g.append(CARDS.face(id, ''))); else for (let i = 0; i < 3; i++) g.append(CARDS.back());
+  w.append(g); return w;
+}
+/* 斗地主一局结束：桌子中间一块结算牌，列出每个人这局的得分 */
+function dzResult() {
+  const z = V.ddz, L = z.lord, lw = z.win === 'lord', u = z.mul, w = mk('div', 'dzres'), h = mk('p', 'dzrh');
+  h.append(`${lw ? '地主' : '农民'}赢了 ×${u}`); if (lw) { const k = mk('span', 'dzrc'); k.innerHTML = CROWN; h.append(k); } w.append(h);
+  const tag = [...(z.bombs ? [`炸弹 ${z.bombs} 个`] : []), ...(z.extra || [])]; if (tag.length) w.append(mk('p', 'dzrt', tag.join('　')));
+  const rows = [L, ...V.seats.map((x, s) => s).filter(s => s !== L)];
+  rows.forEach(s => { const d = s === L ? (lw ? 2 : -2) * u : (lw ? -u : u), r = mk('p', 'dzrr' + (s === V.you ? ' dzme' : ''));
+    r.append(mk('span', '', `${s === V.you ? '我' : V.seats[s]?.name || ''}（${s === L ? '地主' : '农民'}）`), mk('b', '', (d > 0 ? '+' : '−') + Math.abs(d))); w.append(r); });
+  return w;
 }
 function unoCenter(box, out, ref, idle, seated) {
   const u = V.uno; box.classList.add('ku');
@@ -728,16 +774,17 @@ function gmCenter(box, out, ref, idle, seated) {
   }
   return out;
 }
-function paintFelt() { const f = FELTS.find(x => x[0] === felt) || FELTS[0]; el.style.setProperty('--felt', f[1]); el.style.setProperty('--felt2', f[2]); }
+const feltNow = () => { let saved = null; try { saved = localStorage.getItem('kairos-felt2'); } catch {} return V?.mode === 'ddz' && !saved ? '草绿' : felt; };   // 斗地主没自己选过桌布时用草绿（照设计图）
+function paintFelt() { if (!el) return; const f = FELTS.find(x => x[0] === feltNow()) || FELTS[0]; el.style.setProperty('--felt', f[1]); el.style.setProperty('--felt2', f[2]); }
 function drawFelt() {
   ui.fp.hidden = !feltOpen; if (!feltOpen) return;
-  const row = mk('div', 'kswatch'); FELTS.forEach(([n, a, b]) => { const s = B('', () => { felt = n; try { localStorage.setItem('kairos-felt2', n); } catch {} paintFelt(); render(); }, 'sw' + (n === felt ? ' on' : '')); s.style.background = `radial-gradient(circle at 50% 40%, ${b}, ${a})`; s.title = n; s.setAttribute('aria-label', '桌布：' + n); s.setAttribute('aria-pressed', n === felt); const w = mk('label', 'swl'); w.append(s, mk('span', '', n)); row.append(w); });
+  const row = mk('div', 'kswatch'); FELTS.forEach(([n, a, b]) => { const s = B('', () => { felt = n; try { localStorage.setItem('kairos-felt2', n); } catch {} paintFelt(); render(); }, 'sw' + (n === feltNow() ? ' on' : '')); s.style.background = `radial-gradient(circle at 50% 40%, ${b}, ${a})`; s.title = n; s.setAttribute('aria-label', '桌布：' + n); s.setAttribute('aria-pressed', n === feltNow()); const w = mk('label', 'swl'); w.append(s, mk('span', '', n)); row.append(w); });
   ui.fp.replaceChildren(mk('p', 'kl2', '桌布只改你自己看到的'), row);
 }
 function drawSettings(ref, G, live) {
   ui.set.hidden = !(ref && setOpen); if (ui.set.hidden) return;
   const c = V.cfg, row = (lab, ...k) => { const r = mk('div', 'krow'); r.append(mk('span', 'kl', lab), ...k); return r; };
-  const seg = mk('div', 'kseg'); [['guandan', '掼蛋'], ['uno', 'Uno'], ['rummy', '以色列麻将'], ['free', '自由出牌'], ...Object.keys(GMS).filter(k => GM(k)).map(k => [k, GM(k).title])].forEach(([m, t]) => { const b = B(t, () => ask({ t: 'cfg', mode: m }), V.mode === m ? 'on' : ''); b.disabled = live; seg.append(b); });
+  const seg = mk('div', 'kseg'); [['guandan', '掼蛋'], ['ddz', '斗地主'], ['uno', 'Uno'], ['rummy', '以色列麻将'], ['free', '自由出牌'], ...Object.keys(GMS).filter(k => GM(k)).map(k => [k, GM(k).title])].forEach(([m, t]) => { const b = B(t, () => ask({ t: 'cfg', mode: m }), V.mode === m ? 'on' : ''); b.disabled = live; seg.append(b); });
   const sel_ = (opts, val, f, dis) => { const s = mk('select'); opts.forEach(([v, t]) => s.add(new Option(t, v))); s.value = val; s.disabled = !!dis; s.onchange = () => f(s.value); return s; };
   const out = [row('玩法', seg)];
   const ppl = [...NET.peers.entries()].filter(([id]) => !isBot(id));
@@ -753,6 +800,9 @@ function drawSettings(ref, G, live) {
     const hb = mk('input'); hb.type = 'checkbox'; hb.checked = c.hint === true; hb.onchange = () => ask({ t: 'cfg', hint: hb.checked }); const hl = mk('label', 'kcheck'); hl.append(hb, '可以用「提示」按钮');
     out.push(mk('p', 'kl2', '一副 106 张（1–13 四种颜色各两张，加 2 张百搭），2 到 4 人，每人 14 张。有人出完后其他人接着打，按名次记分，多局累加。'), row('规则', l), row('', hl));
     if (!live && V.rummy.score.length) out.push(row('', B('分数清零', () => ask({ t: 'newmatch' }), 'ghost')));
+  } else if (V.mode === 'ddz') {
+    out.push(mk('p', 'kl2', '一副牌带王，三人，每人 17 张，留 3 张底牌。叫地主后别人可以抢，抢地主、炸弹、王炸、春天各 ×2，分数多局累计。'));
+    if (!live && V.ddz.score.length) out.push(row('', B('分数清零', () => ask({ t: 'newmatch' }), 'ghost')));
   } else if (G) {
     out.push(mk('p', 'kl2', '两副牌带王，四人，对面坐的是一队。从 2 打到 A，打 A 要头游且对家不是末游，三次不过回到 2。'));
     if (!live) out.push(row('', B('重新开始一场（回到 2）', () => ask({ t: 'newmatch' }), 'ghost')));
@@ -763,6 +813,7 @@ function drawSettings(ref, G, live) {
       row('人数', sel_([2, 3, 4, 5, 6].map(x => [x, x + ' 人']), c.n, v => ask({ t: 'cfg', n: +v }), live)),
       row('级牌', sel_(CARDS.LEVELS.map(x => [x, x]), c.lv, v => ask({ t: 'cfg', lv: v }))));
   }
+  if (!live && V.king?.length) out.push(row('今晚', B('今晚游戏之王积分清零', () => ask({ t: 'kingclear' }), 'ghost')));
   if (live) out.push(row('', B(isP() ? '重新开始' : '重新发牌', () => { setOpen = false; ask({ t: 'deal' }); }, 'ghost'), B('取消这一局', () => { setOpen = false; ask({ t: 'end' }); }, 'ghost')));
   ui.set.replaceChildren(...out);
 }
@@ -793,7 +844,7 @@ function hintBtn() {
   return B('提示', () => {
     let l;
     if (isU()) { const ok = UNO.playable(V), best = UNO.decide(V); l = (best && best.t === 'play' ? [best.c, ...ok.filter(x => x !== best.c)] : ok).map(x => [x]); }
-    else l = window.BOT ? BOT.hints(V) : [];
+    else l = isD() ? DDZ.hints(V) : window.BOT ? BOT.hints(V) : [];
     if (!l.length) { api.toast(isU() ? '没有能出的牌，点「摸一张」' : '没有能压过的牌，点「不出」'); return; }
     const c = l[hintI++ % l.length]; sel.clear(); c.forEach(x => sel.add(x)); choice = null; colPick = false;
     ui.hand.querySelectorAll('.pk').forEach(e => e.classList.toggle('on', sel.has(+e.dataset.id))); sfx('pick');
@@ -804,7 +855,7 @@ function hintBtn() {
 function drawAct() {
   ui.what.textContent = ''; ui.what.className = 'kwhat2';
   const G = V.mode === 'guandan', myTurn = V.phase === 'play' && V.you >= 0 && V.turn === V.you, out = [];
-  const ts = V.phase === 'play' ? V.seats[V.turn] : null;
+  const ts = V.phase === 'play' || V.phase === 'bid' ? V.seats[V.turn] : null;
   if (ts && !ts.on && !ts.bot) {   // 轮到的人离线了：裁判可以换机器人（Uno 里也能请离），其他人知道在等谁
     out.push(mk('span', 'kwhat bad', iAmRef() ? `轮到${ts.name}，但他离线了` : `轮到${ts.name}，他离线了，等他回来或裁判换机器人`));
     if (iAmRef()) { out.push(B('换机器人', () => ask({ t: 'bot', s: V.turn }), 'primary')); if (isU()) out.push(B('请离', () => ask({ t: 'kick', s: V.turn }), 'ghost')); }
@@ -817,6 +868,12 @@ function drawAct() {
   if (isP()) { out.push(...GM().actions(V, gmH())); ui.act.replaceChildren(...out); ui.act.classList.toggle('on', out.length > 0); return; }
   if (isU()) return unoAct(myTurn, out);
   if (isR()) return rAct(out);
+  if (isD() && V.phase === 'bid') {   // 叫地主、抢地主
+    const z = V.ddz, rob = z.caller >= 0;
+    if (V.you >= 0 && V.turn === V.you) out.push(mk('span', 'kwhat', rob ? (z.final ? '最后一次机会：抢不抢？' : '有人叫地主了，抢不抢？') : '叫不叫地主？'), B(rob ? '不抢' : '不叫', () => ask({ t: 'bid', yes: false })), B(rob ? '抢地主' : '叫地主', () => ask({ t: 'bid', yes: true }), 'primary'));
+    else if (V.seats[V.turn]) ui.what.textContent = `等${V.seats[V.turn].name}${rob ? '抢' : '叫'}地主`;
+    ui.act.replaceChildren(...out); ui.act.classList.toggle('on', out.length > 0); return;
+  }
   if (V.need) {
     const one = picked(), okc = one.length === 1 && V.need.ok.includes(one[0]), to = V.need.to >= 0 ? V.seats[V.need.to]?.name : '';
     out.push(mk('span', 'kwhat', V.need.t === 'trib' ? `选一张最大的牌进贡${to ? '给 ' + to : ''}` : `选一张 10 以下的牌还给 ${to}`));
@@ -826,13 +883,13 @@ function drawAct() {
       out.push(mk('span', 'kwhat', '按哪种牌型出？'), ...choice.map(x => B(x.name, () => { ask({ t: 'play', c: picked(), k: x.type }); choice = null; }, 'primary')), B('取消', () => { choice = null; drawAct(); }, 'ghost'));
     } else {
       let what = '', can = sel.size > 0, list = [];
-      if (G && sel.size) {
-        const all = CARDS.analyze(picked(), V.cfg.lv), top = V.top && V.top.seat !== V.you ? V.topCombo : null; list = all.filter(x => CARDS.beats(x, top));
+      if ((G || isD()) && sel.size) {
+        const all = isD() ? DDZ.analyze(picked()) : CARDS.analyze(picked(), V.cfg.lv), top = V.top && V.top.seat !== V.you ? V.topCombo : null; list = all.filter(x => (isD() ? DDZ.beats : CARDS.beats)(x, top));
         what = !all.length ? '不成牌型' : !list.length ? `压不过${V.top?.name ? '上一手' + V.top.name : ''}` : list.map(x => x.name).join(' 或 '); can = list.length > 0;
       }
-      const pass = B('不出', () => ask({ t: 'pass' })); pass.disabled = !V.top || V.top.seat === V.you;
+      const pass = B(isD() ? '不要' : '不出', () => ask({ t: 'pass' })); pass.disabled = !V.top || V.top.seat === V.you;
       const play = B('出牌', () => { if (list.length > 1) { choice = list; drawAct(); } else ask({ t: 'play', c: picked(), k: list[0]?.type }); }, 'primary'); play.disabled = !can;
-      out.push(mk('span', 'kwhat' + (G && sel.size && !can ? ' bad' : ''), what)); if (G) out.push(hintBtn()); out.push(pass, play);
+      out.push(mk('span', 'kwhat' + ((G || isD()) && sel.size && !can ? ' bad' : ''), what)); if (isD()) out.push(pass, hintBtn(), play); else { if (G) out.push(hintBtn()); out.push(pass, play); }
     }
   }
   ui.act.replaceChildren(...out); ui.act.classList.toggle('on', out.length > 0);
@@ -1127,18 +1184,18 @@ let rulesOpen = false;
 const RULES = [{"id":"win","h":"怎么赢","body":[["p","四个人两两一队，坐对面的是队友（对家）。每局先把 27 张牌出完的是头游，然后是二游、三游、末游。"],["p","按名次升级，从 2 一路打到 A，先过 A 的队赢下整场。"]]},{"id":"rank","h":"牌的大小","body":[["p","两副牌共 108 张。单张从小到大："],["order",[1,46,37,25,0,52,53]],["p","级牌就是本局打的点数（这里以打 2 为例），比 A 还大，牌上标「级」。"],["p","红心级牌叫「逢人配」，标「配」，可以当成除大小王以外的任意一张牌来凑牌型。"],["ex",[["三张 8（红心 2 当 8）",[13,6,32]]]]]},{"id":"combo","h":"牌型","body":[["ex",[["单张",[11]],["对子",[20,33]],["三张",[5,18,44]],["三带二",[6,19,32,42,3]]]],["ex",[["顺子：5 张连着",[40,2,16,30,5]],["三连对",[2,15,29,42,4,17]],["钢板：两个连着的三张",[7,20,33,47,8,21]]]],["p","压牌要出同一种牌型、同样张数、更大的牌。顺子里 A 可以接 K，也可以当 1 接 2。"]]},{"id":"bomb","h":"炸弹","body":[["ex",[["4 张炸弹",[4,17,30,43]],["5 张炸弹",[10,23,36,49,64]],["同花顺",[16,17,18,19,20]],["天王炸：四张王",[52,106,53,107]]]],["p","炸弹能压任何普通牌型。炸弹之间先比大小等级，同一等级再比点数："],["ladder",["4 张炸","5 张炸","同花顺","6 张炸","…","10 张炸","天王炸"]]]},{"id":"play","h":"出牌","body":[["ol",["第一局随机一人先出；之后由进贡的人先出。","轮到你时，出一手能压过上一手的牌，或者点「不出」。","其他人都不要，最后出牌的人重新出，牌型随意。","有人出完了，其他人可以接着压他最后那手；都不要就由他的对家接着出，叫「接风」。","出错了可以点「撤回」，按出牌顺序退回。"]]]},{"id":"level","h":"升级","body":[["lv",[["头游","二游","升 3 级"],["头游","三游","升 2 级"],["头游","末游","升 1 级"]]],["p","看头游的队友排第几，头游这队升级，下一局打他们的级。"],["p","打 A 时，要拿头游并且队友不是末游才算过 A，赢下整场；连续三次没过会回到 2。"]]},{"id":"trib","h":"进贡","body":[["tr",[["末游",12,"头游","最大的一张"],["头游",30,"末游","10 或更小"]]],["p","从第二局开始，上一局的末游要把手里最大的一张给头游（红心级牌不算），头游再还一张 10 或更小的牌（不能是王和红心级牌）。进贡的人先出。"],["p","双下：头游和二游是同一队，另外两人各进贡一张，大的给头游、小的给二游，进贡大牌的人先出。"],["p","抗贡：要进贡的人手里加起来有两张大王，就不用进贡，头游先出。"]]}];
 function drawRules() {
   ui.rules.hidden = !rulesOpen; if (!rulesOpen) return;
-  const um = isP() ? V.mode : isU() ? 'uno' : isR() ? 'rm' : 'gd';
+  const um = isP() ? V.mode : isU() ? 'uno' : isR() ? 'rm' : isD() ? 'dz' : 'gd';
   if (ui.rules.childElementCount && ui.rules.dataset.m === um) { ui.rules.querySelector('.krb').scrollTop = 0; return; }
   ui.rules.replaceChildren(); ui.rules.dataset.m = um;
-  const fc = id => um === 'uno' ? UNO.face(id) : um === 'rm' ? RUMMY.face(id) : CARDS.face(id, '2'), cards = ids => { const g = mk('div', 'pc' + (um === 'uno' ? ' upc' : um === 'rm' ? ' rpc' : '')); ids.forEach(id => g.append(fc(id))); return g; };
+  const fc = id => um === 'uno' ? UNO.face(id) : um === 'rm' ? RUMMY.face(id) : CARDS.face(id, um === 'dz' ? '' : '2'), cards = ids => { const g = mk('div', 'pc' + (um === 'uno' ? ' upc' : um === 'rm' ? ' rpc' : '')); ids.forEach(id => g.append(fc(id))); return g; };
   const nav = mk('nav', 'krnav'), body = mk('div', 'krb'), inner = mk('div', 'krin');
-  (isP() ? GM().RULES.map((r, i) => ({ id: 'g' + i, h: r.h, body: r.p.map(t => ['p', t]) })) : um === 'uno' ? UNO.RULES : um === 'rm' ? RUMMY.RULES : RULES).forEach(sec => {
+  (isP() ? GM().RULES.map((r, i) => ({ id: 'g' + i, h: r.h, body: r.p.map(t => ['p', t]) })) : um === 'uno' ? UNO.RULES : um === 'rm' ? RUMMY.RULES : um === 'dz' ? DDZ.RULES : RULES).forEach(sec => {
     const box = mk('section', 'krs'); box.id = 'kr-' + sec.id; box.append(mk('h3', '', sec.h));
     const go = B(sec.h, () => body.scrollTo({ top: box.offsetTop - 8, behavior: calm() ? 'auto' : 'smooth' }), 'link'); nav.append(go);
     sec.body.forEach(([k, v]) => {
       if (k === 'p') box.append(mk('p', '', v));
       else if (k === 'ex') { const set = mk('div', 'krset'); v.forEach(([lab, ids]) => { const x = mk('figure', 'krx'); x.append(cards(ids), mk('figcaption', '', lab)); set.append(x); }); box.append(set); }
-      else if (k === 'order') { const set = mk('div', 'krset krorder'); v.forEach((id, i) => { if (i) set.append(mk('span', 'krlt', '<')); set.append(CARDS.face(id, '2')); }); box.append(set); }
+      else if (k === 'order') { const set = mk('div', 'krset krorder'); v.forEach((id, i) => { if (i) set.append(mk('span', 'krlt', '<')); set.append(fc(id)); }); box.append(set); }
       else if (k === 'ladder') { const l = mk('div', 'krladder'); v.forEach((x, i) => { if (i) l.append(mk('span', 'krlt', '<')); l.append(mk('span', x === '…' ? 'krdot' : 'kchip', x)); }); box.append(l); }
       else if (k === 'ol') { const o = mk('ol', 'krol'); v.forEach(x => o.append(mk('li', '', x))); box.append(o); }
       else if (k === 'lv') { const l = mk('div', 'krlv'); v.forEach(([a, b2, up]) => { const row = mk('div', 'krrow'); row.append(mk('span', 'kchip us', a), mk('span', 'krplus', '+'), mk('span', 'kchip us', b2), mk('span', 'krarr', '→'), mk('b', '', up)); l.append(row); }); box.append(l); }
@@ -1147,7 +1204,7 @@ function drawRules() {
     inner.append(box);
   });
   body.append(inner);
-  const head = mk('div', 'krh'); head.append(mk('h2', '', um === 'uno' ? 'Uno 规则' : um === 'rm' ? '以色列麻将规则' : '掼蛋规则'), nav, B('返回牌桌', () => { rulesOpen = false; drawRules(); render(); }, 'primary'));
+  const head = mk('div', 'krh'); head.append(mk('h2', '', um === 'uno' ? 'Uno 规则' : um === 'rm' ? '以色列麻将规则' : um === 'dz' ? '斗地主规则' : '掼蛋规则'), nav, B('返回牌桌', () => { rulesOpen = false; drawRules(); render(); }, 'primary'));
   ui.rules.append(head, body);
 }
 

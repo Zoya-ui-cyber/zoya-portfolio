@@ -86,6 +86,7 @@ function finish(S) {
   const rest = S.seats.map((x, i) => i).filter(i => active(S, i)).sort((a, b) => S.hands[a].reduce((t, id) => t + pts(id), 0) - S.hands[b].reduce((t, id) => t + pts(id), 0));
   S.done.push(...rest); const m = S.done.length; if (!S.match.score) S.match.score = {};
   S.done.forEach((s, i) => { const nm = S.seats[s]?.name; if (nm) S.match.score[nm] = (S.match.score[nm] || 0) + (m - 1 - i); });
+  window.KING?.add(S, S.done.map(s => [S.seats[s]?.name]));   // 今晚游戏之王：按名次
   S.r.work = null; S.phase = 'over'; S.turn = -1; S.note = S.done.map((s, i) => `第 ${i + 1} 名 ${S.seats[s]?.name || ''}`).join('　');
 }
 function act(S, d, X) {

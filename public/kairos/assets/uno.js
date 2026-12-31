@@ -163,6 +163,7 @@ function act(S, d, X) {
       const p = S.hands.reduce((a, hh) => a + hh.reduce((b, k) => b + pts(info(k).v), 0), 0), nm = S.seats[seat].name;
       S.match.score[nm] = (S.match.score[nm] || 0) + p; u.due = null; u.pend = null;
       Object.assign(S, { phase: 'over', done: [seat], turn: -1 }); u.turnId = null;
+      { const hp = i => S.hands[i].reduce((b, k) => b + pts(info(k).v), 0), rest = S.seats.map((x, i) => x && i !== seat ? i : -1).filter(i => i >= 0).sort((a, b) => hp(a) - hp(b)); window.KING?.add(S, [[nm], ...rest.map(i => [S.seats[i].name])]); }   // 今晚游戏之王：赢家第 1，其他人按手里剩的分排
       S.note = `${nm}出完了，赢下这一局，得 ${p} 分`; return true;
     }
     u.due = S.hands[seat].length === 1 ? { id: from, called: !!d.uno } : null;

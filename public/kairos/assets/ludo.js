@@ -69,7 +69,9 @@ function move(S, k) {
   const to = path[path.length - 1]; g.pos[id][k] = to;
   g.seq = (g.seq || 0) + 1; g.last = { id, k, from, to, roll: g.dice, jump: path.length > 1, fly: path.length > 1 && path[path.length - 2] === FLY, cap };
   S.note = `${name(S, id)}${from < 0 ? '飞到起飞点' : to === END ? '一架飞机到终点了' : `走了 ${g.dice} 步`}${g.last.fly ? '，飞过去了' : g.last.jump ? '，跳了一下' : ''}${cap.length ? `，把${[...new Set(cap)].join('、')}的飞机撞回机场` : ''}`;
-  if (g.pos[id].every(r => r === END)) { g.win = id; S.phase = 'over'; S.turn = -1; const sc = S.match.score; sc[name(S, id)] = (sc[name(S, id)] || 0) + 1; S.note = `${name(S, id)}的 4 架飞机都到终点了，赢了！`; return true; }
+  if (g.pos[id].every(r => r === END)) { g.win = id; S.phase = 'over'; S.turn = -1; const sc = S.match.score; sc[name(S, id)] = (sc[name(S, id)] || 0) + 1; S.note = `${name(S, id)}的 4 架飞机都到终点了，赢了！`;
+    { const far = o => g.pos[o].reduce((t, r) => t + (r < 0 ? -1 : r), 0), rest = Object.keys(g.pos).filter(o => o !== id).sort((a, b) => far(b) - far(a)); window.KING?.add(S, [[name(S, id)], ...rest.map(o => [name(S, o)])]); }   // 今晚游戏之王：其他人按飞机走得多远排
+    return true; }
   if (g.dice === 6) { g.rolled = false; g.dice = 0; S.note += '。掷到 6，再掷一次'; } else nextTurn(S);
   return true;
 }

@@ -96,6 +96,7 @@ function over(S) {
   const w = result(S); if (!w) return false; const g = S.g;
   g.ph = 'end'; g.step = ''; g.win = w; g.actor = null; g.until = g.dl = 0; S.phase = 'over';
   const sc = S.match.score; S.seats.forEach(x => { if ((g.roles[x.id] === 'wolf') === (w === 'wolf') && g.roles[x.id]) sc[x.name] = (sc[x.name] || 0) + 1; });
+  window.KING?.add(S, [S.seats.filter(x => g.roles[x.id] && (g.roles[x.id] === 'wolf') === (w === 'wolf')).map(x => x.name)]);   // 今晚游戏之王：赢的一方每人 3 分
   S.note = w === 'good' ? '狼人全部出局，好人赢！' : '狼人屠边成功，狼人赢！'; return true;
 }
 function count(S, now) {
@@ -364,7 +365,6 @@ function voice(V) {
   const g = V.g; if (!g?.ph) return null; const k = `${V.gid}:${g.ph}:${g.step}:${g.night}:${g.actor}`, nm = s => V.seats[s] ? `${s + 1}号` : '';
   let ids = [], x = '';
   if (g.un && (g.ph === 'night' || g.step === 'hunter')) return { key: k + ':u' + g.un, text: LINES[24], ids: [[24, LINES[24]]] };
-  if (g.ph === 'night' && g.step === 'seer' && g.seen) return { key: k + ':seen', text: LINES[25], ids: [[25, LINES[25]]] };
   if (g.ph === 'night') { ids = g.first ? [...(g.round1 ? [1] : []), 2, OPEN[g.step]] : [CLOSE[g.prev], OPEN[g.step]]; x = (g.first ? (g.round1 ? '游戏开始。' : '') + '天黑请闭眼。' : '') + LINES[OPEN[g.step]]; }
   else if (g.ph === 'end') { ids = [g.win === 'good' ? 22 : 23]; x = LINES[ids[0]]; }
   else if (g.step === 'dawn') { ids = [CLOSE[g.prev], 11, g.dead.length ? 12 : 13]; x = '天亮了。' + (g.dead.length ? `昨晚，${g.dead.map(nm).join('、')}死了` : '昨晚是平安夜'); }

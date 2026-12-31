@@ -72,10 +72,39 @@ const rankV = v => (/Natural|Neural|Online/i.test(v.name) ? 10 : 0) + (/Premium|
 const byRank = () => [...VO].sort((a, b) => rankV(b) - rankV(a));
 const judgeV = () => { const l = byRank(); return l.find(v => /Yunyang|Yunjian|Yunze|Kangkang/i.test(v.name)) || l[0] || null; };
 const VSTYLE = [[1.12, 1.05], [.96, .9], [1.2, 1.15], [1.04, .97], [.92, 1.08], [1.15, .88]];   // [语速, 音调]：急的、沉的、尖的、平的、慢悠悠的、闷的
+/* 机器人提前录好的语音（work/botvoice.py 生成）：每个机器人名字固定一种声音；台词按片段拼着放，号码单独一段。没录到的句子再用电脑朗读 */
+let BV = null, bvLoad = null;
+const loadBV = () => bvLoad ||= fetch(VBASE + 'bots/index.json').then(r => r.ok ? r.json() : null).catch(() => null).then(j => { if (j && Array.isArray(j.frags)) { BV = j; BV.map = new Map(j.frags); BV.list = j.frags.map(x => x[0]).sort((x, y) => y.length - x.length); } return BV; });
+const PAUSE = c => /[。？！?!…]/.test(c) ? 300 : /[，、,；;：:]/.test(c) ? 160 : 0;
+function segBV(t) {   // 把整句拆成录好的片段，片段数最少；标点跳过、变成停顿
+  const n = t.length, best = Array(n + 1).fill(null); best[0] = [];
+  const up = (j, v) => { if (!best[j] || best[j].length > v.length) best[j] = v; };
+  for (let i = 0; i < n; i++) { const b = best[i]; if (!b) continue;
+    if (/[\s，。？！、,.!?…“”"'：:；;—]/.test(t[i])) { const v = b.slice(); if (v.length) { const l = v[v.length - 1]; v[v.length - 1] = { ...l, gap: Math.max(l.gap, PAUSE(t[i])) }; } up(i + 1, v); }
+    for (const f of BV.list) if (t.startsWith(f, i)) up(i + f.length, [...b, { id: BV.map.get(f), gap: PAUSE(f[f.length - 1]) }]);
+  }
+  return best[n];
+}
+const vdir = k => { if (BV.names?.[k]) return BV.names[k]; let h = 7; for (const ch of String(k)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return BV.voices[h % BV.voices.length]; };
+async function botClips(dir, cl, my, on) {
+  const as = cl.map(c => { const a = new Audio(`${VBASE}bots/${dir}/${c.id}.mp3`); a.preload = 'auto'; return a; });   // 先全部开始下载，放起来不卡
+  await Promise.race([Promise.all(as.slice(0, 3).map(a => new Promise(r => { if (a.readyState >= 3) r(); a.oncanplaythrough = a.onerror = r; }))), new Promise(r => setTimeout(r, 2500))]);
+  let started = false;
+  for (let i = 0; i < as.length; i++) {
+    if (my !== seq) break;
+    const ok = await hold(res => { const a = as[i]; playing = a; a.onended = () => res(true); a.onerror = () => res(false); a.play().then(() => { if (!started) { started = true; on(true); } }).catch(() => res(false)); });
+    if (!ok && !started) return false;   // 第一段就放不出来：改用电脑朗读
+    if (cl[i].gap && i < as.length - 1 && my === seq) await hold(res => setTimeout(() => res(true), cl[i].gap));
+  }
+  on(false); return true;
+}
 function botSpeak(t, k = 0, on = () => {}) {
   const est = 1600 + String(t || "").length * 300, t0 = Date.now();
-  if (pack === 'off' || !t || !window.speechSynthesis) { on(true); setTimeout(() => on(false), est); return; }
-  const job = my => { if (Date.now() - t0 > 20000) { on(false); return; } return hold(res => { let go = false, over = false; const fin = () => { if (over) return; over = true; on(false); res(true); }; const start = () => { if (!go) { go = true; on(true); } };
+  if (pack === 'off' || !t) { on(true); setTimeout(() => on(false), est); return; }
+  const job = async my => { if (Date.now() - t0 > 20000) { on(false); return; }
+    if (typeof k === 'string') { await loadBV(); const cl = BV && my === seq ? segBV(String(t)) : null; if (cl?.length && await botClips(vdir(k), cl, my, on)) return; if (my !== seq) { on(false); return; } }
+    if (!window.speechSynthesis) { on(true); setTimeout(() => on(false), est); return; }
+    return hold(res => { let go = false, over = false; const fin = () => { if (over) return; over = true; on(false); res(true); }; const start = () => { if (!go) { go = true; on(true); } };
     const u = mkBot(t, k); if (!u) { start(); setTimeout(fin, est); return; }
     u.onstart = start; u.onend = u.onerror = fin; setTimeout(start, 1500); setTimeout(fin, est * 1.6 + 3000); try { speechSynthesis.speak(u); } catch { fin(); } }); };
   job.drop = () => on(false); enqueue(job);

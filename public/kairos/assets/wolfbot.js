@@ -137,7 +137,7 @@ function reactHuman(c, sc, k) {
   return null;
 }
 function speak(c) {
-  const { g, me, id, nm, persona } = c, out = [], items = [], f = (t, m) => t.replace('{X}', m.X != null ? nm(m.X) : '').replace('{Y}', m.Y != null ? nm(m.Y) : '').replace('{Z}', m.Z != null ? nm(m.Z) : '');
+  const { g, me, id, nm, persona } = c, out = [], items = [], f = (t, m) => t.replace(/\{X\}/g, m.X != null ? nm(m.X) : '').replace(/\{Y\}/g, m.Y != null ? nm(m.Y) : '').replace(/\{Z\}/g, m.Z != null ? nm(m.Z) : '');   // 同一个空位出现两次也都换掉
   const k = n => `${c.key}:${n}:${c.day}:${g.step}`, last = g.step === 'last', role = g.role;
   const sus = (X, tpl = ACC) => { if (items.some(i => i.k === 'sus' && i.to === id(X))) return; out.push(f(pickOf(fitX(c, tpl, X), k('a' + X)), { X })); items.push({ to: id(X), k: 'sus' }); };
   if (!c.wolf) {

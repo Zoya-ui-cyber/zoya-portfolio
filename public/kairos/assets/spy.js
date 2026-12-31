@@ -56,6 +56,7 @@ function result(S) {
 function finish(S, win) {
   const g = S.g; g.ph = 'end'; g.win = win; S.phase = 'over'; S.turn = -1;
   const sc = S.match.score; S.seats.forEach(x => { if (sideOf(g.roles[x.id]) === win) sc[x.name] = (sc[x.name] || 0) + 1; });
+  window.KING?.add(S, [S.seats.filter(x => sideOf(g.roles[x.id]) === win).map(x => x.name)]);   // 今晚游戏之王
   S.note = g.last?.out ? `最后出局的是${name(S, g.last.out)}（${RN[g.last.role]}）` : '';
 }
 /* 计票：最多票的出局；并列就在并列的人里再投一次，还并列就这一轮没人出局 */
