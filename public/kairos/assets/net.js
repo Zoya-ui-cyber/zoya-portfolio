@@ -103,7 +103,7 @@ async function gotRoom(m) {
 
 /* ---------- 进出房间 ---------- */
 let libP = null;
-const lib = () => window.supabase ? Promise.resolve() : libP ||= new Promise((ok, no) => { const s = mk('script'); s.src = 'assets/supabase.js?v=2612311234'; s.onload = ok; s.onerror = () => { libP = null; no(); }; document.head.append(s); });
+const lib = () => window.supabase ? Promise.resolve() : libP ||= new Promise((ok, no) => { const s = mk('script'); s.src = 'assets/supabase.js?v=2612311238'; s.onload = ok; s.onerror = () => { libP = null; no(); }; document.head.append(s); });
 async function join(id) {
   if (!api.canOnline()) return api.toast('联机需要高级账号');
   const my = ++token; rid = id; rev = 0; tries = 0; status('正在连接…');
@@ -141,6 +141,10 @@ async function invite() {
   if (location.protocol === 'file:') return api.toast('联机要从线上网址打开');
   if (!cfg.url) return api.toast('还没有配置联机服务');
   if (!api.canOnline()) return api.toast('联机需要高级账号，普通账号可以布置自己的房间');
+  if (rid && !owner) {   // 正在别人房间里做客：先离开，回到自己的房间再开
+    if (await api.ask('离开现在这个房间，打开你自己的房间？之后把邀请链接发给朋友就行。', '开我的房间') !== 'yes') return;
+    leave(); const u = new URL(location.href); u.searchParams.delete('room'); u.searchParams.delete('party'); history.replaceState(null, '', u);
+  }
   if (!rid) {
     try { owner = await loadOwner() || await makeOwner(); } catch (e) { return api.toast(ACCT.say(e)); }
     const u = new URL(location.href); u.searchParams.set('room', owner.id); history.replaceState(null, '', u); join(owner.id);
@@ -151,7 +155,7 @@ function status(msg) {
   const n = peers.size + 1, t = $('meChip'); if (!api) return;
   t.textContent = msg || (rid ? `${api.name()} · ${n} 人在线` : `${api.name()} · 在线`);
   t.classList.toggle('warn', !!msg); $('invN').textContent = msg || `现在 ${n} 人，最多 ${max()} 人`;
-  $('micBtn').hidden = !rid; $('inviteBtn').hidden = !!rid && !owner; $('inviteBtn').textContent = rid ? '邀请链接' : '邀请朋友';
+  $('micBtn').hidden = !rid; $('inviteBtn').hidden = false; $('inviteBtn').textContent = !rid ? '邀请朋友' : owner ? '邀请链接' : '开我的房间';   // 在别人房间里：同一个位置换成开自己的房间
 }
 
 /* ---------- 成员头像 ---------- */

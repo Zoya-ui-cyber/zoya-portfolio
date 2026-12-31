@@ -907,7 +907,7 @@ function safeRoom(d) {
 function swapRoom(r) { room = r; saved = copy(room); hist = []; if (view !== 'home') go('room'); else draw(); NET.repaint(); }
 NET.init({
   name: () => nick, dock, using, toast, joinUse, watchMedia, peersChanged: () => { badges(); NET.status(); CAMS.refresh(); SIDE.refresh(); TABLE.peersChanged(); },
-  screen: (x, y) => screenAt(x, y), occlude: () => occlude(), itemName: u => { const o = byId(u); return o?.url ? title(o) : ''; },
+  ask: (t, y) => ask(t, y), screen: (x, y) => screenAt(x, y), occlude: () => occlude(), itemName: u => { const o = byId(u); return o?.url ? title(o) : ''; },
   alreadyWith: (id, p) => [...wins.values()].some(n => n.with === id && (p.media ? n.media && n.mode === 'full' : n.u === p.using?.u)),
   mediaLive, doors: () => doors, gotDoors: d => { if (d && typeof d === 'object') Object.entries(d).slice(0, 20).forEach(([id, v]) => Array.isArray(v) && setDoor(id, !!v[0], +v[1] || 0)); }, apart,
   sync: m => m.k === 'door' ? setDoor(String(m.id), !!m.o, +m.t || 0, NET.peers.get(m.from)?.name || '朋友') : m.k === 'fw' ? gotFire(m) : m.k === 'night' ? setNight(m.on, NET.peers.get(m.from)?.name || '朋友') : SYNC.onMsg(m), game: (d, from) => TABLE.got(d, from), safeUrl: u => { if (typeof u !== 'string' || u.length > 2000) return ''; const r = normUrl(u); return r.err || isLocal(r.url) ? '' : r.url; },

@@ -44,7 +44,7 @@ const W = {
   '按哪种牌型出？': 'Play it as which hand?', '取消': 'Cancel', '选牌中': 'choosing', '点一个空位坐下': 'Click an empty seat', '点桌上的空位坐下': 'Click an empty seat on the table', '双下，两人各进贡一张': 'Double down: both give a tribute card',
   '单张': 'Single', '对子': 'Pair', '三张': 'Triple', '三带二': 'Full house', '顺子': 'Straight', '三连对': 'Tube', '钢板': 'Plate', '同花顺': 'Straight flush', '炸弹': 'Bomb', '天王炸': 'Joker bomb',
   // 品牌与顶部
-  '共此刻 KAIROS': 'KAIROS', '共此刻': 'KAIROS', '我们的共享空间': 'Our shared space', '邀请朋友': 'Invite friends', '邀请链接': 'Invite link', '编辑空间': 'Edit room',
+  '共此刻 KAIROS': 'KAIROS', '开我的房间': 'Open my room', '离开现在这个房间，打开你自己的房间？之后把邀请链接发给朋友就行。': 'Leave this room and open your own? Then send your friends the invite link.', '共此刻': 'KAIROS', '我们的共享空间': 'Our shared space', '邀请朋友': 'Invite friends', '邀请链接': 'Invite link', '编辑空间': 'Edit room',
   '铺装': 'Surfaces', '撤销': 'Undo', '恢复默认': 'Reset', '退出': 'Exit', '保存': 'Save', '家具库': 'Furniture', '全部': 'All', '我的': 'Mine', '＋ 上传家具': '＋ Upload',
   // 底部按钮
   '打开摄像头': 'Camera on', '关闭摄像头': 'Camera off', '等待授权…': 'Waiting…', '打开麦克风': 'Mic on', '关闭麦克风': 'Mic off', '重新连接': 'Reconnect', '没有声音，点这里恢复': 'No sound? Click to fix',
