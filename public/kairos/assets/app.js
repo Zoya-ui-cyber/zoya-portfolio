@@ -180,7 +180,10 @@ function draw() {
   const c = view === 'edit' && sel && byId(sel); if (c && DEF[c.id].custom) layer.append(grip(c));
   drawTags(); occlude();
 }
-/* 前后遮挡：每个头像上盖一张小 svg，只画站在它前面的家具 / 矮墙 / 门，并按前后给头像排层 */
+/* 前后遮挡：只有比人高的东西（书架、冰箱、大树…）才挡人；要真站到它后面、左右也对上，才盖住。
+   做法：每个头像上盖一张小 svg，只画挡住它的那几件，并按前后给头像排层 */
+const TALL = new Set(['shelf', 'fridge', 'coatrack', 'curioshelf', 'tree', 'tree_small', 'easel', 'floorlamp']);
+const tall = o => { const d = DEF[o.id]; if (!d) return false; if (d.custom) return d.layer === 'object' && size(o).h / S >= 1.6; return TALL.has(o.id); };
 const occ = new Map(); let occRaf = 0, occN = 0;
 function occlude() { if (!occRaf) occRaf = requestAnimationFrame(occNow); }
 function occNow() {
@@ -195,10 +198,12 @@ function occNow() {
     const ux = (cx - d / 2 + b.left - m.e) / m.a, uy = (cy - d / 2 + b.top - m.f) / m.d, uw = d / m.a;
     const X0 = ux / S - MX, Y0 = uy / S - MY, X1 = X0 + uw / S, Y1 = Y0 + uw / S, hit = (a, c, e, f) => a < X1 && c > X0 && e < Y1 && f > Y0;
     const ids = [];
-    room.items.forEach(o => { const l = DEF[o.id]?.layer; if (l === 'floor' || l === 'wall' || key(o) <= wy) return; const { w, h } = size(o); if (hit(o.x - w / 2 / S, o.x + w / 2 / S, o.y - h / S, o.y)) ids.push('it-' + o.uid); });
-    K.low.forEach((r, j) => { if (r[3] > wy && hit(r[0], r[2], r[1] - K.lo, r[3])) ids.push('lw' + j); });
-    if (K.railK > wy) ids.push('rails');
-    K.doors.forEach(q => { const k = isOpen(q.id) ? q.y : q.y + .2; if (k > wy && hit(q.x[0] - .3, q.x[1] + .3, q.y - 1.6, q.y + .3)) ids.push('dr-' + q.id); });
+    room.items.forEach(o => {
+      if (!tall(o) || key(o) - wy < .35) return;   // 只在后面一点点不算
+      const { w, h } = size(o), a = o.x - w / 2 / S, c = o.x + w / 2 / S;
+      if (Math.min(c, X1) - Math.max(a, X0) < (X1 - X0) * .4) return;   // 左右只擦到边不算
+      if (hit(a, c, o.y - h / S, o.y)) ids.push('it-' + o.uid);
+    });
     let s = occ.get(el);
     if (!ids.length) { if (s) s.hidden = true; return; }
     if (!s) { s = document.createElementNS(NS, 'svg'); s.setAttribute('class', 'occ'); occ.set(el, s); }
