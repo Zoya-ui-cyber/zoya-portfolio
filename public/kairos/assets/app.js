@@ -2,8 +2,12 @@
 'use strict';
 const K = window.KAIROS, $ = id => document.getElementById(id), NS = 'http://www.w3.org/2000/svg';
 const S = 100, MX = .8, MY = 2.3, KEY = 'kairos-room-v1', NICK = 'kairos-nick';
-const FLOORS = { plank: '浅木板', plankV: '竖木板', deck: '深木板', terrazzo: '水磨石', checker: '绿格', tile: '橙砖', dots: '十字花', stripe: '绿条纹', cream: '奶油' };
+const FLOORS = { plank: '浅木板', plankV: '竖木板', deck: '深木板', terrazzo: '水磨石', checker: '绿格', tile: '橙砖', dots: '十字花', stripe: '绿条纹', cream: '奶油', tatami: '榻榻米', mosaic: '马赛克', grass: '草地' };
 const DEF = Object.fromEntries(K.items.map(i => [i.id, i]));
+/* 2026-12-31 两套户型：flat 大平层、small 原来的房子。K 上的 svg/rooms/walls/walk/layout… 跟着当前户型换 */
+const MAPS = K.maps, L0 = MAPS.small.layout, LF = MAPS.flat.layout;
+const mapOf = r => MAPS[r?.map] ? r.map : 'small';
+Object.assign(K, MAPS.flat);
 const art = d => d.src || 'assets/furniture/' + d.file;
 const copy = o => JSON.parse(JSON.stringify(o));
 const load = k => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -11,11 +15,12 @@ const store = (k, v) => { try { localStorage.setItem(k, v); return true; } catch
 const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
 /* ---------- 房间数据 ---------- */
-let seq = Date.now();
+let doors = {}, walkNow = null;
+let seq = Date.now(), night = load('kairos-night') === '1';   // 白天/夜晚：每人自己记，有人切换时同步给房间里的人
 const uid = () => 'u' + (seq++).toString(36);
-const fresh = () => ({ items: copy(K.layout), floors: {}, walls: {} });
+const fresh = (map = 'flat') => ({ map, items: copy(MAPS[map].layout), floors: {}, walls: {}, v: 2, r: 7 });
 function initial() {
-  try { const s = JSON.parse(load(KEY)); if (s && Array.isArray(s.items)) { s.items = s.items.filter(o => DEF[o.id]); s.floors ||= {}; s.walls ||= {}; return s; } } catch {}
+  try { const s = JSON.parse(load(KEY)); if (s && Array.isArray(s.items)) { s.items = s.items.filter(o => DEF[o.id]); Object.values(s.other || {}).forEach(m => m.items = (m.items || []).filter(o => DEF[o.id])); s.floors ||= {}; s.walls ||= {}; return s; } } catch {}
   const base = fresh();
   // 首次进入：沿用小样页里拖过的布置
   try {
@@ -35,7 +40,7 @@ function initial() {
 }
 let room = initial();
 // 旧存档补上音乐角音响的默认链接（只补一次）
-if (!room.v) { room.v = 2; if (!room.items.some(o => o.id === 'speaker' && o.url)) { const q = K.layout.find(o => o.id === 'speaker' && o.url), n = room.items.filter(o => o.id === 'speaker').sort((a, b) => Math.hypot(a.x - q.x, a.y - q.y) - Math.hypot(b.x - q.x, b.y - q.y))[0]; if (n) Object.assign(n, { name: q.name, url: q.url, open: q.open }); } }
+if (!room.v) { room.v = 2; if (!room.items.some(o => o.id === 'speaker' && o.url)) { const q = L0.find(o => o.id === 'speaker' && o.url), n = room.items.filter(o => o.id === 'speaker').sort((a, b) => Math.hypot(a.x - q.x, a.y - q.y) - Math.hypot(b.x - q.x, b.y - q.y))[0]; if (n) Object.assign(n, { name: q.name, url: q.url, open: q.open }); } }
 room.v = 2;
 if (!room.r) {   // 2026-11-23 默认绑定更新，只改没动过的
   room.r = 1;
@@ -46,7 +51,7 @@ if (!room.r) {   // 2026-11-23 默认绑定更新，只改没动过的
   });
 }
 if (room.r < 2) {   // 加入平板、手机，笔记本改正面、椅子转到桌前；只动没挪过的
-  room.r = 2; const near = (o, x, y) => Math.hypot(o.x - x, o.y - y) < .02, has = id => room.items.some(o => o.id === id), def = id => K.layout.find(o => o.id === id);
+  room.r = 2; const near = (o, x, y) => Math.hypot(o.x - x, o.y - y) < .02, has = id => room.items.some(o => o.id === id), def = id => L0.find(o => o.id === id);
   const go = (id, x, y, f) => room.items.filter(o => o.id === id && near(o, x, y)).forEach(f);
   go('workchair', 2.2, 2.95, o => { const d = def('workchair_back'); Object.assign(o, { id: 'workchair_back', x: d.x, y: d.y }); });
   go('laptop', 2.2, 3.28, o => o.y = 3.5); go('mug', 2.85, 3.2, o => { o.x = 2.95; o.y = 3.15; }); go('books', 1.75, 3.25, o => { o.x = 3.15; o.y = 3.5; });
@@ -57,6 +62,7 @@ if (room.r < 2) {   // 加入平板、手机，笔记本改正面、椅子转到
 function cardsDefault(r) {
   if ((r.r | 0) < 3) { r.r = 3; cardsTea(r); }
   if ((r.r | 0) < 6) { r.r = 6; cardsSet(r); }
+  if ((r.r | 0) < 7) { r.r = 7; r.map ||= 'small'; }   // 旧存档留在原来的房子，房主可以在编辑里换户型
   return r;
 }
 function cardsTea(r) {
@@ -67,41 +73,81 @@ function cardsSet(r) {
   const at = (o, id, x, y) => o.id === id && Math.abs(o.x - x) < .05 && Math.abs(o.y - y) < .05, mine = o => o.id === 'cardtable' || o.id.startsWith('pouf_');
   const OLD = { cardtable: [6.55, 2.39], pouf_yellow: [6.55, 1.335], pouf_orange: [5.92, 1.985], pouf_cream: [7.18, 1.985], pouf_green: [6.55, 2.665] };   // 上一版（r=4）的默认位置
   if (r.items.some(o => o.id === 'cardtable')) {
-    const NEW = K.layout.find(q => q.id === 'cardtable');
+    const NEW = L0.find(q => q.id === 'cardtable');
     if (!r.items.some(o => at(o, 'cardtable', ...OLD.cardtable) || at(o, 'cardtable', NEW.x, NEW.y))) return;   // 牌桌被挪过，不动
-    r.items.filter(o => mine(o) && OLD[o.id] && at(o, o.id, ...OLD[o.id])).forEach(o => { const d = K.layout.find(q => q.id === o.id); o.x = d.x; o.y = d.y; });
+    r.items.filter(o => mine(o) && OLD[o.id] && at(o, o.id, ...OLD[o.id])).forEach(o => { const d = L0.find(q => q.id === o.id); o.x = d.x; o.y = d.y; });
   } else {
     if (!r.items.some(o => at(o, 'sofa', 6.5, 1.5))) return;
     r.items = r.items.filter(o => !at(o, 'sofa', 6.5, 1.5) && !at(o, 'stool', 6.5, 2.75));
     const used = new Set(r.items.map(o => o.uid));
-    K.layout.filter(mine).forEach(o => { const n = copy(o); if (used.has(n.uid)) n.uid = uid(); r.items.push(n); });
+    L0.filter(mine).forEach(o => { const n = copy(o); if (used.has(n.uid)) n.uid = uid(); r.items.push(n); });
     const t = r.items.find(o => o.id === 'teatable' && o.open === 'cards' && o.name === '牌桌' && !o.url); if (t) { delete t.open; delete t.name; }
   }
   r.items = r.items.filter(o => !at(o, 'armchair', 5.25, 3));   // 单人沙发去掉（家具库里还有）
   r.items.filter(o => at(o, 'pouf', 7.95, 2.6)).forEach(o => { o.x = 7.75; });
-  if (!r.items.some(o => o.id === 'rug_card')) { const n = copy(K.layout.find(q => q.id === 'rug_card')); if (r.items.some(o => o.uid === n.uid)) n.uid = uid(); r.items.push(n); }   // 牌桌下的地毯
+  if (!r.items.some(o => o.id === 'rug_card')) { const n = copy(L0.find(q => q.id === 'rug_card')); if (r.items.some(o => o.uid === n.uid)) n.uid = uid(); r.items.push(n); }   // 牌桌下的地毯
 }
-const freshRoom = () => cardsDefault({ ...fresh(), v: 2, r: 2 });
+/* 第一次从原来的房子换到大平层：家具按区域整体平移到新房间；还在旧默认位置的直接放到新默认位置 */
+function bigFlat(r) {
+  const near = (o, q) => Math.abs(o.x - q.x) < .05 && Math.abs(o.y - q.y) < .05, used = new Set();
+  r.items.forEach(o => {
+    const k = L0.findIndex((q, i) => !used.has(i) && q.id === o.id && near(o, q));
+    if (k >= 0 && LF[k]?.id === o.id) { used.add(k); o.x = LF[k].x; o.y = LF[k].y; return; }
+    const z = K.zones.find(z => o.x >= z.box[0] && o.x <= z.box[2] && o.y >= z.box[1] - 1.6 && o.y <= z.box[3]) || K.zones[1], c = z.clamp;
+    o.x = +Math.min(c[2], Math.max(c[0], o.x + z.d[0])).toFixed(3); o.y = +Math.min(c[3], Math.max(c[1] - (DEF[o.id]?.layer === 'wall' ? 1.4 : 0), o.y + z.d[1])).toFixed(3);
+  });
+  const fl = {}, map = { work: 'study', media: 'living', tea: 'dining', music: 'music', entry: 'entry', deck: 'deck', read: 'tea' };
+  Object.entries(r.floors || {}).forEach(([k, v]) => { const n = map[k] || (k in MAPS.flat.rooms ? k : null); if (n) fl[n] = v; });
+  r.floors = fl; r.walls = r.walls?.[0] ? { 2: r.walls[0] } : {};
+  LF.slice(L0.length).forEach(o => r.items.push({ ...copy(o), uid: uid() }));   // 大平层才有的：厨房、卫生间、和室、院子
+}
+function switchMap(id) {   // 在草稿上换户型；另一套的布置收在 other 里，换回来还在
+  const cur = mapOf(room); if (cur === id || !MAPS[id]) return;
+  room.other ||= {}; room.other[cur] = { items: room.items, floors: room.floors, walls: room.walls };
+  let n = room.other[id]; delete room.other[id];
+  if (!n) { if (id === 'flat') { n = copy(room.other[cur]); bigFlat(n); } else n = { items: copy(MAPS[id].layout), floors: {}, walls: {} }; }
+  Object.assign(room, { map: id, items: n.items, floors: n.floors || {}, walls: n.walls || {} });
+}
+const freshRoom = () => cardsDefault(fresh());
 room = cardsDefault(room);
 // 当前显示（编辑时是草稿）
 let saved = copy(room), hist = [], sel = null, view = 'home';
 
 /* ---------- 场景 ---------- */
 const wrap = $('stageWrap');
-wrap.insertAdjacentHTML('afterbegin', K.svg);
+wrap.insertAdjacentHTML('afterbegin', '<svg xmlns="http://www.w3.org/2000/svg"></svg>');
 const svg = wrap.querySelector('svg'); svg.id = 'stage';
-const defs = svg.querySelector('defs');
-K.low.forEach((r, i) => {
+const layer = document.createElementNS(NS, 'g'), baseFill = {}, V = { x: 0, y: 0, z: 1 };
+let curMap = null, FW = 1, FH = 1, ZMAX = 1, NW = 0, WI = [];
+function mount(id) {
+  const first = !curMap; curMap = id; Object.assign(K, MAPS[id]);
+  const t = document.createElement('div'); t.innerHTML = K.svg; const src = t.querySelector('svg');
+  svg.replaceChildren(...src.childNodes); svg.setAttribute('viewBox', src.getAttribute('viewBox'));
+  const defs = svg.querySelector('defs');
+  defs.insertAdjacentHTML('beforeend', '<radialGradient id="glow"><stop offset="0" stop-color="#FFD58A" stop-opacity=".9"/><stop offset=".45" stop-color="#FFC266" stop-opacity=".38"/><stop offset="1" stop-color="#FFC266" stop-opacity="0"/></radialGradient>');
+  K.low.forEach((r, i) => {
   const c = defs.appendChild(document.createElementNS(NS, 'clipPath')); c.id = 'cl' + i;
   const q = c.appendChild(document.createElementNS(NS, 'rect'));
   q.setAttribute('x', (r[0] + MX) * S - 3); q.setAttribute('y', (r[1] - K.lo + MY) * S - 3);
   q.setAttribute('width', (r[2] - r[0]) * S + 6); q.setAttribute('height', (r[3] - r[1] + K.lo) * S + 6);
-});
-const layer = svg.appendChild(document.createElementNS(NS, 'g'));
+  });
+  svg.appendChild(layer);
+  const vb = svg.viewBox.baseVal; FW = vb.width; FH = vb.height; ZMAX = FH / 360;
+  Object.keys(baseFill).forEach(k => delete baseFill[k]);
+  Object.keys(K.rooms).forEach(r => baseFill['f' + r] = floorEl(r).getAttribute('fill'));
+  NW = K.walls.length; WI = [...Array(NW).keys()];
+  WI.forEach(i => baseFill['w' + i] = wallEl(i).getAttribute('fill'));
+  const keep = (el, v0) => { const v = el.value; el.replaceChildren(); return v || v0; };
+  const rv = keep($('rRoom'), ''), wv = keep($('rWall'), '');
+  Object.entries(K.rooms).forEach(([k, n]) => $('rRoom').add(new Option(n, k)));
+  K.walls.forEach((n, i) => $('rWall').add(new Option(n, i)));
+  $('rRoom').value = rv in K.rooms ? rv : 'living' in K.rooms ? 'living' : 'media'; $('rWall').value = wv !== '' && +wv < NW ? wv : id === 'small' ? '1' : '0';
+  doors = {}; walkNow = null;
+  paintNight();
+  if (!first) { V.x = V.y = 0; V.z = 1; look(); ME.scatter(); }
+}
 const floorEl = r => svg.querySelector('#floor-' + r), wallEl = i => svg.querySelector('#wall-' + i).firstElementChild;
-const baseFill = {};
-Object.keys(K.rooms).forEach(r => baseFill['f' + r] = floorEl(r).getAttribute('fill'));
-[0, 1, 2].forEach(i => baseFill['w' + i] = wallEl(i).getAttribute('fill'));
+mount(mapOf(room));
 const skin = f => f.slice(7, -1);
 const size = o => { const d = DEF[o.id], w = (d.custom && o.w || d.w) * S; return { w, h: w * d.px[1] / d.px[0] }; };
 const title = o => o.name || DEF[o.id].name;
@@ -114,22 +160,112 @@ function use(href, clip) {
   u.style.pointerEvents = 'none'; return u;
 }
 function draw() {
+  if (mapOf(room) !== curMap) mount(mapOf(room));
   Object.keys(K.rooms).forEach(r => floorEl(r).setAttribute('fill', room.floors[r] ? `url(#p-${room.floors[r]})` : baseFill['f' + r]));
-  [0, 1, 2].forEach(i => wallEl(i).setAttribute('fill', room.walls[i] ? `url(#p-${room.walls[i]})` : baseFill['w' + i]));
+  WI.forEach(i => wallEl(i).setAttribute('fill', room.walls[i] ? `url(#p-${room.walls[i]})` : baseFill['w' + i]));
   const list = room.items.map(o => ({ k: key(o), o }));
   K.low.forEach((r, i) => list.push({ k: r[3], el: use('#lowwalls', 'cl' + i) }));
-  list.push({ k: 8.2, el: use('#rails') });
+  list.push({ k: K.railK, el: use('#rails') });
+  K.doors.forEach(d => list.push({ k: isOpen(d.id) ? d.y : d.y + .2, el: doorEl(d) }));
   list.sort((a, b) => a.k - b.k);
   layer.replaceChildren(...list.map(({ o, el }) => {
     if (el) return el;
     const e = document.createElementNS(NS, 'image'), { w, h } = size(o);
     e.setAttribute('href', art(DEF[o.id])); e.setAttribute('width', w); e.setAttribute('height', h);
     e.setAttribute('transform', `translate(${(o.x + MX) * S} ${(o.y + MY) * S}) scale(${o.f || 1} 1) translate(${-w / 2} ${-h})`);
-    e.setAttribute('class', 'it' + (o.url || o.open === 'cards' || isDev(o) ? ' bound' : '') + (o.uid === sel ? ' sel' : ''));
-    e.dataset.u = o.uid; return e;
+    e.setAttribute('class', 'it' + (o.url || o.open === 'cards' || o.id === 'fireworks' || isDev(o) ? ' bound' : '') + (o.uid === sel ? ' sel' : ''));
+    e.dataset.u = o.uid; e.id = 'it-' + o.uid; return e;
   }));
+  if (night) layer.append(nightLayer());
   const c = view === 'edit' && sel && byId(sel); if (c && DEF[c.id].custom) layer.append(grip(c));
-  drawTags();
+  drawTags(); occlude();
+}
+/* 前后遮挡：每个头像上盖一张小 svg，只画站在它前面的家具 / 矮墙 / 门，并按前后给头像排层 */
+const occ = new Map(); let occRaf = 0, occN = 0;
+function occlude() { if (!occRaf) occRaf = requestAnimationFrame(occNow); }
+function occNow() {
+  occRaf = 0; const box = $('peers'), m = svg.getScreenCTM(); if (!m || !m.a) return;
+  if ($('me').parentNode !== box) box.append($('me'));
+  const b = wrap.getBoundingClientRect(), av = [...box.children].filter(e => (e.id === 'me' || e.classList.contains('peer')) && !e.hidden && e.dataset.wy);
+  av.sort((p, q) => p.dataset.wy - q.dataset.wy);
+  occ.forEach((s, el) => { if (!av.includes(el)) { s.remove(); occ.delete(el); } });
+  av.forEach((el, i) => {
+    el.style.zIndex = 2 * i + 1;
+    const d = el.offsetWidth, cx = parseFloat(el.style.left), cy = parseFloat(el.style.top), wy = +el.dataset.wy;
+    const ux = (cx - d / 2 + b.left - m.e) / m.a, uy = (cy - d / 2 + b.top - m.f) / m.d, uw = d / m.a;
+    const X0 = ux / S - MX, Y0 = uy / S - MY, X1 = X0 + uw / S, Y1 = Y0 + uw / S, hit = (a, c, e, f) => a < X1 && c > X0 && e < Y1 && f > Y0;
+    const ids = [];
+    room.items.forEach(o => { const l = DEF[o.id]?.layer; if (l === 'floor' || l === 'wall' || key(o) <= wy) return; const { w, h } = size(o); if (hit(o.x - w / 2 / S, o.x + w / 2 / S, o.y - h / S, o.y)) ids.push('it-' + o.uid); });
+    K.low.forEach((r, j) => { if (r[3] > wy && hit(r[0], r[2], r[1] - K.lo, r[3])) ids.push('lw' + j); });
+    if (K.railK > wy) ids.push('rails');
+    K.doors.forEach(q => { const k = isOpen(q.id) ? q.y : q.y + .2; if (k > wy && hit(q.x[0] - .3, q.x[1] + .3, q.y - 1.6, q.y + .3)) ids.push('dr-' + q.id); });
+    let s = occ.get(el);
+    if (!ids.length) { if (s) s.hidden = true; return; }
+    if (!s) { s = document.createElementNS(NS, 'svg'); s.setAttribute('class', 'occ'); occ.set(el, s); }
+    if (s.parentNode !== box) box.append(s);
+    const sig = ids.join() + (night ? '|n' : '');
+    if (s.dataset.sig !== sig) {
+      s.dataset.sig = sig; const g = document.createElementNS(NS, 'g'), pick = () => ids.map(id => id[0] === 'l' ? use('#lowwalls', 'cl' + id.slice(2)) : use('#' + id));
+      g.append(...pick()); s.replaceChildren(g);
+      if (night) {   // 夜里把同一层夜色和灯光叠上，只落在家具形状里
+        const mk = document.createElementNS(NS, 'mask'), mid = 'occM' + (s.dataset.n ||= ++occN); mk.id = mid; mk.setAttribute('mask-type', 'alpha'); mk.style.maskType = 'alpha'; mk.append(...pick());
+        g.setAttribute('mask', `url(#${mid})`); g.append(nightLayer()); s.prepend(mk);
+      }
+    }
+    s.hidden = false; s.style.zIndex = 2 * i + 2;
+    s.setAttribute('viewBox', `${ux} ${uy} ${uw} ${uw}`); Object.assign(s.style, { left: cx - d / 2 + 'px', top: cy - d / 2 + 'px', width: d + 'px', height: d + 'px' });
+  });
+}
+/* 房间门：点门开关；关着的门挡路，屋里屋外听不到彼此（NET.voice 里用 apart 判断） */
+function isOpen(id) { return !doors[id] || doors[id][0]; }
+function doorEl(d) {
+  const g = document.createElementNS(NS, 'g'), [x0, x1] = d.x, y = d.y, lo = K.lo, P = (x, y) => [(x + MX) * S, (y + MY) * S];
+  const rect = (a, b, c, e, fill, extra) => { const r = document.createElementNS(NS, 'rect'), [px, py] = P(a, b), [qx, qy] = P(c, e); Object.entries({ x: px, y: py, width: qx - px, height: qy - py, fill, stroke: '#3A2415', 'stroke-width': 2.4, ...extra }).forEach(([k, v]) => r.setAttribute(k, v)); g.append(r); return r; };
+  if (isOpen(d.id)) {   // 开着：门扇转进屋里，竖着一条
+    rect(x0, y - .85 - lo, x0 + .1, y + .2 - lo, '#C98F45'); rect(x0, y + .2 - lo, x0 + .1, y + .2, '#8F5B29');
+    rect(x0 - .15, y - .85 - lo, x0 + .35, y + .2, 'transparent', { stroke: 'none' });
+  } else {
+    rect(x0, y - lo, x1, y + .2 - lo, '#C98F45'); rect(x0, y + .2 - lo, x1, y + .2, '#8F5B29');
+    const c = document.createElementNS(NS, 'circle'), [cx, cy] = P(x1 - .14, y + .2 - lo / 2); Object.entries({ cx, cy, r: 5, fill: '#F5BE34', stroke: '#3A2415', 'stroke-width': 2 }).forEach(([k, v]) => c.setAttribute(k, v)); g.append(c);
+  }
+  g.setAttribute('class', 'door it bound'); g.dataset.door = d.id; g.id = 'dr-' + d.id; const t = document.createElementNS(NS, 'title'); t.textContent = isOpen(d.id) ? '关门' : '开门'; g.append(t);
+  return g;
+}
+function walkCur() {
+  if (!walkNow) walkNow = { polys: K.walk.polys, walls: [...K.walk.walls, ...K.doors.filter(d => !isOpen(d.id)).map(d => [d.x[0], d.y, d.x[1], d.y + .2])] };
+  return walkNow;
+}
+function roomAt(x, y) { const i = K.walk.polys.findIndex(p => { let c = false; for (let a = 0, b = p.length - 1; a < p.length; b = a++) if ((p[a][1] > y) !== (p[b][1] > y) && x < (p[b][0] - p[a][0]) * (y - p[a][1]) / (p[b][1] - p[a][1]) + p[a][0]) c = !c; return c; }); return i < 0 ? null : K.ids[i]; }
+function shut(r) { const ds = K.doors.filter(d => d.room === r); return ds.length > 0 && ds.every(d => !isOpen(d.id)); }
+function apart(p) { if (p.tx == null) return false; const me = ME.pos(), a = roomAt(me.x, me.y), b = roomAt(p.tx, p.ty); return a !== b && (shut(a) || shut(b)); }
+function setDoor(id, open, t, from) {
+  if (!K.doors.some(d => d.id === id) || (doors[id] && doors[id][1] >= t)) return false;
+  doors[id] = [!!open, t]; walkNow = null; draw(); NET.revoice?.();
+  if (from && open === false && roomAt(ME.pos().x, ME.pos().y) === K.doors.find(d => d.id === id).room) toast(from + '把门关上了');
+  return true;
+}
+function toggleDoor(id) {
+  const o = !isOpen(id), t = Date.now(); setDoor(id, o, t); NET.sync({ k: 'door', id, o, t }); NET.stateSoon();
+  toast(o ? '门开了' : '门关上了，屋里屋外听不到彼此');
+}
+let myRoom = null; setInterval(() => { const p = ME.pos(), r = roomAt(p.x, p.y); if (r !== myRoom) { myRoom = r; NET.revoice?.(); } }, 400);
+/* 夜晚：整屋压暗一层，灯和电视周围亮一圈暖光；窗外变成夜色 */
+const GLOW = { floorlamp: [2.6, .12], desklamp: [1.4, .2], tv: [1.6, .3], lantern: [1.1, .3] };
+function nightLayer() {
+  const g = document.createElementNS(NS, 'g'), r = document.createElementNS(NS, 'rect'); g.style.pointerEvents = 'none';
+  Object.entries({ x: 0, y: 0, width: FW, height: FH, fill: '#262c5a', opacity: .58 }).forEach(([k, v]) => r.setAttribute(k, v)); r.style.mixBlendMode = 'multiply'; g.append(r);
+  room.items.forEach(o => { const q = GLOW[o.id]; if (!q || !q[0]) return; const { h } = size(o), c = document.createElementNS(NS, 'circle');
+    c.setAttribute('cx', (o.x + MX) * S); c.setAttribute('cy', (o.y + MY) * S - h * (1 - q[1])); c.setAttribute('r', q[0] * S); c.setAttribute('fill', 'url(#glow)'); c.style.mixBlendMode = 'screen'; g.append(c); });
+  return g;
+}
+function paintNight() {
+  document.body.classList.toggle('night', night);
+  svg.querySelectorAll('#walls path').forEach(p => { const f = p.getAttribute('fill'); if (f === '#DCECEC' || f === '#2E3A6B') p.setAttribute('fill', night ? '#2E3A6B' : '#DCECEC'); else if (f === '#A9C069' || f === '#3F5A3A') p.setAttribute('fill', night ? '#3F5A3A' : '#A9C069'); });
+  const b = $('dn'); if (b) { b.textContent = night ? '白天' : '夜晚'; b.setAttribute('aria-pressed', night); b.title = night ? '切回白天（房间里的人会一起切换）' : '切到夜晚（房间里的人会一起切换）'; }
+}
+function setNight(on, from) {
+  if (night === !!on) return; night = !!on; store('kairos-night', night ? '1' : '0'); paintNight(); draw();
+  if (from) toast(from + (night ? '把房间调成了夜晚' : '把房间调成了白天')); else NET.sync({ k: 'night', on: night });
 }
 function grip(o) {   // 私人家具右上角的缩放点
   const { w, h } = size(o), g = document.createElementNS(NS, 'rect'), k = 1 / (svg.getScreenCTM()?.a || 1), r = 8 * k;
@@ -139,11 +275,10 @@ function grip(o) {   // 私人家具右上角的缩放点
 const byId = u => room.items.find(o => o.uid === u);
 
 /* ---------- 视角：最远整个户型，最近一个玄关 ---------- */
-const FULL = svg.viewBox.baseVal, FW = FULL.width, FH = FULL.height, ZMAX = FH / 360, V = { x: 0, y: 0, z: 1 };
 function look() {
   V.z = Math.min(ZMAX, Math.max(1, V.z)); const w = FW / V.z, h = FH / V.z;
   V.x = Math.min(FW - w, Math.max(0, V.x)); V.y = Math.min(FH - h, Math.max(0, V.y));
-  svg.setAttribute('viewBox', `${V.x} ${V.y} ${w} ${h}`);
+  svg.setAttribute('viewBox', `${V.x} ${V.y} ${w} ${h}`); occlude();
   $('zv').textContent = Math.round(V.z * 100) + '%'; $('zo').disabled = V.z <= 1.001; $('zi').disabled = V.z >= ZMAX - .001;
   place();
 }
@@ -166,7 +301,7 @@ function rectOf(o, part) {
 const DOING = { screen: '共享屏幕', video: '放视频', photo: '放照片' };
 function drawTags() {
   const cards = window.TABLE?.live() || 0;
-  $('tags').replaceChildren(...room.items.filter(o => o.url || o.open === 'cards' || shareOn(o.uid)).map(o => {
+  $('tags').replaceChildren(...room.items.filter(o => o.url || o.open === 'cards' || o.id === 'fireworks' || shareOn(o.uid)).map(o => {
     const sh = shareOn(o.uid), card = o.open === 'cards' && cards, b = mk('button', 'tag' + (sh || card ? ' live' : ''), sh ? `${sh.who}正在${DOING[sh.kind]}` : card ? `${title(o)} · ${cards} 人在打牌` : title(o)); b.dataset.u = o.uid;
     b.setAttribute('aria-label', '打开' + title(o));
     if (view === 'edit') b.tabIndex = -1;
@@ -321,7 +456,19 @@ function tap(u) {   // 点家具：电子产品弹菜单，其它直接打开
   const o = byId(u); if (!o || view !== 'room') return;
   const sh = shareOn(u); if (sh?.n) return setMode(sh.n, 'full');
   if (o.open === 'cards') return openCards(u);
+  if (o.id === 'fireworks') return fire(o);
   isDev(o) ? menu(o) : openItem(u);
+}
+/* 院子烟花：自己放，同时发给房间里的人（同一个种子，大家看到一样的） */
+let fireAt = 0;
+function fire(o) {
+  if (Date.now() - fireAt < 2500 || window.FIRE?.busy()) return toast('烟花还在放，等一下再点');
+  fireAt = Date.now(); const seed = crypto.getRandomValues(new Uint32Array(1))[0] >>> 1;
+  FIRE.launch(o.x, o.y - .25, seed); NET.sync({ k: 'fw', u: o.uid, seed });
+}
+function gotFire(m) {
+  const o = byId(m.u); if (!o || o.id !== 'fireworks' || view === 'home') return;
+  if (FIRE.launch(o.x, o.y - .25, (m.seed >>> 0) % 2147483647)) toast((NET.peers.get(m.from)?.name || '朋友') + '放了烟花');
 }
 function menu(o) {
   const M = $('menu'), b = wrap.getBoundingClientRect(), I = (t, f, sub) => { const x = mk('button', '', t); if (sub) x.append(mk('small', '', sub)); x.onclick = () => { M.hidden = true; f(x); }; return x; };
@@ -518,6 +665,7 @@ svg.addEventListener('pointerdown', e => {
   if (view === 'home' || e.button) return;
   if (pinch(e)) return;
   if (e.target.classList?.contains('grip')) { const o = byId(sel); act = { t: 'size', o, before: JSON.stringify(room), moved: false }; svg.setPointerCapture(e.pointerId); return; }
+  const dr = e.target.closest?.('[data-door]'); if (dr) { act = { t: 'pan', x: e.clientX, y: e.clientY, vx: V.x, vy: V.y, door: dr.dataset.door, moved: false }; svg.setPointerCapture(e.pointerId); return; }
   const t = e.target.closest?.('.it'), o = t && byId(t.dataset.u);
   if (view === 'edit' && o) {
     const p = pt(e); select(o.uid); act = { t: 'move', o, dx: o.x - p.x / S, dy: o.y - p.y / S, before: JSON.stringify(room), moved: false };
@@ -526,7 +674,7 @@ svg.addEventListener('pointerdown', e => {
 });
 svg.addEventListener('pointermove', e => {
   if (pinchMove(e)) return;
-  if (!act) { const t = e.target.closest?.('.it.bound'); hoverU(view === 'room' && t ? t.dataset.u : null); return; }
+  if (!act) { const t = e.target.closest?.('.it.bound'); hoverU(view === 'room' && t && t.dataset.u ? t.dataset.u : null); return; }
   if (act.t === 'size') { const d = DEF[act.o.id]; act.moved = true; act.o.w = +ACCT.clampW(2 * Math.abs(pt(e).x / S - MX - act.o.x), ...d.px).toFixed(3); draw(); sizeUI(); return; }
   if (act.t === 'pan') {
     if (!act.moved && Math.hypot(e.clientX - act.x, e.clientY - act.y) < 5) return;
@@ -534,12 +682,12 @@ svg.addEventListener('pointermove', e => {
   } else {
     const p = pt(e), x = p.x / S + act.dx, y = p.y / S + act.dy;
     if (!act.moved && Math.hypot(x - act.o.x, y - act.o.y) < .04) return;
-    act.moved = true; act.o.x = Math.min(15, Math.max(-.6, x)); act.o.y = Math.min(8.7, Math.max(-1.6, y)); draw();
+    act.moved = true; act.o.x = Math.min(K.size[0] + .6, Math.max(-.6, x)); act.o.y = Math.min(K.cropY, Math.max(-1.6, y)); draw();
   }
 });
 const up = e => {
   const a = act; act = null; if (!a) return;
-  if (a.t === 'pan' && !a.moved && e.type === 'pointerup') { if (view === 'edit') select(null); else if (a.u) tap(a.u); else { const p = pt(e); ME.walkTo(p.x / S - MX, p.y / S - MY); } }
+  if (a.t === 'pan' && !a.moved && e.type === 'pointerup') { if (a.door) { if (view === 'room') toggleDoor(a.door); } else if (view === 'edit') select(null); else if (a.u) tap(a.u); else { const p = pt(e); ME.walkTo(p.x / S - MX, p.y / S - MY); } }
   if ((a.t === 'move' || a.t === 'size') && a.moved) { hist.push(a.before); state(); }
 };
 svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', up);
@@ -559,6 +707,7 @@ function panel() {
     $('pImg').src = art(DEF[o.id]); sizeUI(); $('pKind').textContent = DEF[o.id].name; $('pName').value = o.name || '';
     $('pName').placeholder = DEF[o.id].name; $('pUrl').value = o.url || ''; $('pOpen').value = o.open || 'embed'; $('pErr').textContent = ''; links();
   } else {
+    $('rMap').value = mapOf(room);
     swatch('rFloor', room.floors[$('rRoom').value] || skin(baseFill['f' + $('rRoom').value]), v => change(() => room.floors[$('rRoom').value] = v));
     swatch('rPaper', room.walls[$('rWall').value] || skin(baseFill['w' + $('rWall').value]), v => change(() => room.walls[$('rWall').value] = v));
   }
@@ -580,8 +729,10 @@ function swatch(id, now, f) {
     b.append(n); b.setAttribute('aria-pressed', k === now); b.onclick = () => { f(k); panel(); }; return b;
   }));
 }
-Object.entries(K.rooms).forEach(([k, n]) => $('rRoom').add(new Option(n, k)));
-$('rRoom').value = 'media'; $('rWall').value = '1'; $('rRoom').onchange = $('rWall').onchange = panel;
+Object.entries(MAPS).forEach(([k, m]) => $('rMap').add(new Option(m.name, k)));
+$('rMap').value = curMap;
+$('rMap').onchange = () => { change(() => switchMap($('rMap').value)); select(null); toast('已换成' + MAPS[mapOf(room)].name + '，保存后朋友也会看到'); };
+$('rRoom').onchange = $('rWall').onchange = panel;
 $('pName').onchange = () => { const o = byId(sel); if (o) change(() => { const v = $('pName').value.trim(); if (v) o.name = v; else delete o.name; }); };
 let badUrl = false;
 $('pUrl').onchange = () => {
@@ -622,7 +773,7 @@ async function dropMine(f) {
   const id = 'c' + f.id.replace(/-/g, ''), n = room.items.filter(o => o.id === id).length;
   if (await ask(`删除“${f.name}”？${n ? `房间里的 ${n} 件也会一起移走。` : ''}删除后不能撤销。`, '删除') !== 'yes') return;
   try { await ACCT.remove(f); } catch (e) { return toast(ACCT.say(e)); }
-  const cut = r => { r.items = r.items.filter(o => o.id !== id); return r; };
+  const cut = r => { r.items = r.items.filter(o => o.id !== id); Object.values(r.other || {}).forEach(m => m.items = m.items.filter(o => o.id !== id)); return r; };
   if (byId(sel)?.id === id) sel = null; const was = saved.items.length; cut(room); cut(saved); hist = hist.map(h => JSON.stringify(cut(JSON.parse(h)))); if (own) cut(own); delete DEF[id];
   draw(); panel(); state(); lib(); toast('已删除'); if (saved.items.length !== was) { NET.pushRoom(); cloud(saved); }
 }
@@ -637,7 +788,7 @@ function lib() {
 }
 $('libQ').oninput = lib;
 $('undo').onclick = () => { if (!hist.length) return; room = JSON.parse(hist.pop()); if (!byId(sel)) sel = null; draw(); panel(); state(); };
-$('resetRoom').onclick = async () => { if (await ask('把家具、铺装和链接都恢复成默认？保存前可以撤销。', '恢复默认') === 'yes') { sel = null; change(() => room = freshRoom()); panel(); } };
+$('resetRoom').onclick = async () => { if (await ask('把这套户型的家具、铺装和链接都恢复成默认？保存前可以撤销。', '恢复默认') === 'yes') { sel = null; change(() => { const o = room.other; room = cardsDefault(fresh(mapOf(room))); if (o) room.other = o; }); panel(); } };
 /* 云端保存：先存本机，再传服务器；别的设备存过更新的就先问 */
 let rev = 0, sync = Promise.resolve();
 const CK = () => 'kairos-room-' + ACCT.me.id, cache = d => store(CK(), JSON.stringify({ room: saved, rev, dirty: d }));
@@ -689,7 +840,10 @@ const vv = window.visualViewport; function vfix() { if (scrollX || scrollY) scro
 vfix(); addEventListener('scroll', vfix, { passive: true }); addEventListener('resize', vfix); addEventListener('orientationchange', () => { vfix(); setTimeout(vfix, 350); setTimeout(vfix, 900); }); vv?.addEventListener('resize', vfix); vv?.addEventListener('scroll', vfix);
 
 /* ---------- 页面切换 ---------- */
+/* 在房间里刷新（比如网站更新后）：同一个标签页登录恢复后自动回到房间、重新连上联机 */
+const IN = 'kairos-in', inMark = on => { try { on ? sessionStorage.setItem(IN, '1') : sessionStorage.removeItem(IN); } catch {} };
 function go(v) {
+  if (v === 'home') inMark(false); else if (!ACCT.guest()) inMark(true);
   view = v; document.body.dataset.view = v; sel = null; hoverU(null);
   $('menu').hidden = true;
   if (v === 'home') { V.z = 1; [...wins.values()].forEach(closeWin); TABLE.reset(); if (NET.inRoom()) NET.leave(); $('homeNote').textContent = NET.urlRoom() ? '你打开的是共享房间的链接，进入后会看到正在房间里的人。' : '演示版：房间改动只保存在这台电脑的浏览器里。'; homeNote(); }
@@ -731,24 +885,28 @@ function safeRoom(d) {
     if (!f || !/^[0-9a-f-]{36}$/.test(f.id) || !/^[0-9a-f-]{36}\/[0-9a-f]{32}\.(png|webp)$/.test(f.path) || !['object', 'tabletop', 'wall', 'floor'].includes(f.layer)) return;
     const pw = Math.round(num(f.px_w, 1, 1024)), ph = Math.round(num(f.px_h, 1, 1024)); addDef({ id: f.id, path: f.path, layer: f.layer, name: String(f.name ?? '').slice(0, 16) || '家具', px_w: pw, px_h: ph, w: ACCT.clampW(f.w, pw, ph) }, true);
   });
-  const ids = new Set();
-  const items = (Array.isArray(d?.items) ? d.items : []).slice(0, 200).filter(o => o && DEF[o.id] && /^[\w]{1,24}$/.test(o.uid) && !ids.has(o.uid) && ids.add(o.uid)).map(o => {
-    const n = { uid: o.uid, id: o.id, x: num(o.x, -1, 15), y: num(o.y, -2, 9), f: o.f === -1 ? -1 : 1 };
+  const clean = list => { const ids = new Set(); return (Array.isArray(list) ? list : []).slice(0, 200).filter(o => o && DEF[o.id] && /^[\w]{1,24}$/.test(o.uid) && !ids.has(o.uid) && ids.add(o.uid)).map(o => {
+    const n = { uid: o.uid, id: o.id, x: num(o.x, -1, 21), y: num(o.y, -2, 15), f: o.f === -1 ? -1 : 1 };
     if (DEF[o.id].custom && o.w != null) n.w = ACCT.clampW(o.w, ...DEF[o.id].px);
     if (typeof o.name === 'string' && o.name) n.name = o.name.slice(0, 16);
     if (typeof o.url === 'string') { const u = normUrl(o.url.slice(0, 2000)); if (u.url) { n.url = u.url; n.open = o.open === 'tab' ? 'tab' : 'embed'; } }
     if (o.open === 'cards') n.open = 'cards';
     return n;
-  });
-  return cardsDefault({ items, floors: pick(d?.floors, k => k in K.rooms), walls: pick(d?.walls, k => /^[012]$/.test(k)), v: 2, r: Math.min(6, Math.max(2, d?.r | 0)) });
+  }); };
+  const map = MAPS[d?.map] ? d.map : 'small', fl = (o, m) => pick(o, k => k in MAPS[m].rooms), wl = (o, m) => pick(o, k => /^\d$/.test(k) && +k < MAPS[m].walls.length), other = {};
+  Object.keys(MAPS).forEach(m => { const q = d?.other?.[m]; if (m !== map && q && typeof q === 'object') other[m] = { items: clean(q.items), floors: fl(q.floors, m), walls: wl(q.walls, m) }; });
+  const r = { items: clean(d?.items), floors: fl(d?.floors, map), walls: wl(d?.walls, map), v: 2, r: Math.min(7, Math.max(2, d?.r | 0)) };
+  if (d?.map) r.map = map; if (Object.keys(other).length) r.other = other;
+  return cardsDefault(r);
 }
 function swapRoom(r) { room = r; saved = copy(room); hist = []; if (view !== 'home') go('room'); else draw(); NET.repaint(); }
 NET.init({
   name: () => nick, dock, using, toast, joinUse, watchMedia, peersChanged: () => { badges(); NET.status(); CAMS.refresh(); SIDE.refresh(); TABLE.peersChanged(); },
-  screen: (x, y) => screenAt(x, y), itemName: u => { const o = byId(u); return o?.url ? title(o) : ''; },
+  screen: (x, y) => screenAt(x, y), occlude: () => occlude(), itemName: u => { const o = byId(u); return o?.url ? title(o) : ''; },
   alreadyWith: (id, p) => [...wins.values()].some(n => n.with === id && (p.media ? n.media && n.mode === 'full' : n.u === p.using?.u)),
-  mediaLive, sync: m => SYNC.onMsg(m), game: (d, from) => TABLE.got(d, from), safeUrl: u => { if (typeof u !== 'string' || u.length > 2000) return ''; const r = normUrl(u); return r.err || isLocal(r.url) ? '' : r.url; },
-  roomData: () => ({ items: saved.items, floors: saved.floors, walls: saved.walls, r: saved.r, defs: [...new Set(saved.items.map(o => o.id))].map(i => DEF[i]).filter(d => d?.custom).map(d => ({ id: d.fid, path: d.path, layer: d.layer, name: d.name, px_w: d.px[0], px_h: d.px[1], w: d.w })) }),
+  mediaLive, doors: () => doors, gotDoors: d => { if (d && typeof d === 'object') Object.entries(d).slice(0, 20).forEach(([id, v]) => Array.isArray(v) && setDoor(id, !!v[0], +v[1] || 0)); }, apart,
+  sync: m => m.k === 'door' ? setDoor(String(m.id), !!m.o, +m.t || 0, NET.peers.get(m.from)?.name || '朋友') : m.k === 'fw' ? gotFire(m) : m.k === 'night' ? setNight(m.on, NET.peers.get(m.from)?.name || '朋友') : SYNC.onMsg(m), game: (d, from) => TABLE.got(d, from), safeUrl: u => { if (typeof u !== 'string' || u.length > 2000) return ''; const r = normUrl(u); return r.err || isLocal(r.url) ? '' : r.url; },
+  roomData: () => ({ map: mapOf(saved), other: saved.other, items: saved.items, floors: saved.floors, walls: saved.walls, r: saved.r, defs: [...new Set([...saved.items, ...Object.values(saved.other || {}).flatMap(m => m.items)].map(o => o.id))].map(i => DEF[i]).filter(d => d?.custom).map(d => ({ id: d.fid, path: d.path, layer: d.layer, name: d.name, px_w: d.px[0], px_h: d.px[1], w: d.w })) }),
   canOnline: () => ACCT.pro(),
   applyRoom: d => swapRoom(safeRoom(d)),
   roleChanged: mine => { $('toEdit').hidden = !mine; if (!mine && !own) { own = copy(room); swapRoom(freshRoom()); } else if (mine && own) { const o = own; own = null; swapRoom(o); } },
@@ -758,8 +916,11 @@ NET.init({
   full: () => { go('home'); $('homeNote').textContent = '这个房间已经满 6 人了，稍后再试。'; toast('房间已满'); },
 });
 const screenAt = (x, y) => { const m = svg.getScreenCTM(), b = wrap.getBoundingClientRect(), q = new DOMPoint((x + MX) * S, (y + MY) * S).matrixTransform(m); return { x: q.x - b.left, y: q.y - b.top, m: m.a * S }; };
+$('dn').onclick = () => setNight(!night); paintNight();
+FIRE.init({ wrap, sound: () => true, night: () => night, screen: (x, y) => { const m = svg.getScreenCTM(), b = wrap.getBoundingClientRect(), q = new DOMPoint((x + MX) * S, (y + MY) * S).matrixTransform(m); return { x: q.x - b.left, y: q.y - b.top, m: m.a * S }; } });
 window.ME.init({
-  walk: K.walk, view: () => view,
+  occlude: () => occlude(),
+  get walk() { return walkCur(); }, spawn: () => K.spawn, view: () => view,
   screen: (x, y) => { const m = svg.getScreenCTM(), b = wrap.getBoundingClientRect(), q = new DOMPoint((x + MX) * S, (y + MY) * S).matrixTransform(m); return { x: q.x - b.left, y: q.y - b.top, m: m.a * S }; },
   follow: (x, y) => { if (V.z <= 1.01) return; const w = FW / V.z, h = FH / V.z, px = (x + MX) * S, py = (y + MY) * S, a = V.x, c = V.y;
     V.x = Math.min(px - w * .28, Math.max(px - w * .72, V.x)); V.y = Math.min(py - h * .3, Math.max(py - h * .7, V.y)); if (a !== V.x || c !== V.y) look(); },
@@ -792,6 +953,8 @@ ACCT.init({
     if (key) store(OWN, JSON.stringify(key)); else wipe(OWN);
     store(MARK, me.id); $('nick').value = me.nick || load(NICK) || ''; if (me.nick || me.face) ME.setFace(me.face); ME.setAvatar(me.avatar);
     if (push) await cloud(copy(saved)); else cache(false);
+    let back = false; try { back = !!sessionStorage.getItem(IN); } catch {}
+    if (back && view === 'home') setTimeout(() => { if (view === 'home' && ACCT.me) $('enter').requestSubmit(); }, 0);
   },
   logout() { ME.setAvatar(null); wipe('kairos-tour'); if (view !== 'home') { saved = copy(room); go('home'); } wipe(OWN); wipe(NICK); $('nick').value = ''; K.items.length && Object.keys(DEF).forEach(k => DEF[k].custom && delete DEF[k]); room = freshRoom(); saved = copy(room); hist = []; own = null; tour0 = ''; draw(); },
   furniture(f, isNew) { const id = addDef(f); lib(); draw(); if (isNew) { tab = 'mine'; lib(); put(id); toast('已放进我的家具，拖动可换位置'); } else { panel(); toast('已修改'); if (saved.items.some(o => o.id === id)) NET.pushRoom(); } },

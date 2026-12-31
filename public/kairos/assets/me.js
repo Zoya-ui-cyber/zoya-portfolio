@@ -60,7 +60,7 @@ async function camOn() {
 }
 
 /* ---------- 走动 ---------- */
-let api, pos = { x: 6.2, y: 7.1 }, path = [], keys = new Set(), raf = 0, last = 0;
+let api, pos = { x: 5.2, y: 8.2 }, path = [], keys = new Set(), raf = 0, last = 0;
 const hooks = {};
 const R = .22, LO = .45, G = .2;
 const inPoly = (p, x, y) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > y) !== (p[j][1] > y) && x < (p[j][0] - p[i][0]) * (y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
@@ -101,10 +101,11 @@ function step(n) {
 function run() { if (!raf) { last = performance.now(); raf = requestAnimationFrame(step); } }
 function place() {
   if (!api) return; const q = api.screen(pos.x, pos.y), d = Math.max(54, Math.min(190, q.m * .85)), m = $('me');
-  m.style.left = q.x + 'px'; m.style.top = q.y + 'px'; m.style.width = m.style.height = d + 'px';
+  m.style.left = q.x + 'px'; m.style.top = q.y + 'px'; m.style.width = m.style.height = d + 'px'; m.dataset.wy = pos.y; api.occlude?.();
 }
 function init(a) {
-  api = a; buttons($('faces')); buttons($('facePop')); paint(); camUI();
+  api = a; { const z = a.spawn?.(); if (z) { pos.x = (z[0] + z[2]) / 2; pos.y = (z[1] + z[3]) / 2; } }
+  buttons($('faces')); buttons($('facePop')); paint(); camUI();
   AV.on(() => { buttons($('faces')); buttons($('facePop')); paint(); });
   $('camBtn').onclick = () => stream ? camOff() : camOn();
   $('faceBtn').onclick = () => { const h = !$('facePop').hidden; $('facePop').hidden = h; $('faceBtn').setAttribute('aria-expanded', !h); };
@@ -124,7 +125,7 @@ function setAvatar(a) {
 }
 return { setAvatar, setFace: i => { if (!LIST[i]) return; fb = i; if (get() === 'u') return; idx = i; put(i); paint(); },   // 选的是自己上传的头像时，插画头像只记作备用
   init, place, hooks, faceSvg: i => AV.isU(i) ? AV.svg(i) : face(LIST[i] ? i : 0), faceIdx: () => idx, pos: () => ({ x: pos.x, y: pos.y }), camTrack: () => stream?.getVideoTracks()[0] || null,
-  scatter: () => { for (let i = 0; i < 20; i++) { const x = 5 + Math.random() * 4.5, y = 3.2 + Math.random() * 3.6; if (free(x, y)) { pos.x = x; pos.y = y; break; } } place(); }, setName: n => $('meName').textContent = n,
+  scatter: () => { for (let i = 0; i < 20; i++) { const [x0, y0, x1, y1] = api.spawn?.() || [3.8, 7.4, 7.8, 9.4], x = x0 + Math.random() * (x1 - x0), y = y0 + Math.random() * (y1 - y0); if (free(x, y)) { pos.x = x; pos.y = y; break; } } place(); }, setName: n => $('meName').textContent = n,
   walkTo: (x, y) => { path = route(x, y); if (path.length) run(); },
   view: v => { keys.clear(); path = []; $('facePop').hidden = true; if (v === 'home') camOff(); },
 };

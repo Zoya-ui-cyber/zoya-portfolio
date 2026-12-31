@@ -48,7 +48,7 @@ const W = {
   '铺装': 'Surfaces', '撤销': 'Undo', '恢复默认': 'Reset', '退出': 'Exit', '保存': 'Save', '家具库': 'Furniture', '全部': 'All', '我的': 'Mine', '＋ 上传家具': '＋ Upload',
   // 底部按钮
   '打开摄像头': 'Camera on', '关闭摄像头': 'Camera off', '等待授权…': 'Waiting…', '打开麦克风': 'Mic on', '关闭麦克风': 'Mic off', '重新连接': 'Reconnect', '没有声音，点这里恢复': 'No sound? Click to fix',
-  '共享': 'Share', '停止共享': 'Stop sharing', '停止放映': 'Stop video', '成员画面': 'People', '换头像': 'Avatar', '看全屋': 'Whole room', '缩小': 'Zoom out', '放大': 'Enlarge',
+  '共享': 'Share', '停止共享': 'Stop sharing', '停止放映': 'Stop video', '成员画面': 'People', '换头像': 'Avatar', '看全屋': 'Whole room', '夜晚': 'Night', '白天': 'Day', '户型': 'Floor plan', '大平层': 'Big flat', '原来的房子': 'Original house', '烟花': 'Fireworks', '缩小': 'Zoom out', '放大': 'Enlarge',
   // 成员画面
   '跟随说话的人': 'Follow speaker', '跟随说话的人：开': 'Following speaker', '全屏': 'Full screen', '退出全屏': 'Exit full screen', '回到房间': 'Back to room', '收起': 'Close',
   '点一个人放大，双击全屏。': 'Click someone to enlarge, double-click for full screen.', '没开摄像头': 'camera off', '静音': 'muted',
