@@ -21,17 +21,47 @@ const WORDS = `牛奶 豆浆|饺子 馄饨|包子 馒头|汤圆 元宵|面条 �
 快递 外卖|红包 转账|信用卡 花呗|密码 验证码|二维码 条形码|淘宝 京东|视频 照片|网购 代购|闹钟 手表|日历 台历|蜡烛 灯泡|打火机 火柴|胶水 胶带|剪刀 刀|锤子 扳手|梯子 凳子|垃圾桶 垃圾袋|扫帚 拖把|肥皂 洗手液|纸巾 湿巾|
 感冒 发烧|头疼 牙疼|打针 吃药|近视 老花|失眠 熬夜|减肥 健身|午睡 打盹|做梦 发呆|哭 笑|生气 吃醋|开心 兴奋|害怕 紧张|害羞 尴尬|无聊 发呆|聪明 机智|勇敢 胆大|懒 拖延|浪漫 温柔|小气 节约|大方 慷慨|
 孙悟空 猪八戒|唐僧 沙僧|白雪公主 灰姑娘|美人鱼 公主|超人 蝙蝠侠|奥特曼 怪兽|圣诞老人 雪人|天使 仙女|吸血鬼 僵尸|外星人 机器人|魔法 法术|宝藏 金币|侦探 警察|海盗 强盗|国王 皇帝|王子 骑士|巫婆 女巫|鬼 幽灵|神仙 菩萨|忍者 武士`;
-const PAIRS = WORDS.replace(/\s*\n\s*/g, '').split('|').map(s => s.trim().split(/\s+/)).filter(p => p.length === 2);
+/* 进阶词库：抽象概念、成语、职业、场所、传说人物、节日习俗、网络用语、更接近的物品等，描述起来更难区分（自己写的，和上面不重复） */
+const HARD = `嫉妒 羡慕|孤独 寂寞|焦虑 紧张|后悔 遗憾|感动 心动|骄傲 自豪|委屈 难过|佛系 躺平|内卷 加班|暗恋 单恋|初恋 前任|心疼 舍不得|
+期待 憧憬|怀旧 想家|面子 尊严|运气 缘分|梦想 理想|承诺 誓言|秘密 隐私|谣言 八卦|偏见 误会|默契 心有灵犀|客套 寒暄|撒娇 卖萌|
+吐槽 抱怨|拖延 摸鱼|熬夜 通宵|断舍离 极简|社恐 内向|仪式感 纪念日|安全感 依赖|松弛感 自在|叛逆 青春期|好奇 八卦心|勇气 冲动|自信 自恋|
+温柔 善良|固执 坚持|画蛇添足 多此一举|守株待兔 刻舟求剑|亡羊补牢 未雨绸缪|对牛弹琴 鸡同鸭讲|井底之蛙 夜郎自大|掩耳盗铃 此地无银三百两|狐假虎威 仗势欺人|半途而废 虎头蛇尾|一见钟情 日久生情|杞人忧天 庸人自扰|
+画饼充饥 望梅止渴|班门弄斧 自不量力|塞翁失马 因祸得福|破釜沉舟 背水一战|三顾茅庐 程门立雪|卧薪尝胆 悬梁刺股|指鹿为马 颠倒黑白|纸上谈兵 闭门造车|入木三分 一针见血|手忙脚乱 七手八脚|朝三暮四 三心二意|雪中送炭 锦上添花|
+过河拆桥 卸磨杀驴|抛砖引玉 投石问路|一石二鸟 一箭双雕|保安 门卫|厨师 面点师|演员 替身|编剧 导演|翻译 同声传译|会计 出纳|房产中介 销售|网红 主播|模特 礼仪小姐|
+保姆 月嫂|飞行员 空乘|老师 家教|记者 狗仔|图书馆 自习室|电影院 KTV|网吧 电竞馆|寺庙 道观|健身房 瑜伽馆|菜市场 超市|便利店 小卖部|酒吧 夜店|
+机场 高铁站|公园 广场|天台 阳台|地下室 车库|露营地 农家乐|洗浴中心 温泉|教堂 婚礼现场|殡仪馆 墓地|哪吒 红孩儿|白娘子 七仙女|嫦娥 织女|诸葛亮 刘伯温|
+李白 杜甫|苏轼 王安石|梁山伯 罗密欧|武松 鲁智深|林黛玉 薛宝钗|关羽 张飞|曹操 刘备|秦始皇 汉武帝|武则天 慈禧|包青天 狄仁杰|福尔摩斯 柯南|巫婆 仙女教母|
+天使 丘比特|圣诞老人 财神|灶王爷 土地公|月老 红娘|阎王 判官|龙王 河神|孟婆 黑白无常|花木兰 穆桂英|春节 除夕|元宵节 中秋节|清明节 寒食节|端午节 重阳节|
+压岁钱 红包|春联 福字|鞭炮 烟花|年夜饭 团圆饭|拜年 串门|相亲 联谊|婚礼 订婚|满月酒 周岁宴|毕业典礼 开学典礼|跨年 守岁|点赞 收藏|弹幕 评论|
+表情包 头像|直播 短视频|热搜 头条|拼团 砍价|打卡 签到|种草 安利|追星 应援|剧透 预告|云盘 U盘|蓝牙 WiFi|自拍杆 三脚架|口红 唇釉|
+粉底 遮瑕|香水 香薰|围巾 披肩|手套 袖套|旗袍 汉服|西装 中山装|领带 领结|墨镜 近视镜|耳机 助听器|手链 脚链|戒指 耳环|发卡 发箍|
+电热毯 暖宝宝|保温杯 暖壶|扫地机器人 吸尘器|加湿器 空气净化器|计算器 算盘|地球仪 地图|望远镜 显微镜|指南针 导航|沙漏 闹钟|蜡烛 灯笼|风筝 气球|陀螺 溜溜球|
+魔方 华容道|骰子 签筒|跷跷板 秋千|滑梯 蹦床|皮蛋 咸鸭蛋|腐乳 臭豆腐|榴莲 菠萝蜜|山竹 荔枝|花椒 胡椒|香菜 芹菜|大蒜 洋葱|生姜 沙姜|
+蚝油 鱼露|奶酪 黄油|豆腐 千张|粉丝 粉条|年糕 糍粑|驴打滚 艾窝窝|糖葫芦 拔丝苹果|北京烤鸭 盐水鸭|麻婆豆腐 鱼香肉丝|宫保鸡丁 辣子鸡|小龙虾 大闸蟹|生蚝 扇贝|
+三文鱼 金枪鱼|鱼翅 燕窝|人参 灵芝|枸杞 红枣|蜂蜜 枫糖浆|泡面 挂面|椰子 牛油果|打哈欠 伸懒腰|打喷嚏 咳嗽|眨眼 抛媚眼|鼓掌 击掌|拥抱 牵手|
+鞠躬 作揖|下跪 求婚|握手 碰拳|翻白眼 撇嘴|广场舞 太极拳|遛狗 撸猫|做梦 梦游|装睡 赖床|偷看 偷听|跑步 竞走|蹦极 跳伞|冲浪 滑雪|
+钓鱼 捞鱼|划船 漂流|狼 哈士奇|狐狸 黄鼠狼|仓鼠 松鼠|龙猫 兔子|企鹅 鸭子|乌鸦 喜鹊|鹦鹉 八哥|蝴蝶 飞蛾|蜜蜂 马蜂|萤火虫 流星|
+蜗牛 乌龟|骆驼 羊驼|斑马 斑马线|熊猫 浣熊|孔雀 凤凰|麒麟 独角兽|龙 蛇|冰雹 雪花|日出 日落|月食 日食|流星 彗星|沙漠 戈壁|
+岛 半岛|露水 霜|雾 霾|网球 壁球|排球 躲避球|马拉松 铁人三项|相扑 摔跤|击剑 剑道|射箭 飞镖|高尔夫 门球|呼啦圈 跳皮筋|期末考试 高考|
+作业 试卷|学霸 学神|课代表 班长|暑假 寒假|校服 军训服|毕业照 证件照|同桌 室友|社团 学生会|新郎 伴郎|新娘 伴娘|爷爷 外公|姑姑 姨妈|
+闺蜜 发小|情敌 前任|房东 物业|邻居 路人|偶像 榜样|粉丝 黑粉|老板 甲方|实习生 新人|星座 生肖|塔罗牌 算命|风水 八字|求签 许愿|
+锦鲤 幸运星|彩票 刮刮乐|盲盒 福袋|抓娃娃 扭蛋|密室逃脱 剧本杀|狼人杀 谁是卧底|地铁 轻轨|缆车 摩天轮|热气球 滑翔伞|房车 帐篷|潜水艇 游艇|直升机 无人机|
+滑板 平衡车|三轮车 黄包车|二胡 小提琴|古筝 琵琶|笛子 箫|唢呐 喇叭|架子鼓 腰鼓|京剧 川剧变脸|脱口秀 演讲|皮影戏 木偶戏|油画 水彩|书法 篆刻|
+剪纸 窗花|刺绣 十字绣|陶艺 泥塑|折纸 纸飞机`;
+const split = w => w.replace(/\s*\n\s*/g, '').split('|').map(s => s.trim().split(/\s+/)).filter(p => p.length === 2);
+const EASY_N = split(WORDS).length, PAIRS = [...split(WORDS), ...split(HARD)];   // 编号接在原来后面，已玩记录不乱
+const DECKS = ['hard', 'easy', 'mix'], deckOf = c => DECKS.includes(c?.deck) ? c.deck : 'hard';
+const inDeck = (i, d) => d === 'mix' || (d === 'easy' ? i < EASY_N : i >= EASY_N);
 
 const live = S => S.phase === 'play';
 const sideOf = r => r === 'civ' ? 'civ' : 'spy';
 function spies(n, c) { return c.spies > 0 ? Math.min(c.spies, Math.floor((n - 1) / 2)) : n <= 6 ? 1 : n <= 9 ? 2 : 3; }
-function enter(S) { const used = S.cfg.spyUsed || S.spyUsed || []; PG.enter(S, MAX, { blank: !!S.cfg.blank, fresh: S.cfg.fresh !== false, spies: S.cfg.spies | 0 }); S.spyUsed = used; S.note = '4 到 12 人，坐下后裁判点「开始」'; }
+function enter(S) { const used = S.cfg.spyUsed || S.spyUsed || []; PG.enter(S, MAX, { blank: !!S.cfg.blank, fresh: S.cfg.fresh !== false, spies: S.cfg.spies | 0, deck: deckOf(S.cfg) }); S.spyUsed = used; S.note = '4 到 12 人，坐下后裁判点「开始」'; }
 
 function deal(S) {
   const n = S.seats.length; if (n < MIN) return `至少 ${MIN} 个人才能开始（现在 ${n} 人）`;
-  const used = new Set(S.spyUsed || []); let pool = PAIRS.map((_, i) => i).filter(i => !S.cfg.fresh || !used.has(i));
-  if (!pool.length) { S.spyUsed = []; pool = PAIRS.map((_, i) => i); S.note = '词都玩过一遍了，重新开始'; }
+  const used = new Set(S.spyUsed || []); const dk = deckOf(S.cfg), all = PAIRS.map((_, i) => i).filter(i => inDeck(i, dk)); let pool = all.filter(i => !S.cfg.fresh || !used.has(i));
+  if (!pool.length) { S.spyUsed = (S.spyUsed || []).filter(i => !inDeck(i, dk)); pool = all; S.note = '这个词库都玩过一遍了，重新开始'; }
   const pi = pool[PG.rnd(pool.length)], pair = PG.rnd(2) ? PAIRS[pi] : [PAIRS[pi][1], PAIRS[pi][0]];
   S.spyUsed = [...(S.spyUsed || []).filter(i => i !== pi), pi];
   const ids = PG.shuffle(S.seats.map(x => x.id)), k = spies(n, S.cfg), roles = {};
@@ -82,7 +112,7 @@ function act(S, d, X) {
     }
     case 'deal': if (!X.me) return; { const m = deal(S); return m || true; }
     case 'end': if (!X.me) return; Object.assign(S, { phase: 'seat', g: null, note: '这一局取消了' }); return true;
-    case 'spycfg': if (!X.me || L) return; if (typeof d.blank === 'boolean') S.cfg.blank = d.blank; if (typeof d.fresh === 'boolean') S.cfg.fresh = d.fresh; if (d.spies != null) S.cfg.spies = Math.max(0, Math.min(3, d.spies | 0)); return true;
+    case 'spycfg': if (!X.me || L) return; if (typeof d.blank === 'boolean') S.cfg.blank = d.blank; if (typeof d.fresh === 'boolean') S.cfg.fresh = d.fresh; if (d.spies != null) S.cfg.spies = Math.max(0, Math.min(3, d.spies | 0)); if (DECKS.includes(d.deck)) S.cfg.deck = d.deck; return true;
     case 'reword': if (!X.me) return; S.spyUsed = []; S.note = '玩过的词清空了'; return true;
     case 'said': if (!L || g.ph !== 'desc' || g.order[g.cur] !== from) return; nextSpeaker(S); return true;
     case 'skip': if (!L || !X.me || g.ph !== 'desc') return; nextSpeaker(S); return true;   // 裁判：跳过离线或卡住的人
@@ -99,7 +129,7 @@ function act(S, d, X) {
 function rename(S, a, b) { const g = S.g; if (!g) return; const r = x => x === a ? b : x; g.alive = g.alive.map(r); g.order = g.order.map(r); g.out = g.out.map(r); if (g.tie) g.tie = g.tie.map(r); if (a in g.roles) { g.roles[b] = g.roles[a]; delete g.roles[a]; } const v = {}; Object.entries(g.votes).forEach(([k, t]) => { v[r(k)] = t && r(t); }); g.votes = v; }
 function view(S, you) {
   const g = S.g, me = S.seats[you]?.id, idx = id => S.seats.findIndex(x => x.id === id);
-  const base = { cfg: { blank: !!S.cfg.blank, fresh: S.cfg.fresh !== false, spies: S.cfg.spies | 0 }, used: (S.spyUsed || []).length, total: PAIRS.length, score: Object.entries(S.match.score || {}).sort((a, b) => b[1] - a[1]).slice(0, 12) };
+  const base = { cfg: { blank: !!S.cfg.blank, fresh: S.cfg.fresh !== false, spies: S.cfg.spies | 0, deck: deckOf(S.cfg) }, used: (S.spyUsed || []).filter(i => inDeck(i, deckOf(S.cfg))).length, total: PAIRS.filter((_, i) => inDeck(i, deckOf(S.cfg))).length, score: Object.entries(S.match.score || {}).sort((a, b) => b[1] - a[1]).slice(0, 12) };
   if (!g) return base;
   const end = g.ph === 'end', role = me && g.roles[me];
   return { ...base, ph: g.ph, round: g.round, word: role ? (role === 'blank' ? '' : role === 'spy' ? g.words[1] : g.words[0]) : null, blank: role === 'blank',
@@ -165,7 +195,8 @@ const stage = V => V.g?.ph === 'desc' ? V.g.speaker : -1;
 const turnMsg = V => { const g = V.g; if (!g?.ph || V.you < 0) return ''; if (g.ph === 'desc' && g.speaker === V.you) return '轮到你描述了'; if (g.ph === 'vote' && g.alive.includes(V.you) && !(g.tie && g.tie.includes(V.you)) && !g.voted.includes(V.you)) return '该投票了'; return ''; };
 function cfgUI(V, h) {
   const g = V.g, L = V.phase === 'play', c = g.cfg;
-  return [h.mk('p', 'kl2', `4 到 12 人。每人拿到一个词，卧底的词不一样；轮流描述、投票，找出卧底。词库共 ${g.total} 组，已玩 ${g.used} 组。`),
+  return [h.mk('p', 'kl2', `4 到 12 人。每人拿到一个词，卧底的词不一样；轮流描述、投票，找出卧底。这个词库共 ${g.total} 组，已玩 ${g.used} 组。`),
+    h.row('词库', h.sel([['hard', '进阶（更难）'], ['easy', '普通'], ['mix', '全部混在一起']], c.deck, v => h.ask({ t: 'spycfg', deck: v }), L)),
     h.row('卧底', h.sel([[0, '按人数自动'], [1, '1 个'], [2, '2 个'], [3, '3 个']], c.spies, v => h.ask({ t: 'spycfg', spies: +v }), L)),
     h.row('', h.check(c.blank, '6 人以上加一个白板（没有词）', v => h.ask({ t: 'spycfg', blank: v }), L)),
     h.row('', h.check(c.fresh, '玩过的词不再出', v => h.ask({ t: 'spycfg', fresh: v }), L)),
