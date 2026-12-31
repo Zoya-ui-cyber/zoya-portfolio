@@ -55,7 +55,7 @@ function fast(type, data) {   // 能走直连就不占用服务器
   peers.forEach(p => { if (p.dc?.readyState === 'open') p.dc.send(s); else rest = true; });
   if (rest && Date.now() - (fast.t || 0) > 450) { fast.t = Date.now(); send(type, data); }
 }
-const myState = () => ({ party: owner ? party : undefined, sfu: party ? SFU.info() : null, name: api.name(), face: ME.faceIdx(), cam: !!ME.camTrack(), mic: !!mic, using: api.using(), media: show ? { name: show.name, kind: show.kind, u: show.u } : null, own: !!owner, dev, doors: api.doors?.(), ...ME.pos() });
+const myState = () => ({ party: owner ? party : undefined, sfu: party ? SFU.info() : null, name: api.name(), face: ME.faceIdx(), cam: !!ME.camTrack(), mic: !!mic, bc: bc && !!mic, using: api.using(), media: show ? { name: show.name, kind: show.kind, u: show.u } : null, own: !!owner, dev, doors: api.doors?.(), ...ME.pos() });
 function state(to) { if (ch && admitted) send('state', { s: myState() }, to); }
 let st = 0; function stateSoon() { clearTimeout(st); st = setTimeout(() => state(), 120); }
 
@@ -73,7 +73,7 @@ async function onMsg(m) {
 function gotPos(p, m) { const x = +m.x, y = +m.y; if (isFinite(x) && isFinite(y)) { p.tx = Math.min(21, Math.max(-1, x)); p.ty = Math.min(15, Math.max(-2, y)); if (p.x == null) { p.x = p.tx; p.y = p.ty; } glide(); voice(p); } }
 function gotState(p, s) {
   const was = p.media?.name;
-  const nm = p.name; p.name = clean(s.name, 10) || '访客'; if (nm !== p.name) voice(p); p.face = AV.isU(s.face) ? s.face : s.face | 0; p.cam = !!s.cam; p.mic = !!s.mic; p.own = !!s.own; p.dev = typeof s.dev === 'string' ? s.dev.slice(0, 16) : null;
+  const nm = p.name; p.name = clean(s.name, 10) || '访客'; if (nm !== p.name) voice(p); p.face = AV.isU(s.face) ? s.face : s.face | 0; p.cam = !!s.cam; p.mic = !!s.mic; { const ob = !!p.bc; p.bc = !!s.bc; if (ob !== p.bc) { voice(p); bcUI(); } } p.own = !!s.own; p.dev = typeof s.dev === 'string' ? s.dev.slice(0, 16) : null;
   if (dev && p.dev === dev && hel.has(p.id) && !p.took) { p.took = 1; api.replaced?.(p.id); }   // 同一账号在新设备进来：这台让位
   p.using = s.using && typeof s.using.u === 'string' ? { u: s.using.u.slice(0, 40), url: api.safeUrl(s.using.url), with: typeof s.using.with === 'string' ? s.using.with.slice(0, 40) : null, m: !!s.using.m, all: Array.isArray(s.using.all) ? s.using.all.slice(0, 20).map(String) : [] } : null;
   const sf = s.sfu, nm2 = v => typeof v === 'string' && /^[\w-]{1,64}$/.test(v) ? v : null;
@@ -103,7 +103,7 @@ async function gotRoom(m) {
 
 /* ---------- 进出房间 ---------- */
 let libP = null;
-const lib = () => window.supabase ? Promise.resolve() : libP ||= new Promise((ok, no) => { const s = mk('script'); s.src = 'assets/supabase.js?v=2612311238'; s.onload = ok; s.onerror = () => { libP = null; no(); }; document.head.append(s); });
+const lib = () => window.supabase ? Promise.resolve() : libP ||= new Promise((ok, no) => { const s = mk('script'); s.src = 'assets/supabase.js?v=2612311242'; s.onload = ok; s.onerror = () => { libP = null; no(); }; document.head.append(s); });
 async function join(id) {
   if (!api.canOnline()) return api.toast('联机需要高级账号');
   const my = ++token; rid = id; rev = 0; tries = 0; status('正在连接…');
@@ -135,7 +135,7 @@ async function join(id) {
 function dropSoon(id) { const p = peers.get(id); if (p && !p.bye) p.bye = setTimeout(() => drop(id), 4000); }
 function leave() {
   token++; const c = ch; ch = null; admitted = false; [...peers.keys()].forEach(drop); SFU.stop(); party = false; document.body.classList.remove('party'); if (c) { c.untrack().catch(() => {}); sb.removeChannel(c); }
-  micOff(); rid = null; owner = null; document.body.classList.remove('guest'); api?.roleChanged(true); status();
+  bc = false; micOff(); rid = null; owner = null; document.body.classList.remove('guest'); api?.roleChanged(true); status();
 }
 async function invite() {
   if (location.protocol === 'file:') return api.toast('联机要从线上网址打开');
@@ -155,7 +155,7 @@ function status(msg) {
   const n = peers.size + 1, t = $('meChip'); if (!api) return;
   t.textContent = msg || (rid ? `${api.name()} · ${n} 人在线` : `${api.name()} · 在线`);
   t.classList.toggle('warn', !!msg); $('invN').textContent = msg || `现在 ${n} 人，最多 ${max()} 人`;
-  $('micBtn').hidden = !rid; $('inviteBtn').hidden = false; $('inviteBtn').textContent = !rid ? '邀请朋友' : owner ? '邀请链接' : '开我的房间';   // 在别人房间里：同一个位置换成开自己的房间
+  $('micBtn').hidden = !rid; $('bcBtn').hidden = !rid; bcUI(); $('inviteBtn').hidden = false; $('inviteBtn').textContent = !rid ? '邀请朋友' : owner ? '邀请链接' : '开我的房间';   // 在别人房间里：同一个位置换成开自己的房间
 }
 
 /* ---------- 成员头像 ---------- */
@@ -167,7 +167,7 @@ function addPeer(id) {
   b.onclick = () => p.media ? api.watchMedia(p) : p.using && api.joinUse(p.using.u, p.id, p.name);
   rtc(p); paint(p); api.peersChanged(); setTimeout(() => { if (peers.get(id) === p) { state(id); if (owner) pushRoom(id); } }, 900);
 }
-function drop(id) { const p = peers.get(id); if (!p) return; sfuSoon(); clearTimeout(p.bye); clearTimeout(p.retry); clearTimeout(p.dog); peers.delete(id); p.pc?.close(); try { p.gsrc?.disconnect(); p.gn?.disconnect(); } catch {} p.el.remove(); api.dock(); api.mediaEnded(id); api.partnerMoved(id, p.name, []); api.peersChanged(); status(); fixUI(); }
+function drop(id) { const p = peers.get(id); if (!p) return; sfuSoon(); clearTimeout(p.bye); clearTimeout(p.retry); clearTimeout(p.dog); peers.delete(id); bcUI(); p.pc?.close(); try { p.gsrc?.disconnect(); p.gn?.disconnect(); } catch {} p.el.remove(); api.dock(); api.mediaEnded(id); api.partnerMoved(id, p.name, []); api.peersChanged(); status(); fixUI(); }
 function paint(p) {
   if (p.fface !== p.face) { p.fface = p.face; p.f.innerHTML = ME.faceSvg(p.face); } const live = p.cam && !blocked(p.id) && (party ? p.stream.getVideoTracks().length > 0 : p.on); p.v.hidden = !live; p.f.hidden = live;
   const it = p.using && api.itemName(p.using.u);
@@ -304,10 +304,35 @@ const feedAll = () => peers.forEach(feed);
 const VK = 'kairos-vol'; let vols = {}, vac = null;
 try { vols = JSON.parse(localStorage.getItem(VK)) || {}; } catch {}
 const volOf = p => p ? (typeof vols[p.name] === 'number' ? vols[p.name] : 1) : 1;
+/* 广播：说话所有房间都听得到（关着门也行），广播的声音单独一个音量，显示在左上角 */
+const BK = n => '📢' + n, bcOf = p => typeof vols[BK(p.name)] === 'number' ? vols[BK(p.name)] : 1;
+function setBc(p, v) { vols[BK(p.name)] = Math.max(0, Math.min(2, v)); try { localStorage.setItem(VK, JSON.stringify(vols)); } catch {} voice(p); }
+let bc = false; const bcRows = new Map();
+async function toggleBc() {
+  if (!bc) { if (!mic) await micOn(); if (!mic) return; bc = true; api.toast('开始广播，所有房间都听得到你'); } else bc = false;
+  bcUI(); stateSoon();
+}
+function bcUI() {
+  const b = $('bcBtn'); if (b) { b.textContent = bc && mic ? '停止广播' : '广播'; b.setAttribute('aria-pressed', !!(bc && mic)); }
+  const box = $('bc'); if (!box) return; const on = [...peers.values()].filter(p => p.bc);
+  if (bc && mic) on.unshift({ id: 'me' });
+  [...bcRows.keys()].forEach(k => { if (!on.some(p => p.id === k)) { bcRows.get(k).el.remove(); bcRows.delete(k); } });
+  on.forEach(p => {
+    let r = bcRows.get(p.id);
+    if (!r) {
+      const el = mk('div', 'bcr'), t = mk('b'); el.append(t); r = { el, t };
+      if (p.id === 'me') { const x = mk('button', 'btn'); x.textContent = '停止'; x.onclick = toggleBc; el.append(x); }
+      else { r.vol = window.SIDE.slider(bcOf(p), 200, v => { const q = peers.get(p.id); if (q) setBc(q, v); }); el.append(r.vol.el); }
+      bcRows.set(p.id, r); box.append(r.el);
+    }
+    r.t.textContent = p.id === 'me' ? '📢 你正在广播' : `📢 ${p.name} 在广播`; r.vol?.sync(bcOf(p));
+  });
+  box.hidden = !on.length || !rid;
+}
 function setVol(p, v) { vols[p.name] = Math.max(0, Math.min(2, v)); try { localStorage.setItem(VK, JSON.stringify(vols)); } catch {} voice(p); }
 function voice(p) {
-  if (blocked(p.id) || api.apart?.(p)) { if (p.gn) p.gn.gain.value = 0; p.a.muted = true; return; }   // 天黑等、或者隔着关上的门：这个人的声音不放   // 天黑等：这个人的声音不放
-  const v = volOf(p), s = p.a.srcObject;
+  if (blocked(p.id) || (!p.bc && api.apart?.(p))) { if (p.gn) p.gn.gain.value = 0; p.a.muted = true; return; }   // 天黑等、或者隔着关上的门：这个人的声音不放   // 天黑等：这个人的声音不放
+  const v = p.bc ? bcOf(p) : volOf(p), s = p.a.srcObject;
   if (v > 1 && s) try {
     vac ||= new AudioContext(); if (vac.state === 'suspended') vac.resume().catch(() => {});
     if (p.gs !== s) { try { p.gsrc?.disconnect(); p.gn?.disconnect(); } catch {} p.gsrc = vac.createMediaStreamSource(s); p.gn = vac.createGain(); p.gsrc.connect(p.gn).connect(vac.destination); p.gs = s; }
@@ -329,8 +354,8 @@ async function micOn() {
   catch (e) { api.toast(e.name === 'NotAllowedError' ? '没有麦克风权限，可在地址栏左侧允许' : '麦克风打不开'); }
   micUI();
 }
-function micOff() { mic?.stop(); mic = null; micUI(); }
-function micUI() { const b = $('micBtn'); b.textContent = mic ? '关闭麦克风' : '打开麦克风'; b.setAttribute('aria-pressed', !!mic); feedAll(); if (party) SFU.setTrack('a', mic); stateSoon(); }
+function micOff() { mic?.stop(); mic = null; bc = false; micUI(); }
+function micUI() { bcUI(); const b = $('micBtn'); b.textContent = mic ? '关闭麦克风' : '打开麦克风'; b.setAttribute('aria-pressed', !!mic); feedAll(); if (party) SFU.setTrack('a', mic); stateSoon(); }
 
 /* ---------- 放映自己的视频（不上传，直接推给朋友） ---------- */
 let show = null;
@@ -377,7 +402,7 @@ function init(a) {
   ME.hooks.cam = () => { feedAll(); if (party) SFU.setTrack('v', ME.camTrack()); stateSoon(); };
   SFU.init({ on: () => party && !!rid && admitted, toast: m => api.toast(m), changed: stateSoon, track: sfuTrack, untrack: sfuUntrack });
   $('invParty').onchange = e => { setParty(e.target.checked); const u = new URL(location.href); if (party) u.searchParams.set('party', '1'); else u.searchParams.delete('party'); history.replaceState(null, '', u); $('invLink').value = location.href.split('#')[0]; }; ME.hooks.face = stateSoon;
-  $('micBtn').onclick = () => mic ? micOff() : micOn(); $('inviteBtn').onclick = invite; $('fixBtn').onclick = fix;
+  $('micBtn').onclick = () => mic ? micOff() : micOn(); $('bcBtn').onclick = toggleBc; $('inviteBtn').onclick = invite; $('fixBtn').onclick = fix;
   $('invCopy').onclick = async () => { try { await navigator.clipboard.writeText($('invLink').value); } catch { $('invLink').select(); document.execCommand('copy'); } $('invCopy').textContent = '已复制'; setTimeout(() => $('invCopy').textContent = '复制链接', 1800); };
   $('invClose').onclick = () => $('inv').close(); addEventListener('pagehide', () => { if (ch) leave(); });
 }

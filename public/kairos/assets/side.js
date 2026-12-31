@@ -78,5 +78,5 @@ function init(a) {
   api = a; $('sideClose').onclick = () => toggle(false); $('sideOpen').onclick = () => toggle(true); $('sideBtn').onclick = () => toggle();
   matchMedia('(max-width:820px)').addEventListener('change', apply); apply(); refresh(); setInterval(refresh, 1000);
 }
-return { init, refresh, wins, talk, toggle };
+return { init, refresh, wins, talk, toggle, slider };
 })();

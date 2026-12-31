@@ -160,6 +160,7 @@ function use(href, clip) {
   u.style.pointerEvents = 'none'; return u;
 }
 function draw() {
+  walkNow = null;
   if (mapOf(room) !== curMap) mount(mapOf(room));
   Object.keys(K.rooms).forEach(r => floorEl(r).setAttribute('fill', room.floors[r] ? `url(#p-${room.floors[r]})` : baseFill['f' + r]));
   WI.forEach(i => wallEl(i).setAttribute('fill', room.walls[i] ? `url(#p-${room.walls[i]})` : baseFill['w' + i]));
@@ -236,8 +237,10 @@ function doorEl(d) {
   g.setAttribute('class', 'door it bound'); g.dataset.door = d.id; g.id = 'dr-' + d.id; const t = document.createElementNS(NS, 'title'); t.textContent = isOpen(d.id) ? '关门' : '开门'; g.append(t);
   return g;
 }
+const TRUNK = { tree: .16, tree_small: .1 };   // 树干半宽（米）
 function walkCur() {
-  if (!walkNow) walkNow = { polys: K.walk.polys, walls: [...K.walk.walls, ...K.doors.filter(d => !isOpen(d.id)).map(d => [d.x[0], d.y, d.x[1], d.y + .2])] };
+  if (!walkNow) walkNow = { polys: K.walk.polys, walls: [...K.walk.walls, ...K.doors.filter(d => !isOpen(d.id)).map(d => [d.x[0], d.y, d.x[1], d.y + .2]),
+    ...room.items.filter(o => TRUNK[o.id]).map(o => { const t = TRUNK[o.id]; return [o.x - t, o.y - .12, o.x + t, o.y]; })] };   // 树根像墙一样挡路，只能绕过去
   return walkNow;
 }
 function roomAt(x, y) { const i = K.walk.polys.findIndex(p => { let c = false; for (let a = 0, b = p.length - 1; a < p.length; b = a++) if ((p[a][1] > y) !== (p[b][1] > y) && x < (p[b][0] - p[a][0]) * (y - p[a][1]) / (p[b][1] - p[a][1]) + p[a][0]) c = !c; return c; }); return i < 0 ? null : K.ids[i]; }

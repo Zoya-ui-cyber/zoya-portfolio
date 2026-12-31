@@ -44,7 +44,7 @@ const W = {
   '按哪种牌型出？': 'Play it as which hand?', '取消': 'Cancel', '选牌中': 'choosing', '点一个空位坐下': 'Click an empty seat', '点桌上的空位坐下': 'Click an empty seat on the table', '双下，两人各进贡一张': 'Double down: both give a tribute card',
   '单张': 'Single', '对子': 'Pair', '三张': 'Triple', '三带二': 'Full house', '顺子': 'Straight', '三连对': 'Tube', '钢板': 'Plate', '同花顺': 'Straight flush', '炸弹': 'Bomb', '天王炸': 'Joker bomb',
   // 品牌与顶部
-  '共此刻 KAIROS': 'KAIROS', '开我的房间': 'Open my room', '离开现在这个房间，打开你自己的房间？之后把邀请链接发给朋友就行。': 'Leave this room and open your own? Then send your friends the invite link.', '共此刻': 'KAIROS', '我们的共享空间': 'Our shared space', '邀请朋友': 'Invite friends', '邀请链接': 'Invite link', '编辑空间': 'Edit room',
+  '共此刻 KAIROS': 'KAIROS', '开我的房间': 'Open my room', '广播': 'Broadcast', '停止广播': 'Stop broadcast', '停止': 'Stop', '开始广播，所有房间都听得到你': 'Broadcasting: every room can hear you', '📢 你正在广播': '📢 You are broadcasting', '离开现在这个房间，打开你自己的房间？之后把邀请链接发给朋友就行。': 'Leave this room and open your own? Then send your friends the invite link.', '共此刻': 'KAIROS', '我们的共享空间': 'Our shared space', '邀请朋友': 'Invite friends', '邀请链接': 'Invite link', '编辑空间': 'Edit room',
   '铺装': 'Surfaces', '撤销': 'Undo', '恢复默认': 'Reset', '退出': 'Exit', '保存': 'Save', '家具库': 'Furniture', '全部': 'All', '我的': 'Mine', '＋ 上传家具': '＋ Upload',
   // 底部按钮
   '打开摄像头': 'Camera on', '关闭摄像头': 'Camera off', '等待授权…': 'Waiting…', '打开麦克风': 'Mic on', '关闭麦克风': 'Mic off', '重新连接': 'Reconnect', '没有声音，点这里恢复': 'No sound? Click to fix',
@@ -192,7 +192,7 @@ const P = [
   [/^(.+?)：(.+)$/, (m, a, b) => W[b] || /^一起看|^看/.test(b) ? `${who(a)}: ${tr(b)}` : m],
   [/^账号（高级 (\d+) 个）$/, (m, a) => `Accounts (${a} Pro)`], [/^家具图片（(\d+) 件）$/, (m, a) => `Furniture images (${a})`], [/^中转流量，(.+)$/, (m, a) => `Relay traffic, ${a}`],
   [/^中转到 50%、80%、95% 会发邮件；到 (\d+)% 自动停发，避免产生费用。(.*)$/, (m, a, b) => `Emails go out at 50%, 80% and 95%. At ${a}% the relay stops automatically to avoid charges.${b ? ' ' + tr(b) : ''}`],
-  [/^(\d+) 件，(.+)$/, (m, a, b) => `${a} ${a === '1' ? 'piece' : 'pieces'}, ${b}`], [/^(.+)，管理员$/, (m, a) => `${tr(a)}, admin`],
+  [/^(\d+) 件，(.+)$/, (m, a, b) => `${a} ${a === '1' ? 'piece' : 'pieces'}, ${b}`], [/^📢 (.+) 在广播$/, (m, a) => `📢 ${a} is broadcasting`], [/^(.+)，管理员$/, (m, a) => `${tr(a)}, admin`],
   [/^正常，(\d+)KB 用时 (\d+)ms$/, (m, a, b) => `OK, ${a} KB in ${b} ms`], [/^正常，建立 (\d+)ms，往返 (\d+)ms(?:（(.+)）)?$/, (m, a, b, c) => `OK, ${a} ms to connect, ${b} ms round trip${c ? ` (${c})` : ''}`],
   [/^正常 (\d+)ms$/, (m, a) => `OK ${a} ms`], [/^不通$/, () => 'blocked'], [/^连不上$/, () => 'can’t connect'], [/^打不开或太慢$/, () => 'unreachable or too slow'], [/^要不到通行证（需要先在这个浏览器登录高级账号）$/, () => 'no pass (log in with a Pro account in this browser first)'],
   [/^至少两个人坐下才能发牌（现在 (\d+) 人）$/, (m, a) => `At least two players to deal (${a} now)`], [/^\+(\d+) 待摸$/, (m, a) => `+${a} to draw`], [/^摸 (\d+) 张$/, (m, a) => `Draw ${a}`],
