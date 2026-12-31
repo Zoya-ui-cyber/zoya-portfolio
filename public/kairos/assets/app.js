@@ -182,44 +182,36 @@ function draw() {
   drawTags(); occlude();
 }
 /* 前后遮挡：只有比人高的东西（书架、冰箱、大树…）才挡人；要真站到它后面、左右也对上，才盖住。
-   做法：每个头像上盖一张小 svg，只画挡住它的那几件，并按前后给头像排层 */
+   做法：被挡住的部分在头像上挖空（CSS mask 用家具图片），并按前后给头像排层 */
 const TALL = new Set(['shelf', 'fridge', 'coatrack', 'curioshelf', 'tree', 'tree_small', 'easel', 'floorlamp']);
 const tall = o => { const d = DEF[o.id]; if (!d) return false; if (d.custom) return d.layer === 'object' && size(o).h / S >= 1.6; return TALL.has(o.id); };
-const occ = new Map(); let occRaf = 0, occN = 0;
+let occRaf = 0;
 function occlude() { if (!occRaf) occRaf = requestAnimationFrame(occNow); }
 function occNow() {
   occRaf = 0; const box = $('peers'), m = svg.getScreenCTM(); if (!m || !m.a) return;
   if ($('me').parentNode !== box) box.append($('me'));
   const b = wrap.getBoundingClientRect(), av = [...box.children].filter(e => (e.id === 'me' || e.classList.contains('peer')) && !e.hidden && e.dataset.wy);
   av.sort((p, q) => p.dataset.wy - q.dataset.wy);
-  occ.forEach((s, el) => { if (!av.includes(el)) { s.remove(); occ.delete(el); } });
   av.forEach((el, i) => {
-    el.style.zIndex = 2 * i + 1;
+    el.style.zIndex = i + 1;
     const d = el.offsetWidth, cx = parseFloat(el.style.left), cy = parseFloat(el.style.top), wy = +el.dataset.wy;
-    const ux = (cx - d / 2 + b.left - m.e) / m.a, uy = (cy - d / 2 + b.top - m.f) / m.d, uw = d / m.a;
-    const X0 = ux / S - MX, Y0 = uy / S - MY, X1 = X0 + uw / S, Y1 = Y0 + uw / S, hit = (a, c, e, f) => a < X1 && c > X0 && e < Y1 && f > Y0;
-    const ids = [];
+    const X0 = (cx - d / 2 + b.left - m.e) / m.a / S - MX, Y0 = (cy - d / 2 + b.top - m.f) / m.d / S - MY, X1 = X0 + d / m.a / S, Y1 = Y0 + d / m.a / S;
+    const L = [];
     room.items.forEach(o => {
       if (!tall(o) || key(o) - wy < .35) return;   // 只在后面一点点不算
       const { w, h } = size(o), a = o.x - w / 2 / S, c = o.x + w / 2 / S;
-      if (Math.min(c, X1) - Math.max(a, X0) < (X1 - X0) * .4) return;   // 左右只擦到边不算
-      if (hit(a, c, o.y - h / S, o.y)) ids.push('it-' + o.uid);
+      if (Math.min(c, X1) - Math.max(a, X0) < (X1 - X0) * .4 || !(a < X1 && c > X0 && o.y - h / S < Y1 && o.y > Y0)) return;   // 左右只擦到边不算
+      const k = m.a, px = ((o.x + MX) * S - w / 2) * k + m.e - b.left - (cx - d / 2), py = ((o.y + MY) * S - h) * k + m.f - b.top - (cy - d / 2);
+      L.push({ u: art(DEF[o.id]).replace(/["\\]/g, '\\$&'), p: `${px.toFixed(1)}px ${py.toFixed(1)}px`, z: `${(w * k).toFixed(1)}px ${(h * k).toFixed(1)}px` });
     });
-    let s = occ.get(el);
-    if (!ids.length) { if (s) s.hidden = true; return; }
-    if (!s) { s = document.createElementNS(NS, 'svg'); s.setAttribute('class', 'occ'); occ.set(el, s); }
-    if (s.parentNode !== box) box.append(s);
-    const sig = ids.join() + (night ? '|n' : '');
-    if (s.dataset.sig !== sig) {
-      s.dataset.sig = sig; const g = document.createElementNS(NS, 'g'), pick = () => ids.map(id => id[0] === 'l' ? use('#lowwalls', 'cl' + id.slice(2)) : use('#' + id));
-      g.append(...pick()); s.replaceChildren(g);
-      if (night) {   // 夜里把同一层夜色和灯光叠上，只落在家具形状里
-        const mk = document.createElementNS(NS, 'mask'), mid = 'occM' + (s.dataset.n ||= ++occN); mk.id = mid; mk.setAttribute('mask-type', 'alpha'); mk.style.maskType = 'alpha'; mk.append(...pick());
-        g.setAttribute('mask', `url(#${mid})`); g.append(nightLayer()); s.prepend(mk);
-      }
-    }
-    s.hidden = false; s.style.zIndex = 2 * i + 2;
-    s.setAttribute('viewBox', `${ux} ${uy} ${uw} ${uw}`); Object.assign(s.style, { left: cx - d / 2 + 'px', top: cy - d / 2 + 'px', width: d + 'px', height: d + 'px' });
+    // 挡住的部分把头像挖空，露出底下真正的家具（不复制家具，夜色和灯光自然一致）
+    const css = L.length ? { image: 'linear-gradient(#000,#000),' + L.map(l => `url("${l.u}")`).join(','), position: '0 0,' + L.map(l => l.p).join(','), size: '100% 100%,' + L.map(l => l.z).join(','), composite: ['subtract', ...L.map(() => 'add')].join(',') } : null;
+    const sig = css ? css.image + css.position + css.size : '';
+    if (el.dataset.occ === sig) return; el.dataset.occ = sig;
+    el.querySelectorAll(':scope > .pf, :scope > .pv, #meFace, #meCam').forEach(c => {
+      c.style.maskImage = css ? css.image : ''; c.style.maskPosition = css ? css.position : ''; c.style.maskSize = css ? css.size : '';
+      c.style.maskRepeat = css ? 'no-repeat' : ''; c.style.maskComposite = css ? css.composite : '';
+    });
   });
 }
 /* 房间门：点门开关；关着的门挡路，屋里屋外听不到彼此（NET.voice 里用 apart 判断） */
