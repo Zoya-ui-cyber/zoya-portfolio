@@ -263,7 +263,7 @@ let myRoom = null; setInterval(() => { const p = ME.pos(), r = roomAt(p.x, p.y);
 const GLOW = { floorlamp: [2.6, .12], desklamp: [1.4, .2], tv: [1.6, .3], lantern: [1.1, .3] };
 function nightLayer() {
   const g = document.createElementNS(NS, 'g'), r = document.createElementNS(NS, 'rect'); g.style.pointerEvents = 'none';
-  Object.entries({ x: 0, y: 0, width: FW, height: FH, fill: '#262c5a', opacity: .58 }).forEach(([k, v]) => r.setAttribute(k, v)); r.style.mixBlendMode = 'multiply'; g.append(r);
+  Object.entries({ x: -10 * FW, y: -10 * FH, width: 21 * FW, height: 21 * FH, fill: '#262c5a', opacity: .58 }).forEach(([k, v]) => r.setAttribute(k, v)); r.style.mixBlendMode = 'multiply'; g.append(r);
   room.items.forEach(o => { const q = GLOW[o.id]; if (!q || !q[0]) return; const { h } = size(o), c = document.createElementNS(NS, 'circle');
     c.setAttribute('cx', (o.x + MX) * S); c.setAttribute('cy', (o.y + MY) * S - h * (1 - q[1])); c.setAttribute('r', q[0] * S); c.setAttribute('fill', 'url(#glow)'); c.style.mixBlendMode = 'screen'; g.append(c); });
   return g;
