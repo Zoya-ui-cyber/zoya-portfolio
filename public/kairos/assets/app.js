@@ -294,14 +294,20 @@ function nightLayer() {
   const g = document.createElementNS(NS, 'g'), el = (t, a, p = g) => { const e = document.createElementNS(NS, t); Object.entries(a).forEach(([k, v]) => e.setAttribute(k, v)); p.append(e); return e; };
   g.style.pointerEvents = 'none';
   const sw = LSW[mapOf(room)] || {}, lit = Object.keys(sw).filter(isLit), big = { x: -10 * FW, y: -10 * FH, width: 21 * FW, height: 21 * FH };
+  /* 不割裂：开灯的屋里也留一点夜色，亮暗交界用模糊过渡（光会从门口、墙头淡淡漫出去）；屋里中间最亮、往墙角慢慢变暗 */
+  const bl = el('filter', { id: 'nblur', filterUnits: 'userSpaceOnUse', ...big }); el('feGaussianBlur', { stdDeviation: .45 * S }, bl);
+  const hc = el('clipPath', { id: 'hclip' }); el('rect', { x: (MX - .25) * S, y: svg.querySelector('#walls')?.getBBox().y ?? 0, width: (K.size[0] + .5) * S, height: 10 * FH }, hc);   // 光晕不漫到外墙外面（院子那边可以）
   const m = el('mask', { id: 'nmask', maskUnits: 'userSpaceOnUse', ...big }); el('rect', { ...big, fill: '#fff' }, m);
-  lit.forEach(r => { const q = litPts(r); if (q) el('polygon', { points: q, fill: '#000' }, m); });
+  lit.forEach(r => { const q = litPts(r); if (q) el('polygon', { points: q, fill: '#5a5a5a', filter: 'url(#nblur)', 'clip-path': 'url(#hclip)' }, m); });
   const d = el('rect', { ...big, fill: '#262c5a', opacity: .58, mask: 'url(#nmask)' }); d.style.mixBlendMode = 'multiply';
-  lit.forEach(r => { const q = litPts(r); if (q) { const w = el('polygon', { points: q, fill: '#FFE6BC', opacity: .5 }); w.style.mixBlendMode = 'multiply'; } });
-  room.items.forEach(o => { const q = GLOW[o.id]; if (!q || !q[0]) return; const r = roomAt(o.x, o.y); if (r && lit.includes(r)) return;   // 开着灯的屋里不用再画光圈
+  if (!$('rglow')) svg.querySelector('defs').insertAdjacentHTML('beforeend', '<radialGradient id="rglow"><stop offset="0" stop-color="#FFD798" stop-opacity=".42"/><stop offset=".55" stop-color="#FFC977" stop-opacity=".2"/><stop offset="1" stop-color="#FFC266" stop-opacity="0"/></radialGradient>');
+  lit.forEach(r => { const q = litPts(r); if (!q) return; const w = el('polygon', { points: q, fill: '#FFE3B5', opacity: .32, filter: 'url(#nblur)', 'clip-path': 'url(#hclip)' }); w.style.mixBlendMode = 'multiply';
+    const xs = q.split(' ').map(p => p.split(',').map(Number)), x0 = Math.min(...xs.map(p => p[0])), x1 = Math.max(...xs.map(p => p[0])), y0 = Math.max(Math.min(...xs.map(p => p[1])), (MY - .5) * S), y1 = Math.max(...xs.map(p => p[1]));
+    const e = el('ellipse', { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, rx: (x1 - x0) * .6, ry: (y1 - y0) * .62, fill: 'url(#rglow)', 'clip-path': 'url(#hclip)' }); e.style.mixBlendMode = 'screen'; });
+  room.items.forEach(o => { const q = GLOW[o.id]; if (!q || !q[0]) return; const r = roomAt(o.x, o.y), on = r && lit.includes(r);
     const { h } = size(o), pts = r && litPts(r); let clip = '';
     if (pts) { const id = 'gc-' + o.uid, c = el('clipPath', { id }); el('polygon', { points: pts }, c); clip = `url(#${id})`; }
-    const c = el('circle', { cx: (o.x + MX) * S, cy: (o.y + MY) * S - h * (1 - q[1]), r: q[0] * S, fill: 'url(#glow)' }); if (clip) c.setAttribute('clip-path', clip); c.style.mixBlendMode = 'screen'; });
+    const c = el('circle', { cx: (o.x + MX) * S, cy: (o.y + MY) * S - h * (1 - q[1]), r: q[0] * S, fill: 'url(#glow)', opacity: on ? .45 : 1 }); if (clip) c.setAttribute('clip-path', clip); c.style.mixBlendMode = 'screen'; });
   return g;
 }
 function paintNight() {
