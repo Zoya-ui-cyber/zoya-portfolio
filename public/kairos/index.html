@@ -7,12 +7,135 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="共此刻">
 <title>共此刻 KAIROS</title>
-<!-- 样式偶尔会因为网络卡住加载失败：没加载好之前不露出乱掉的页面，失败或超时就自动重新请求（最多 3 次） -->
-<style>html:not(.css-ok) body>*{visibility:hidden}html:not(.css-ok) body::before{content:'正在加载…';position:fixed;left:0;right:0;top:45vh;text-align:center;font:16px sans-serif;color:#6B431F}</style>
-<script>window.cssRetry=function(){var d=document.documentElement;if(d.classList.contains('css-ok'))return;var n=(window.cssN=(window.cssN||0)+1);if(n>3){d.classList.add('css-ok');return;}var o=document.getElementById('mainCss'),l=document.createElement('link');l.rel='stylesheet';l.href=o.href+(o.href.indexOf('?')<0?'?':'&')+'r='+Date.now();l.onload=window.cssOk;l.onerror=function(){setTimeout(window.cssRetry,800)};document.head.appendChild(l);setTimeout(window.cssRetry,7000);};window.cssOk=function(){var d=document.documentElement;if(d.classList.contains('css-ok'))return;d.classList.add('css-ok');dispatchEvent(new Event('resize'));};setTimeout(window.cssRetry,7000);</script>
-<link id="mainCss" rel="stylesheet" href="assets/style.css?v=2701011354" onload="cssOk()" onerror="setTimeout(cssRetry,300)">
+<!-- 加载页：样式、脚本都改成动态加载，网络卡住时也能先显示加载页（可以玩小游戏）；样式失败自动重试 -->
+<style>
+html{background:#FFF1D6}html:not(.app-ok) body>*:not(#boot){visibility:hidden}
+#boot{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:#FFF1D6;font-family:"Microsoft YaHei","PingFang SC",sans-serif;color:#3A2415;animation:btIn .3s .5s both;transition:opacity .3s}
+@keyframes btIn{from{opacity:0}to{opacity:1}}
+#boot .btc{display:flex;flex-direction:column;align-items:center;gap:10px;padding:16px 16px 14px;background:#FFFDF6;border:2px solid #3A2415;border-radius:5px 8px 6px 7px;box-shadow:inset 0 0 0 5px #FFFDF6,inset 0 0 0 6.5px #3A241540;max-width:calc(100vw - 24px)}
+#boot .bth{margin:0;font-size:17px;font-weight:700}#boot .bth small{font-weight:400;font-size:13px;color:#6B431F;margin-left:8px}
+#boot canvas{display:block;width:360px;height:480px;max-width:calc(100vw - 56px);max-height:calc(100vh - 170px);aspect-ratio:3/4;object-fit:contain;border:2px solid #3A2415;border-radius:3px;touch-action:none;cursor:pointer;background:#FFF1D6}
+#boot .btt{margin:0;font-size:13px;color:#6B431F;text-align:center;max-width:340px;line-height:1.5}
+#boot button{font:inherit;font-size:16px;font-weight:700;padding:7px 26px;border:2px solid #3A2415;border-radius:6px;background:#E8662A;color:#FFFDF6;cursor:pointer;box-shadow:0 3px 0 #3A2415}
+#boot button[hidden]{display:none}
+@media(prefers-reduced-motion:reduce){#boot{animation:none;transition:none}}
+</style>
+<script>
+(function(){
+  var d = document.documentElement, cssDone = false, domDone = false, started = false, tries = 0;
+  /* 样式：动态插入（不挡页面显示），失败或 7 秒没好就带 &r= 重新请求，最多 3 次，之后不等了 */
+  function css(){
+    tries++; var l = document.createElement('link'), done = false; l.rel = 'stylesheet'; var base = "assets/style.css?v=2701011405"; l.href = base + (tries > 1 ? (base.indexOf('?') < 0 ? '?' : '&') + 'r=' + Date.now() : '');
+    l.onload = function(){ done = true; cssOk(); };
+    l.onerror = function(){ if (!done) { done = true; again(); } };
+    setTimeout(function(){ if (!done) { done = true; again(); } }, 7000);
+    document.head.appendChild(l);
+  }
+  function again(){ if (cssDone) return; if (tries >= 3) cssOk(); else setTimeout(css, 300); }
+  function cssOk(){ if (cssDone) return; cssDone = true; d.classList.add('css-ok'); go(); }
+  /* 脚本：页面读完、样式好了再按顺序加载（async=false 并行下载、按顺序执行） */
+  var APP = ["assets/i18n.js?v=2701011405", "assets/data.js?v=2701011405", "assets/avatar.js?v=2701011405", "assets/me.js?v=2701011405", "assets/net-config.js?v=2701011405", "assets/acct.js?v=2701011405", "assets/sfu.js?v=2701011405", "assets/net.js?v=2701011405", "assets/sync.js?v=2701011405", "assets/cams.js?v=2701011405", "assets/side.js?v=2701011405", "assets/cards.js?v=2701011405", "assets/table-bot.js?v=2701011405", "assets/uno.js?v=2701011405", "assets/rummy.js?v=2701011405", "assets/ddz.js?v=2701011405", "assets/mdz.js?v=2701011405", "assets/pg.js?v=2701011405", "assets/spy.js?v=2701011405", "assets/wolf.js?v=2701011405", "assets/wolfbot.js?v=2701011405", "assets/ludo.js?v=2701011405", "assets/table.js?v=2701011405", "assets/fireworks.js?v=2701011405", "assets/app.js?v=2701011405"];
+  function go(){
+    if (!cssDone || !domDone || started) return; started = true; var left = APP.length;
+    APP.forEach(function(u){ var s = document.createElement('script'); s.src = u; s.async = false;
+      s.onload = s.onerror = function(e){ if (e.type === 'error') window.bootErr = (window.bootErr || 0) + 1; if (--left === 0) { d.classList.add('app-ok'); dispatchEvent(new Event('resize')); window.bootReady && window.bootReady(); } };
+      document.head.appendChild(s); });
+  }
+  document.addEventListener('DOMContentLoaded', function(){ domDone = true; go(); });
+  css();
+})();
+</script>
 </head>
 <body data-view="home">
+<div id="boot" role="dialog" aria-label="正在加载">
+  <div class="btc">
+    <p class="bth" id="btH">共此刻正在加载…<small id="btS"></small></p>
+    <canvas id="btCv" width="360" height="480" aria-label="等待时的小游戏：步步高升"></canvas>
+    <p class="btt" id="btT">等的时候玩一下：小人会一直往上跳，移动鼠标（手机上左右滑）让它落在木板上</p>
+    <button id="btGo" hidden>进入共此刻</button>
+  </div>
+</div>
+<script>
+/* 加载页小游戏「步步高升」：小人自动往上弹，鼠标/手指/方向键左右控制，落到木板上继续往上，掉下去就结束 */
+(function(){
+  var boot = document.getElementById('boot'), cv = document.getElementById('btCv'), W = 360, H = 480, dpr = Math.min(2, window.devicePixelRatio || 1), c = cv.getContext('2d');
+  cv.width = W * dpr; cv.height = H * dpr; c.scale(dpr, dpr);
+  var INK = '#3A2415', WOOD = '#C98F45', WAL = '#6B431F', G = .36, JUMP = -10.2, SPRING = -15;
+  var st = 'ready', P, plats, hi, tx = W / 2, key = 0, acc = 0, last = 0, played = false, ready = false, raf = 0, best = 0, t = 0;
+  try { best = +localStorage.getItem('kairos-boot-best') || 0; } catch (e) {}
+  function R(a, b){ return a + Math.random() * (b - a); }
+  function jit(){ var a = []; for (var i = 0; i < 8; i++) a.push(R(-1.3, 1.3)); return a; }
+  function lvl(){ return Math.floor(hi / 40); }
+  function gap(){ return R(40, Math.min(118, 54 + lvl() * .9)); }
+  function plat(y){ var L = lvl(), w = Math.max(46, 84 - L * .5), r = Math.random(), tp = 'n';
+    if (L > 20 && r < Math.min(.35, .08 + L * .003)) tp = 'm'; else if (L > 6 && r > .91) tp = 's';
+    return { x: R(6, W - w - 6), y: y, w: w, t: tp, v: tp === 'm' ? R(.7, 1.5) * (Math.random() < .5 ? -1 : 1) : 0, j: jit() }; }
+  function reset(){ hi = 0; P = { x: W / 2, y: H - 70, vy: JUMP, sq: 0, f: 1 }; plats = [{ x: W / 2 - 42, y: H - 34, w: 84, t: 'n', v: 0, j: jit() }];
+    var y = H - 34; while (y > -60) { y -= gap(); plats.push(plat(y)); } }
+  function step(){
+    t++;
+    if (st !== 'play') { P.y = H - 70 + Math.sin(t / 14) * 10; P.sq *= .85; return; }
+    if (key) tx = Math.max(14, Math.min(W - 14, tx + key * 6));
+    var dx = tx - P.x; P.x += Math.max(-7.5, Math.min(7.5, dx * .2)); if (Math.abs(dx) > 1) P.f = dx > 0 ? 1 : -1;
+    P.x = Math.max(14, Math.min(W - 14, P.x));
+    var py = P.y; P.vy += G; P.y += P.vy;
+    for (var i = 0; i < plats.length; i++) { var p = plats[i]; if (p.t === 'm') { p.x += p.v; if (p.x < 4 || p.x + p.w > W - 4) p.v *= -1; }
+      if (P.vy > 0 && py + 14 <= p.y + 1 && P.y + 14 >= p.y && P.x > p.x - 9 && P.x < p.x + p.w + 9) { P.y = p.y - 14; P.vy = p.t === 's' ? SPRING : JUMP; P.sq = 1; } }
+    P.sq *= .82;
+    var top = H * .42; if (P.y < top) { var dd = top - P.y; P.y = top; hi += dd; for (var k = 0; k < plats.length; k++) plats[k].y += dd; }
+    plats = plats.filter(function(p){ return p.y < H + 30; });
+    var hy = Math.min.apply(null, plats.map(function(p){ return p.y; })); while (hy > -60) { hy -= gap(); plats.push(plat(hy)); }
+    if (P.y > H + 40) { st = 'over'; var m = lvl(); if (m > best) { best = m; try { localStorage.setItem('kairos-boot-best', String(m)); } catch (e) {} } showGo(); }
+  }
+  function plank(p){
+    var j = p.j, x = p.x, y = p.y, w = p.w, h = 12;
+    c.beginPath(); c.moveTo(x + j[0], y + j[1]); c.lineTo(x + w + j[2], y + j[3]); c.lineTo(x + w + j[4], y + h + j[5]); c.lineTo(x + j[6], y + h + j[7]); c.closePath();
+    c.fillStyle = p.t === 'm' ? '#7FA83A' : p.t === 's' ? '#F5BE34' : WOOD; c.fill(); c.lineWidth = 2.2; c.lineJoin = 'round'; c.strokeStyle = INK; c.stroke();
+    c.lineWidth = 1.3; c.strokeStyle = p.t === 'n' ? WAL : INK; c.beginPath(); c.moveTo(x + w * .18, y + 5 + j[1] * .5); c.lineTo(x + w * .42, y + 5.5); c.moveTo(x + w * .58, y + 7.5); c.lineTo(x + w * .8, y + 7 + j[3] * .5); c.stroke();
+    if (p.t === 's') { c.beginPath(); c.moveTo(x + w / 2 - 7, y); c.lineTo(x + w / 2 - 3, y - 7); c.lineTo(x + w / 2 + 1, y); c.lineTo(x + w / 2 + 5, y - 7); c.lineWidth = 2; c.stroke(); }
+  }
+  function kid(){
+    c.save(); c.translate(P.x, P.y); c.scale(1 + P.sq * .25, 1 - P.sq * .25);
+    c.beginPath(); c.arc(0, 0, 14, 0, 7); c.fillStyle = '#F5BE34'; c.fill(); c.lineWidth = 2.2; c.strokeStyle = INK; c.stroke();
+    c.beginPath(); c.arc(0, 2, 9, 0, 7); c.fillStyle = '#F2C6A0'; c.fill();
+    c.beginPath(); c.arc(0, 1.5, 9.6, Math.PI * 1.05, Math.PI * 1.95); c.quadraticCurveTo(2 * P.f, -3, -9, -1); c.fillStyle = INK; c.fill();
+    c.fillStyle = INK; c.beginPath(); c.arc(-3.2 + P.f, 3.5, 1.3, 0, 7); c.arc(3.2 + P.f, 3.5, 1.3, 0, 7); c.fill();
+    c.restore();
+  }
+  function text(s, y, size, col){ c.font = (size > 16 ? 'bold ' : '') + size + 'px "Microsoft YaHei","PingFang SC",sans-serif'; c.textAlign = 'center'; c.fillStyle = col || INK; c.fillText(s, W / 2, y); }
+  function draw(){
+    c.fillStyle = '#FFF1D6'; c.fillRect(0, 0, W, H);
+    var off = (hi * .35) % 48; c.strokeStyle = 'rgba(201,143,69,.22)'; c.lineWidth = 1.5;
+    for (var y = -48 + off; y < H; y += 48) { c.beginPath(); c.moveTo(0, y); for (var x = 0; x <= W; x += 24) c.lineTo(x, y + ((x / 24) % 2 ? 1.5 : -1.5)); c.stroke(); }
+    plats.forEach(plank); kid();
+    c.textAlign = 'left'; c.font = 'bold 18px "Microsoft YaHei","PingFang SC",sans-serif'; c.fillStyle = INK; c.fillText(lvl() + ' 米', 12, 28);
+    if (best) { c.font = '12px "Microsoft YaHei",sans-serif'; c.fillStyle = WAL; c.fillText('最高 ' + best + ' 米', 12, 46); }
+    if (st !== 'play') { c.fillStyle = 'rgba(255,253,246,.86)'; c.fillRect(40, H / 2 - 74, W - 80, 118); c.strokeStyle = INK; c.lineWidth = 2; c.strokeRect(40, H / 2 - 74, W - 80, 118);
+      if (st === 'ready') { text('步步高升', H / 2 - 36, 24); text('点一下开始', H / 2 - 4, 15, WAL); text('让小人落在木板上，别掉下去', H / 2 + 22, 13, WAL); }
+      else { text('掉下去了', H / 2 - 36, 24); text('这次爬了 ' + lvl() + ' 米', H / 2 - 4, 15, WAL); text('点一下再来', H / 2 + 22, 13, WAL); } }
+  }
+  function loop(now){ raf = requestAnimationFrame(loop); if (!last) last = now; acc = Math.min(acc + now - last, 200); last = now; while (acc >= 1000 / 60) { step(); acc -= 1000 / 60; } draw(); }
+  function toX(e){ var r = cv.getBoundingClientRect(); tx = Math.max(14, Math.min(W - 14, (e.clientX - r.left) / r.width * W)); }
+  function start(){ if (st === 'play') return; reset(); st = 'play'; played = true; tx = W / 2; showGo(); }
+  boot.addEventListener('pointermove', function(e){ if (st === 'play') toX(e); });
+  cv.addEventListener('pointerdown', function(e){ e.preventDefault(); if (st !== 'play') start(); toX(e); });
+  addEventListener('keydown', function(e){ if (!boot.isConnected) return; if (e.key === 'ArrowLeft') key = -1; else if (e.key === 'ArrowRight') key = 1; else if (e.key === ' ' || e.key === 'Enter') { if (st !== 'play') { start(); e.preventDefault(); } } });
+  addEventListener('keyup', function(e){ if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') key = 0; });
+  var S = document.getElementById('btS'), Hh = document.getElementById('btH'), T = document.getElementById('btT'), Go = document.getElementById('btGo');
+  function showGo(){ if (!ready) return; Go.hidden = false; }
+  function hide(){ boot.style.opacity = '0'; boot.style.pointerEvents = 'none'; setTimeout(function(){ cancelAnimationFrame(raf); boot.remove(); }, 320); }
+  Go.onclick = function(){ if (window.bootErr) location.reload(); else hide(); };
+  /* 网页加载好了：没在玩就直接进去；正在玩就只显示按钮，不打断 */
+  window.bootReady = function(){
+    ready = true;
+    if (window.bootErr) { Hh.firstChild.textContent = '有些文件没加载下来'; S.textContent = ''; T.textContent = '网络有点卡，点下面重新加载试试'; Go.textContent = '重新加载'; Go.hidden = false; return; }
+    if (!played) return hide();
+    Hh.firstChild.textContent = '加载好了'; S.textContent = ''; Go.hidden = false;
+  };
+  setTimeout(function(){ if (!ready) S.textContent = '网络有点慢，再等等'; }, 6000);
+  reset(); raf = requestAnimationFrame(loop);
+})();
+</script>
 
 <header id="bar">
   <button class="brand" id="toHome"><b>共此刻</b><span>KAIROS</span></button>
@@ -139,30 +262,5 @@
 <div id="toast" role="status"></div>
 <dialog id="ask"><p id="askT"></p><div class="row"><button class="btn" id="askNo">取消</button><button class="btn" id="askMid"></button><button class="btn primary" id="askYes"></button></div></dialog>
 
-<script src="assets/i18n.js?v=2701011354"></script>
-<script src="assets/data.js?v=2701011354"></script>
-<script src="assets/avatar.js?v=2701011354"></script>
-<script src="assets/me.js?v=2701011354"></script>
-<script src="assets/net-config.js?v=2701011354"></script>
-<script src="assets/acct.js?v=2701011354"></script>
-<script src="assets/sfu.js?v=2701011354"></script>
-<script src="assets/net.js?v=2701011354"></script>
-<script src="assets/sync.js?v=2701011354"></script>
-<script src="assets/cams.js?v=2701011354"></script>
-<script src="assets/side.js?v=2701011354"></script>
-<script src="assets/cards.js?v=2701011354"></script>
-<script src="assets/table-bot.js?v=2701011354"></script>
-<script src="assets/uno.js?v=2701011354"></script>
-<script src="assets/rummy.js?v=2701011354"></script>
-<script src="assets/ddz.js?v=2701011354"></script>
-<script src="assets/mdz.js?v=2701011354"></script>
-<script src="assets/pg.js?v=2701011354"></script>
-<script src="assets/spy.js?v=2701011354"></script>
-<script src="assets/wolf.js?v=2701011354"></script>
-<script src="assets/wolfbot.js?v=2701011354"></script>
-<script src="assets/ludo.js?v=2701011354"></script>
-<script src="assets/table.js?v=2701011354"></script>
-<script src="assets/fireworks.js?v=2701011354"></script>
-<script src="assets/app.js?v=2701011354"></script>
 </body>
 </html>
