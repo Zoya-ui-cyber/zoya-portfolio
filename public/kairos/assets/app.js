@@ -5,7 +5,10 @@ const S = 100, MX = .8, MY = 2.3, KEY = 'kairos-room-v1', NICK = 'kairos-nick';
 const FLOORS = { plank: '浅木板', plankV: '竖木板', deck: '深木板', terrazzo: '水磨石', checker: '绿格', tile: '橙砖', dots: '十字花', stripe: '绿条纹', cream: '奶油', tatami: '榻榻米', mosaic: '马赛克', grass: '草地' };
 const DEF = Object.fromEntries(K.items.map(i => [i.id, i]));
 /* 2026-12-31 两套户型：flat 大平层、small 原来的房子。K 上的 svg/rooms/walls/walk/layout… 跟着当前户型换 */
-const MAPS = K.maps, L0 = MAPS.small.layout, LF = MAPS.flat.layout;
+const MAPS = K.maps, LF = MAPS.flat.layout;
+/* 2027-01 原来的房子改成小洋房：房子整体平移 HX，外面加了院子。L0 = 原来 59 件的旧坐标，旧的升级步骤都按旧坐标做，最后 r=9 再整体平移 */
+const HX = MAPS.small.offset || [0, 0], SMALL_N = 59, L0 = MAPS.small.layout.slice(0, SMALL_N).map(o => ({ ...o, x: +(o.x - HX[0]).toFixed(3), y: +(o.y - HX[1]).toFixed(3) }));
+const toHouse = list => (list || []).forEach(o => { o.x = +(o.x + HX[0]).toFixed(3); o.y = +(o.y + HX[1]).toFixed(3); });
 const mapOf = r => MAPS[r?.map] ? r.map : 'small';
 Object.assign(K, MAPS.flat);
 const art = d => d.src || 'assets/furniture/' + d.file;
@@ -18,7 +21,7 @@ const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 let doors = {}, lights = {}, walkNow = null;
 let seq = Date.now(), night = load('kairos-night') === '1';   // 白天/夜晚：每人自己记，有人切换时同步给房间里的人
 const uid = () => 'u' + (seq++).toString(36);
-const fresh = (map = 'flat') => ({ map, items: copy(MAPS[map].layout), floors: {}, walls: {}, v: 2, r: 8 });
+const fresh = (map = 'flat') => ({ map, items: copy(MAPS[map].layout), floors: {}, walls: {}, v: 2, r: 9 });
 function initial() {
   try { const s = JSON.parse(load(KEY)); if (s && Array.isArray(s.items)) { s.items = s.items.filter(o => DEF[o.id]); Object.values(s.other || {}).forEach(m => m.items = (m.items || []).filter(o => DEF[o.id])); s.floors ||= {}; s.walls ||= {}; return s; } } catch {}
   const base = fresh();
@@ -64,6 +67,7 @@ function cardsDefault(r) {
   if ((r.r | 0) < 6) { r.r = 6; cardsSet(r); }
   if ((r.r | 0) < 7) { r.r = 7; r.map ||= 'small'; }   // 旧存档留在原来的房子，房主可以在编辑里换户型
   if ((r.r | 0) < 8) { r.r = 8; cardsRead(r.map === 'flat' ? r : null); cardsRead(r.other?.flat); }
+  if ((r.r | 0) < 9) { r.r = 9; if (mapOf(r) === 'small') { toHouse(r.items); houseExtras(r); } if (r.other?.small) { toHouse(r.other.small.items); houseExtras(r.other.small); } }   // 搬进小洋房：家具跟着房子平移，院子里补上树和花
   return r;
 }
 function cardsTea(r) {
@@ -96,8 +100,12 @@ function cardsRead(r, add) {
   const fresh = LF.filter(o => (o.id === 'cardtable' || o.id.startsWith('pouf_') || o.id === 'rug_card') && o.x < 4 && o.y > 6), used = new Set(r.items.map(o => o.uid));
   fresh.forEach(o => { if (r.items.some(q => at(q, o.id, o.x, o.y))) return; const n = copy(o); if (used.has(n.uid)) n.uid = uid(); r.items.push(n); });
 }
+/* 小洋房院子里的树、花（默认布置第 60 件起），老存档补上 */
+function houseExtras(r) { const used = new Set(r.items.map(o => o.uid)); MAPS.small.layout.slice(SMALL_N).forEach(o => { const n = copy(o); if (used.has(n.uid)) n.uid = uid(); r.items.push(n); }); }
 /* 第一次从原来的房子换到大平层：家具按区域整体平移到新房间；还在旧默认位置的直接放到新默认位置 */
 function bigFlat(r) {
+  r.items.forEach(o => { o.x = +(o.x - HX[0]).toFixed(3); o.y = +(o.y - HX[1]).toFixed(3); });   // 先换回原来房子的坐标
+  r.items = r.items.filter(o => o.x > -.6 && o.x < 15 && o.y > -2.5 && o.y < 9.3);   // 院子里的树、花不带去大平层
   const near = (o, q) => Math.abs(o.x - q.x) < .05 && Math.abs(o.y - q.y) < .05, used = new Set();
   r.items.forEach(o => {
     const k = L0.findIndex((q, i) => !used.has(i) && q.id === o.id && near(o, q));
@@ -259,7 +267,16 @@ function toggleDoor(id) {
   const o = !isOpen(id), t = Date.now(); setDoor(id, o, t); NET.sync({ k: 'door', id, o, t }); NET.stateSoon();
   toast(o ? '门开了' : '门关上了，屋里屋外听不到彼此');
 }
-let myRoom = null; setInterval(() => { const p = ME.pos(), r = roomAt(p.x, p.y); if (r !== myRoom) { myRoom = r; NET.revoice?.(); } }, 400);
+let myRoom = null; setInterval(() => { const p = ME.pos(), r = roomAt(p.x, p.y); if (r !== myRoom) { myRoom = r; NET.revoice?.(); } edges(p); }, 400);
+/* 小洋房的边界：邻居空地、马路先不开放；点过去或走到边上提示。楼梯：二楼装修中 */
+const inBox = (b, x, y, m = 0) => x >= b[0] - m && x <= b[2] + m && y >= b[1] - m && y <= b[3] + m;
+let edgeAt = 0, hotIn = null;
+function limitMsg(x, y, m = 0) { return view === 'room' ? (K.limits || []).find(q => inBox(q.box, x, y, m))?.msg : null; }
+function edges(p) {
+  if (view !== 'room') return;
+  const h = (K.hot || []).find(q => inBox(q.box, p.x, p.y)); if ((h?.id || null) !== hotIn) { hotIn = h?.id || null; if (h) toast(h.msg); }
+  const m = limitMsg(p.x, p.y, .45); if (m && Date.now() - edgeAt > 9000) { edgeAt = Date.now(); toast(m); }
+}
 /* 夜晚：房间按墙上开关分别亮灯。开灯的房间整屋暖亮（接近白天，偏暖），关灯的房间和院子压暗；
    落地灯、台灯、电视、灯笼在暗处亮一圈暖光，光只留在自己房间里，不穿墙 */
 const GLOW = { floorlamp: [2.6, .12], desklamp: [1.4, .2], tv: [1.6, .3], lantern: [1.3, .3] };
@@ -739,7 +756,7 @@ svg.addEventListener('pointermove', e => {
 });
 const up = e => {
   const a = act; act = null; if (!a) return;
-  if (a.t === 'pan' && !a.moved && e.type === 'pointerup') { if (a.door || a.light) { if (view === 'room') a.door ? toggleDoor(a.door) : toggleLight(a.light); } else if (view === 'edit') select(null); else if (a.u) tap(a.u); else { const p = pt(e); ME.walkTo(p.x / S - MX, p.y / S - MY); } }
+  if (a.t === 'pan' && !a.moved && e.type === 'pointerup') { if (a.door || a.light) { if (view === 'room') a.door ? toggleDoor(a.door) : toggleLight(a.light); } else if (view === 'edit') select(null); else if (a.u) tap(a.u); else { const p = pt(e), tx = p.x / S - MX, ty = p.y / S - MY, lm = limitMsg(tx, ty); if (lm) { edgeAt = Date.now(); toast(lm); } ME.walkTo(tx, ty); } }
   if ((a.t === 'move' || a.t === 'size') && a.moved) { hist.push(a.before); state(); }
 };
 svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', up);
@@ -938,7 +955,7 @@ function safeRoom(d) {
     const pw = Math.round(num(f.px_w, 1, 1024)), ph = Math.round(num(f.px_h, 1, 1024)); addDef({ id: f.id, path: f.path, layer: f.layer, name: String(f.name ?? '').slice(0, 16) || '家具', px_w: pw, px_h: ph, w: ACCT.clampW(f.w, pw, ph) }, true);
   });
   const clean = list => { const ids = new Set(); return (Array.isArray(list) ? list : []).slice(0, 200).filter(o => o && DEF[o.id] && /^[\w]{1,24}$/.test(o.uid) && !ids.has(o.uid) && ids.add(o.uid)).map(o => {
-    const n = { uid: o.uid, id: o.id, x: num(o.x, -1, 21), y: num(o.y, -2, 15), f: o.f === -1 ? -1 : 1 };
+    const n = { uid: o.uid, id: o.id, x: num(o.x, -1, 31), y: num(o.y, -2, 19), f: o.f === -1 ? -1 : 1 };
     if (DEF[o.id].custom && o.w != null) n.w = ACCT.clampW(o.w, ...DEF[o.id].px);
     if (typeof o.name === 'string' && o.name) n.name = o.name.slice(0, 16);
     if (typeof o.url === 'string') { const u = normUrl(o.url.slice(0, 2000)); if (u.url) { n.url = u.url; n.open = o.open === 'tab' ? 'tab' : 'embed'; } }
@@ -947,7 +964,7 @@ function safeRoom(d) {
   }); };
   const map = MAPS[d?.map] ? d.map : 'small', fl = (o, m) => pick(o, k => k in MAPS[m].rooms), wl = (o, m) => pick(o, k => /^\d$/.test(k) && +k < MAPS[m].walls.length), other = {};
   Object.keys(MAPS).forEach(m => { const q = d?.other?.[m]; if (m !== map && q && typeof q === 'object') other[m] = { items: clean(q.items), floors: fl(q.floors, m), walls: wl(q.walls, m) }; });
-  const r = { items: clean(d?.items), floors: fl(d?.floors, map), walls: wl(d?.walls, map), v: 2, r: Math.min(8, Math.max(2, d?.r | 0)) };
+  const r = { items: clean(d?.items), floors: fl(d?.floors, map), walls: wl(d?.walls, map), v: 2, r: Math.min(9, Math.max(2, d?.r | 0)) };
   if (d?.map) r.map = map; if (Object.keys(other).length) r.other = other;
   return cardsDefault(r);
 }
