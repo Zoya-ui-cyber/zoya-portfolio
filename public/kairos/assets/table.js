@@ -45,21 +45,24 @@ function sayShow(id, k) {
   render(); setTimeout(() => { const v = says.get(id); if (v && v.until <= Date.now()) { says.delete(id); render(); } }, 3300);
 }
 /* 扔番茄：点番茄按钮，再点一个人；大家都看到番茄飞过去砸在头像上。机器人被砸了有时会扔回来 */
-const TOM = '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 9.5c9-1.2 15.8 5 15.4 13.2C35 31 28.3 36 19.6 35.6 11 35.3 4.7 29.5 5.1 21.3 5.5 13.8 11.5 10.2 20 9.5z" fill="#E0452B" stroke="#3A2415" stroke-width="2.3" stroke-linejoin="round"/><path d="M11.5 17.5c1.8-2.7 4.6-4.3 7.6-4.6" fill="none" stroke="#FFFDF6" stroke-width="2.2" stroke-linecap="round" opacity=".75"/><path d="M20.3 11.6l-5.8-3 4.9.1L20 3.8l1.7 4.6 5-.9-4.6 3.9 3.9 2.5-5.4-.6z" fill="#7FA83A" stroke="#3A2415" stroke-width="1.6" stroke-linejoin="round"/></svg>';
-const SPLAT = '<svg viewBox="0 0 80 80" aria-hidden="true"><path d="M41 11c5 .3 5.6 8.6 9.8 7.6s7.5-7.4 11-3.6-2.6 9.4.4 12.3 11.3.4 11.2 5.8-9 5.3-8.2 9.5 7.6 8.6 3.4 12-8.1-3.2-11-.3-1.6 11.4-7 11.4-5.2-8.3-9.4-7.4-6.6 8.5-11 5.6.8-9.3-2.1-12.2-11.5 1.6-11.6-3.8 8-6.2 7.1-10.3-8.5-6.6-5.5-10.9 9 .4 11-3-4.6-10 .2-12.2 8 5.2 11 2.2 3.2-8.6 8.7-8.5z" fill="#E0452B" stroke="#3A2415" stroke-width="2.4" stroke-linejoin="round"/><g fill="#F5BE34" stroke="#3A2415" stroke-width="1.1"><ellipse cx="33" cy="37" rx="2.7" ry="1.8" transform="rotate(-20 33 37)"/><ellipse cx="47" cy="45" rx="2.7" ry="1.8" transform="rotate(25 47 45)"/><ellipse cx="39" cy="51" rx="2.5" ry="1.7"/><ellipse cx="48" cy="33" rx="2.5" ry="1.7" transform="rotate(40 48 33)"/></g><path d="M29 29c3-3.2 7-4.3 10.4-3.4" fill="none" stroke="#FFFDF6" stroke-width="2.3" stroke-linecap="round" opacity=".6"/></svg>';
-let aim = false, lastTom = 0;
-function tomBtn() { const b = B('', () => { aim = !aim; sayOpen = setOpen = feltOpen = false; render(); if (aim) api.toast('点一个人，把番茄扔过去'); }, 'ktom' + (aim ? ' on' : '')); b.innerHTML = TOM; b.title = '扔番茄'; b.setAttribute('aria-label', '扔番茄'); b.setAttribute('aria-pressed', aim); return b; }
-function throwTom(to) { aim = false; if (Date.now() - lastTom < 1200) { render(); return api.toast('手酸了，歇一下'); } lastTom = Date.now(); NG({ t: 'tom', to }); tomFly(myId(), to); render(); }
-function tomFly(from, to) {
-  if (iAmRef() && isBot(to) && !isBot(from) && Math.random() < .5) setTimeout(() => { if (!iAmRef() || !V?.seats.some(x => x && x.id === to)) return; NG({ t: 'tom', to: from, b: to }); tomFly(to, from); if (Math.random() < .5) botSay(to, [0, 1, 4].map(BS)); }, 900 + pick(900));   // 机器人有一半机会扔回来
+const TH = window.THROW;   // 番茄、鸡蛋、花的画在 award.js
+let aim = false, lastTom = 0, item = 'tom', tomPick = false;
+function tomBtn() {
+  const b = B('', () => { if (aim) aim = false; else tomPick = !tomPick; sayOpen = setOpen = feltOpen = false; render(); }, 'ktom' + (aim || tomPick ? ' on' : '')); b.innerHTML = TH[item].svg; b.title = '扔东西、献花'; b.setAttribute('aria-label', '扔东西、献花'); b.setAttribute('aria-expanded', tomPick); if (!tomPick) return b;
+  const w = mk('span', 'ktomw'), p = mk('div', 'kpick'); Object.entries(TH).forEach(([k, x]) => { const q = B('', () => { item = k; tomPick = false; aim = true; render(); api.toast(k === 'flo' ? '点一个人，把花送过去' : '点一个人，扔过去'); }, 'kpi'); q.innerHTML = x.svg; q.append(mk('span', '', x.name)); p.append(q); }); w.append(b, p); return w;
+}
+function throwTom(to) { aim = false; if (Date.now() - lastTom < 1200) { render(); return api.toast('手酸了，歇一下'); } lastTom = Date.now(); NG({ t: 'tom', to, k: item }); tomFly(myId(), to, item); render(); }
+function tomFly(from, to, k) {
+  if (!TH[k]) k = 'tom';
+  if (k !== 'flo' && iAmRef() && isBot(to) && !isBot(from) && Math.random() < .5) setTimeout(() => { if (!iAmRef() || !V?.seats.some(x => x && x.id === to)) return; NG({ t: 'tom', to: from, b: to }); tomFly(to, from); if (Math.random() < .5) botSay(to, [0, 1, 4].map(BS)); }, 900 + pick(900));   // 机器人有一半机会扔回来
   if (!shown || !el || !ui.fx) return; const dst = seatEls.get(to)?.querySelector('.av'); if (!dst || !el.contains(dst)) return;
   const src = seatEls.get(from)?.querySelector('.av'), b = rel(dst), a = src && el.contains(src) ? rel(src) : { x: el.offsetWidth / 2 - 20, y: el.offsetHeight - 60, w: 40, h: 40 };
   const x0 = a.x + a.w / 2 - 18, y0 = a.y + a.h / 2 - 18, x1 = b.x + b.w / 2 - 18, y1 = b.y + b.h / 2 - 18, up = Math.min(140, Math.hypot(x1 - x0, y1 - y0) * .35);
-  const splat = () => { sfx('splat'); const p = mk('div', 'ksplat'); p.innerHTML = SPLAT; p.style.left = b.x + b.w / 2 - 40 + 'px'; p.style.top = b.y + b.h / 2 - 40 + 'px'; ui.fx.append(p); setTimeout(() => p.classList.add('go'), 2400); setTimeout(() => p.remove(), 3000); };
+  const splat = () => { sfx(k === 'flo' ? 'pick' : 'splat'); const p = mk('div', 'ksplat ' + k); p.innerHTML = TH[k].splat; p.style.left = b.x + b.w / 2 - 40 + 'px'; p.style.top = b.y + b.h / 2 - 40 + 'px'; ui.fx.append(p); setTimeout(() => p.classList.add('go'), 2400); setTimeout(() => p.remove(), 3000); };
   if (calm()) return splat();
-  const t = mk('div', 'ktomf'); t.innerHTML = TOM; t.style.left = x0 + 'px'; t.style.top = y0 + 'px'; ui.fx.append(t); sfx('whoosh');
+  const t = mk('div', 'ktomf'); t.innerHTML = TH[k].svg; t.style.left = x0 + 'px'; t.style.top = y0 + 'px'; ui.fx.append(t); sfx('whoosh');
   const mx = (x1 - x0) / 2, my = (y1 - y0) / 2 - up;
-  t.animate([{ transform: 'translate(0,0) rotate(0) scale(.8)' }, { transform: `translate(${mx}px,${my}px) rotate(300deg) scale(1.15)`, offset: .5 }, { transform: `translate(${x1 - x0}px,${y1 - y0}px) rotate(620deg) scale(1)` }], { duration: 620, easing: 'cubic-bezier(.3,.1,.7,1)' }).onfinish = () => { t.remove(); splat(); };
+  t.animate([{ transform: 'translate(0,0) rotate(0) scale(.8)' }, { transform: `translate(${mx}px,${my}px) rotate(${k === 'flo' ? 10 : 300}deg) scale(1.15)`, offset: .5 }, { transform: `translate(${x1 - x0}px,${y1 - y0}px) rotate(${k === 'flo' ? 0 : 620}deg) scale(1)` }], { duration: 620, easing: 'cubic-bezier(.3,.1,.7,1)' }).onfinish = () => { t.remove(); splat(); };
 }
 function say(k) { if (Date.now() - lastSay < 1500) return api.toast('说慢一点'); lastSay = Date.now(); sayOpen = false; NG({ t: 'say', k }); sayShow(myId(), k); }
 function drawSay() {
@@ -247,6 +250,7 @@ function act(d, from) {
     case 'give': { const to = String(d.to || ''), a = NET.peers.get(from)?.dev;   // 同一账号换设备：座位连手牌交给新设备
       if (seat < 0 || !a || NET.peers.get(to)?.dev !== a || seatOf(to) >= 0) return; remap(from, to); break; }
     case 'stand': if (seat < 0 || live) return; S.seats[seat] = null; break;
+    case 'award': { if (live) return no('这一局打完再颁奖'); const l = kingList(); if (!l.length) return no('还没有积分，先玩一局'); NG({ t: 'aw', a: 'start', list: l }); AWARD.start(l, awCx(true)); return; }
     case 'kingclear': if (!me || live) return; S.king = { pts: {}, seen: Date.now() }; S.note = '今晚游戏之王的积分清零了'; break;
     case 'bot': {   // 裁判在空位加机器人；离线的人的座位也能换成机器人（连同手牌）
       if (!me) return; const ss = d.s === 'all' ? S.seats.map((x, i) => x ? -1 : i).filter(i => i >= 0) : [d.s | 0];
@@ -342,7 +346,8 @@ function okView(v) {
 function got(d, from) {
   if (!d || typeof d.t !== 'string' || !api) return;
   if (d.t === 'say') { if (!Number.isInteger(d.k) || from === myId()) return; if (d.b) { if (from === refId && isBot(d.b)) sayShow(d.b, d.k); } else if (d.k < SAYS.length || (d.k >= S2 && d.k < ALLSAY.length)) sayShow(from, d.k); return; }
-  if (d.t === 'tom') { if (from === myId() || typeof d.to !== 'string') return; if (d.b) { if (from === refId && isBot(d.b)) tomFly(d.b, d.to); } else tomFly(from, d.to); return; }
+  if (d.t === 'tom') { if (from === myId() || typeof d.to !== 'string') return; if (d.b) { if (from === refId && isBot(d.b)) tomFly(d.b, d.to); } else tomFly(from, d.to, d.k); return; }
+  if (d.t === 'aw') { if (from === myId()) return; if (d.a === 'x') AWARD.got(d, from); else if (from === refId && d.a === 'end') AWARD.close(); else if (from === refId && d.a === 'start') { const l = AWARD.clean(d.list); if (l.length) AWARD.start(l, awCx(false)); } return; }
   if (d.t === 'view') {
     if (!okView(d.v) || from === myId()) return;
     if (iAmRef()) { if (beatsV(viewFor(myId()), d.v, myId(), from) > 0) { NG({ t: 'view', v: viewFor(from) }, from); return; } S = null; api.toast(`牌桌改由${d.v.refName || '朋友'}当裁判`); }
@@ -454,7 +459,14 @@ function build() {
   new ResizeObserver(() => layoutHand()).observe(ui.hand);
   handInput(); feltInput();
   addEventListener('keydown', e => { if (shown !== 'full' || document.querySelector('dialog[open]') || /INPUT|SELECT/.test(e.target.tagName)) return; if (e.key === 'Escape' && rulesOpen) { rulesOpen = false; drawRules(); render(); } else if (e.key === 'Escape' && (setOpen || feltOpen || sayOpen)) { setOpen = feltOpen = sayOpen = false; render(); } });
-  el.addEventListener('pointerdown', e => { if ((setOpen || feltOpen || sayOpen) && !e.target.closest('.kset,.kgear,.kfbtn,.ksbtn')) { setOpen = feltOpen = sayOpen = false; render(); } if (aim && !e.target.closest('.seat.aimable,.ktom')) { aim = false; render(); } });
+  el.addEventListener('pointerdown', e => { if ((setOpen || feltOpen || sayOpen) && !e.target.closest('.kset,.kgear,.kfbtn,.ksbtn')) { setOpen = feltOpen = sayOpen = false; render(); } if ((aim || tomPick) && !e.target.closest('.seat.aimable,.ktom,.kpick')) { aim = tomPick = false; render(); } });
+}
+/* 颁奖：积分榜上的名字对回座位和在场的人；在场没得分的人也排在后面 */
+const awCx = host => ({ host, me: myId, cam: id => api.cam?.(id === myId() ? 'me' : id) || null, send: d => NG({ t: 'aw', ...d }), sfx, toast: api.toast });
+function kingList() {
+  const who = [...S.seats.filter(Boolean).map(x => ({ id: x.id, n: x.name, f: x.face })), ...[...present()].filter(id => !isBot(id) && seatOf(id) < 0).map(id => ({ id, n: nameOf(id), f: faceOf(id) }))], used = new Set();
+  const l = Object.entries(S.king?.pts || {}).sort((a, b) => b[1] - a[1]).map(([n, p]) => { const w = who.find(x => x.n === n && !used.has(x.id)); if (w) used.add(w.id); return { id: w?.id || null, n, f: w?.f ?? 0, p }; });
+  return l.length ? [...l, ...who.filter(x => !used.has(x.id) && !isBot(x.id)).map(x => ({ ...x, p: 0 }))].slice(0, 16) : [];
 }
 const chip = (t, cls) => mk('span', 'kchip' + (cls ? ' ' + cls : ''), t);
 const CROWN = '<svg viewBox="0 0 24 16" aria-hidden="true"><path d="M2.5 13.5 1.6 3.8l5.6 4.4L12 1.6l4.8 6.6 5.6-4.4-.9 9.7z" fill="#F5BE34" stroke="#3A2415" stroke-width="1.6" stroke-linejoin="round"/></svg>';
@@ -463,6 +475,7 @@ function kingChip() {
   const c = mk('span', 'kchip kking'); c.title = '今晚游戏之王：每局第 1 名 3 分、第 2 名 2 分、第 3 名 1 分，分队的游戏赢的一方每人 3 分';
   const h = mk('span', 'kkh'); h.innerHTML = CROWN; h.append('今晚游戏之王'); c.append(h);
   V.king.forEach(([k, p], i) => { const e = mk('span', 'kke'); e.append(mk('b', 'kkn', String(i + 1)), mk('span', 'kknm', V.you >= 0 && k === V.seats[V.you]?.name ? '我' : k), mk('i', '', String(p))); c.append(e); });
+  if (!LIVE.includes(V.phase)) c.append(B('颁奖', () => ask({ t: 'award' }), 'kaw'));
   return c;
 }
 function render() {
@@ -501,7 +514,7 @@ function render() {
     Hd.push(wrap); } }
   { const q = B('快捷语', () => { sayOpen = !sayOpen; aim = setOpen = feltOpen = false; render(); }, 'ksbtn'); q.setAttribute('aria-expanded', sayOpen); q.setAttribute('aria-label', '快捷语'); q.title = '快捷语'; q.innerHTML = '<svg class="ksi" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v10H10l-4.5 3.8V15.5H4z" fill="#FFFDF6" stroke="#3A2415" stroke-width="1.8" stroke-linejoin="round"/></svg><span>快捷语</span>'; const others = V.seats.some((x, i) => x && i !== V.you), qs = others ? [q, tomBtn()] : [q];
     ui.qs.replaceChildren(...qs);   /* 快捷语和番茄放右下角、手牌上方（各玩法一样） */
-    el.classList.add('kgd'); ui.sp.classList.add('low'); if (!others) aim = false; }
+    el.classList.add('kgd'); ui.sp.classList.add('low'); if (!others) aim = tomPick = false; }
   { const f = B('桌布', () => { feltOpen = !feltOpen; sayOpen = false; setOpen = false; render(); }, 'kfbtn'); f.setAttribute('aria-expanded', feltOpen); f.setAttribute('aria-label', '桌布'); f.innerHTML = '<svg class="khi" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2.5" fill="#7FA83A" stroke="#3A2415" stroke-width="1.8"/><rect x="6.5" y="8" width="11" height="8" rx="1" fill="none" stroke="#FFFDF6" stroke-width="1.3" stroke-dasharray="2 1.6"/></svg><span>桌布</span>'; Hd.push(f); }
   if (ref) { const g = B('设置', () => { setOpen = !setOpen; feltOpen = sayOpen = false; render(); }, 'kgear'); g.setAttribute('aria-expanded', setOpen); Hd.push(g); }
   ui.head.replaceChildren(...Hd);
@@ -510,6 +523,7 @@ function render() {
   if (plGid !== V.gid) { plGid = V.gid; plSeen = null; }
   const plNow = [], view0 = me >= 0 ? me : 0, items = []; let plSound = ''; seatEls.clear(); const narrowFelt = ui.felt.clientWidth > 0 && ui.felt.clientWidth < 560, shortFelt = ui.felt.clientHeight > 0 && ui.felt.clientHeight < 300;
   const headB = ui.head.offsetTop + ui.head.offsetHeight - ui.felt.offsetTop;   // 按钮行在桌布上的下沿
+  const midHit = (() => { const F = ui.felt.getBoundingClientRect(), m = F.left + F.width / 2, h = 48 * zoomOf(); return [...ui.head.children].some(e => { const r = e.getBoundingClientRect(); return r.width && r.right > m - h && r.left < m + h; }); })();   // 顶栏小榜伸到正中间：上方座位往下让
   const LY = el.classList.contains('klf') ? GM().layout({ w: ui.felt.clientWidth, h: ui.felt.clientHeight, top: headB }) : null; curLY = LY; if (LY) ui.felt.style.setProperty('--lav', LY.av + 'px');
   const rOth = Rm ? V.seats.map((x, s) => s).filter(s => s !== me).sort((a, b) => ((a - view0 + n) % n) - ((b - view0 + n) % n)) : [];   // 以色列麻将：别人都坐在上沿一排，下面整块桌面放牌
   ui.felt.classList.toggle('night', P && V.g?.ph === 'night'); ui.felt.classList.toggle('crowd', n - (me >= 0 ? 1 : 0) >= 8); ui.felt.classList.toggle('tiny', narrowFelt && ui.felt.clientHeight > 0 && ui.felt.clientHeight < 440 && !el.classList.contains('klf')); ui.felt.classList.toggle('crowd2', n - (me >= 0 ? 1 : 0) >= 10);   // 人多（派对模式）时头像缩小，排得下 ui.felt.classList.toggle('short', shortFelt && !narrowFelt); ui.felt.classList.toggle('rmf', Rm); el.classList.toggle('krm', Rm); ui.felt.classList.toggle('bigc', ui.felt.clientWidth >= 600 && ui.felt.clientHeight >= 360 && matchMedia('(pointer:coarse)').matches);   // iPad 这类大触屏：桌上出的牌放大   // 横屏手机桌面很矮
@@ -524,7 +538,7 @@ function render() {
       st.style.left = 50 + cx * (narrowFelt ? 36 : 42) + '%';
       if (cy >= -.5) { if (cx > .35) st.classList.add('at-r'); else if (cx < -.35) st.classList.add('at-l'); }   // 气泡朝桌子中间冒
       if (cy < -.5) { st.classList.add('at-t'); if (cx > .12) st.classList.add('at-tr');   // 上方的人：不正中的或桌布窄/高时，排到按钮行下面
-        st.style.top = narrowFelt || ui.felt.clientHeight > ui.felt.clientWidth || Math.abs(cx) > .12 ? Math.max(14, headB + 22) + 'px' : '14px'; } else if (cy > .5) { st.classList.add('at-b'); st.style.top = 'calc(100% - 14px)'; } else st.style.top = cy < 0 ? `max(${50 + cy * 34}%, ${headB + 40}px)` : 50 + cy * 34 + '%';   // 偏上的左右座位不顶到按钮行
+        st.style.top = narrowFelt || ui.felt.clientHeight > ui.felt.clientWidth || Math.abs(cx) > .12 || midHit ? Math.max(14, headB + 22) + 'px' : '14px'; } else if (cy > .5) { st.classList.add('at-b'); st.style.top = 'calc(100% - 14px)'; } else st.style.top = cy < 0 ? `max(${50 + cy * 34}%, ${headB + 40}px)` : 50 + cy * 34 + '%';   // 偏上的左右座位不顶到按钮行
       if (Rm) { st.classList.remove('at-tr', 'at-l', 'at-r', 'at-b'); st.classList.add('at-t'); const k = rOth.indexOf(s), m = rOth.length; st.style.left = (m === 1 ? 50 : 50 + (1 - 2 * k / (m - 1)) * 36) + '%'; st.style.top = Math.max(10, headB + 10) + 'px'; }
       { const q = P && GM().seatPos?.(V, s); if (q) { const [qx, qy] = q; st.classList.remove('at-t', 'at-tr', 'at-l', 'at-r', 'at-b', 'arc'); if (LY) { const p = LY.seat(q); st.classList.add(p.cls, qx < 0 ? 'at-l' : 'at-r'); st.style.left = p.x + 'px'; st.style.top = p.y + 'px'; items.push(st); return; } st.classList.add(qy < 0 ? 'at-t' : 'at-b', qx < 0 ? 'at-l' : 'at-r'); st.style.left = 50 + qx * (narrowFelt ? 37 : 42) + '%'; st.style.top = qy < 0 ? Math.max(14, headB + 14) + 'px' : 'calc(100% - 10px)'; items.push(st); return; } }   // 飞行棋：坐到自己机场那个角
       if (arc && r) { const q = uPos(r); st.classList.remove('at-t', 'at-tr', 'at-l', 'at-r', 'at-b'); st.classList.add('arc'); if (q.u > .5) st.classList.add('at-r'); else if (q.u < -.5) st.classList.add('at-l'); st.style.left = q.x + '%'; st.style.top = q.y + 'px'; }

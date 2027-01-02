@@ -25,7 +25,7 @@ html{background:#FFF1D6}html:not(.app-ok) body>*:not(#boot){visibility:hidden}
   var d = document.documentElement, cssDone = false, domDone = false, started = false, tries = 0;
   /* 样式：动态插入（不挡页面显示），失败或 7 秒没好就带 &r= 重新请求，最多 3 次，之后不等了 */
   function css(){
-    tries++; var l = document.createElement('link'), done = false; l.rel = 'stylesheet'; var base = "assets/style.css?v=2701020148"; l.href = base + (tries > 1 ? (base.indexOf('?') < 0 ? '?' : '&') + 'r=' + Date.now() : '');
+    tries++; var l = document.createElement('link'), done = false; l.rel = 'stylesheet'; var base = "assets/style.css?v=2701020205"; l.href = base + (tries > 1 ? (base.indexOf('?') < 0 ? '?' : '&') + 'r=' + Date.now() : '');
     l.onload = function(){ done = true; cssOk(); };
     l.onerror = function(){ if (!done) { done = true; again(); } };
     setTimeout(function(){ if (!done) { done = true; again(); } }, 7000);
@@ -34,7 +34,7 @@ html{background:#FFF1D6}html:not(.app-ok) body>*:not(#boot){visibility:hidden}
   function again(){ if (cssDone) return; if (tries >= 3) cssOk(); else setTimeout(css, 300); }
   function cssOk(){ if (cssDone) return; cssDone = true; d.classList.add('css-ok'); go(); }
   /* 脚本：页面读完、样式好了再按顺序加载（async=false 并行下载、按顺序执行） */
-  var APP = ["assets/i18n.js?v=2701020148", "assets/data.js?v=2701020148", "assets/avatar.js?v=2701020148", "assets/me.js?v=2701020148", "assets/net-config.js?v=2701020148", "assets/acct.js?v=2701020148", "assets/sfu.js?v=2701020148", "assets/net.js?v=2701020148", "assets/sync.js?v=2701020148", "assets/cams.js?v=2701020148", "assets/side.js?v=2701020148", "assets/cards.js?v=2701020148", "assets/table-bot.js?v=2701020148", "assets/uno.js?v=2701020148", "assets/rummy.js?v=2701020148", "assets/ddz.js?v=2701020148", "assets/mdz.js?v=2701020148", "assets/pg.js?v=2701020148", "assets/spy.js?v=2701020148", "assets/wolf.js?v=2701020148", "assets/wolfbot.js?v=2701020148", "assets/ludo.js?v=2701020148", "assets/table.js?v=2701020148", "assets/fireworks.js?v=2701020148", "assets/life.js?v=2701020148", "assets/mail.js?v=2701020148", "assets/piano.js?v=2701020148", "assets/app.js?v=2701020148"];
+  var APP = ["assets/i18n.js?v=2701020205", "assets/data.js?v=2701020205", "assets/avatar.js?v=2701020205", "assets/me.js?v=2701020205", "assets/net-config.js?v=2701020205", "assets/acct.js?v=2701020205", "assets/sfu.js?v=2701020205", "assets/net.js?v=2701020205", "assets/sync.js?v=2701020205", "assets/cams.js?v=2701020205", "assets/side.js?v=2701020205", "assets/cards.js?v=2701020205", "assets/table-bot.js?v=2701020205", "assets/award.js?v=2701020205", "assets/uno.js?v=2701020205", "assets/rummy.js?v=2701020205", "assets/ddz.js?v=2701020205", "assets/mdz.js?v=2701020205", "assets/pg.js?v=2701020205", "assets/spy.js?v=2701020205", "assets/wolf.js?v=2701020205", "assets/wolfbot.js?v=2701020205", "assets/ludo.js?v=2701020205", "assets/table.js?v=2701020205", "assets/fireworks.js?v=2701020205", "assets/life.js?v=2701020205", "assets/mail.js?v=2701020205", "assets/piano.js?v=2701020205", "assets/app.js?v=2701020205"];
   function go(){
     if (!cssDone || !domDone || started) return; started = true; var left = APP.length;
     APP.forEach(function(u){ var s = document.createElement('script'); s.src = u; s.async = false;
