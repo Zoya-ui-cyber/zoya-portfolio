@@ -55,7 +55,7 @@ function fast(type, data) {   // 能走直连就不占用服务器
   peers.forEach(p => { if (p.dc?.readyState === 'open') p.dc.send(s); else rest = true; });
   if (rest && Date.now() - (fast.t || 0) > 450) { fast.t = Date.now(); send(type, data); }
 }
-const myState = () => ({ party: owner ? party : undefined, sfu: party ? SFU.info() : null, name: api.name(), face: ME.faceIdx(), cam: !!ME.camTrack(), mic: !!mic, bc: bc && !!mic, using: api.using(), media: show ? { name: show.name, kind: show.kind, u: show.u } : null, own: !!owner, dev, doors: api.doors?.(), ...ME.pos() });
+const myState = () => ({ party: owner ? party : undefined, sfu: party ? SFU.info() : null, name: api.name(), face: ME.faceIdx(), cam: !!ME.camTrack(), mic: !!mic, bc: bc && !!mic, using: api.using(), media: show ? { name: show.name, kind: show.kind, u: show.u } : null, own: !!owner, dev, doors: api.doors?.(), fl: api.fl?.() | 0, ...ME.pos() });
 function state(to) { if (ch && admitted) send('state', { s: myState() }, to); }
 let st = 0; function stateSoon() { clearTimeout(st); st = setTimeout(() => state(), 120); }
 
@@ -70,7 +70,7 @@ async function onMsg(m) {
   else if (m.type === 'pos') gotPos(p, m);
   else if (m.type === 'rtc') p.q = (p.q || Promise.resolve()).then(() => gotRtc(p, m)).catch(e => console.warn('rtc', e));
 }
-function gotPos(p, m) { const x = +m.x, y = +m.y; if (isFinite(x) && isFinite(y)) { p.tx = Math.min(21, Math.max(-1, x)); p.ty = Math.min(15, Math.max(-2, y)); if (p.x == null) { p.x = p.tx; p.y = p.ty; } glide(); voice(p); } }
+function gotPos(p, m) { const x = +m.x, y = +m.y; if (isFinite(x) && isFinite(y)) { const f = m.fl === 1 ? 1 : 0, sw = (p.fl | 0) !== f; p.fl = f; p.tx = Math.min(31, Math.max(-1, x)); p.ty = Math.min(17, Math.max(-2, y)); if (p.x == null || sw) { p.x = p.tx; p.y = p.ty; } glide(); voice(p); } }
 function gotState(p, s) {
   const was = p.media?.name;
   const nm = p.name; p.name = clean(s.name, 10) || '访客'; if (nm !== p.name) voice(p); p.face = AV.isU(s.face) ? s.face : s.face | 0; p.cam = !!s.cam; p.mic = !!s.mic; { const ob = !!p.bc; p.bc = !!s.bc; if (ob !== p.bc) { voice(p); bcUI(); } } p.own = !!s.own; p.dev = typeof s.dev === 'string' ? s.dev.slice(0, 16) : null;
@@ -103,7 +103,7 @@ async function gotRoom(m) {
 
 /* ---------- 进出房间 ---------- */
 let libP = null;
-const lib = () => window.supabase ? Promise.resolve() : libP ||= new Promise((ok, no) => { const s = mk('script'); s.src = 'assets/supabase.js?v=2701020112'; s.onload = ok; s.onerror = () => { libP = null; no(); }; document.head.append(s); });
+const lib = () => window.supabase ? Promise.resolve() : libP ||= new Promise((ok, no) => { const s = mk('script'); s.src = 'assets/supabase.js?v=2701020132'; s.onload = ok; s.onerror = () => { libP = null; no(); }; document.head.append(s); });
 async function join(id) {
   if (!api.canOnline()) return api.toast('联机需要高级账号');
   const my = ++token; rid = id; rev = 0; tries = 0; status('正在连接…');
@@ -177,7 +177,7 @@ function paint(p) {
   p.b.textContent = t; p.b.hidden = !t || api.alreadyWith(p.id, p); p.offer = p.b.hidden ? '' : `${p.name}：${t}`; api.dock();
   place(); window.CAMS?.refresh(); window.SIDE?.refresh();
 }
-function place() { peers.forEach(p => { if (p.x == null) { p.el.hidden = true; return; } p.el.hidden = false; const q = api.screen(p.x, p.y), d = Math.max(54, Math.min(190, q.m * .85)); p.el.style.left = q.x + 'px'; p.el.style.top = q.y + 'px'; p.el.dataset.wy = p.y; p.el.style.setProperty('--d', d + 'px'); }); api?.occlude?.(); }
+function place() { peers.forEach(p => { if (p.x == null || (p.fl | 0) !== (api.fl?.() | 0)) { p.el.hidden = true; return; } p.el.hidden = false; const q = api.screen(p.x, p.y), d = Math.max(54, Math.min(190, q.m * .85)); p.el.style.left = q.x + 'px'; p.el.style.top = q.y + 'px'; p.el.dataset.wy = p.y; p.el.style.setProperty('--d', d + 'px'); }); api?.occlude?.(); }
 let gl = 0, gt = 0;
 function glide() {
   if (gl) return; gt = performance.now();
@@ -397,8 +397,8 @@ function sfuUntrack(id, kind) {
 }
 
 function init(a) {
-  api = a; ME.hooks.move = p => { if (admitted && peers.size && performance.now() - (init.t || 0) > 90) { init.t = performance.now(); fast('pos', { x: +p.x.toFixed(2), y: +p.y.toFixed(2) }); } };
-  ME.hooks.stop = p => { if (admitted && peers.size) { fast('pos', p); send('pos', p); } };
+  api = a; ME.hooks.move = p => { if (admitted && peers.size && performance.now() - (init.t || 0) > 90) { init.t = performance.now(); fast('pos', { x: +p.x.toFixed(2), y: +p.y.toFixed(2), fl: api.fl?.() | 0 }); } };
+  ME.hooks.stop = p => { if (admitted && peers.size) { p = { ...p, fl: api.fl?.() | 0 }; fast('pos', p); send('pos', p); } };
   ME.hooks.cam = () => { feedAll(); if (party) SFU.setTrack('v', ME.camTrack()); stateSoon(); };
   SFU.init({ on: () => party && !!rid && admitted, toast: m => api.toast(m), changed: stateSoon, track: sfuTrack, untrack: sfuUntrack });
   $('invParty').onchange = e => { setParty(e.target.checked); const u = new URL(location.href); if (party) u.searchParams.set('party', '1'); else u.searchParams.delete('party'); history.replaceState(null, '', u); $('invLink').value = location.href.split('#')[0]; }; ME.hooks.face = stateSoon;

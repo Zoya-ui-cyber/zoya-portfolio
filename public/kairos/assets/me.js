@@ -67,7 +67,7 @@ const inPoly = (p, x, y) => { let c = false; for (let i = 0, j = p.length - 1; i
 function free(x, y) {
   const W = api.walk;
   for (const [dx, dy] of [[0, 0], [R, 0], [-R, 0], [0, R], [0, -R]]) if (!W.polys.some(p => inPoly(p, x + dx, y + dy))) return false;
-  return !W.walls.some(([a, b, c, d]) => x > a - R && x < c + R && y > b - LO - R && y < d + R);
+  return !W.walls.some(([a, b, c, d, lowOnly]) => x > a - R && x < c + R && y > b - (lowOnly ? 0 : LO) - R && y < d + R);
 }
 function route(x, y) {
   const at = (cx, cy) => free(cx * G, cy * G), sx = Math.round(pos.x / G), sy = Math.round(pos.y / G);
@@ -126,6 +126,7 @@ function setAvatar(a) {
 return { setAvatar, setFace: i => { if (!LIST[i]) return; fb = i; if (get() === 'u') return; idx = i; put(i); paint(); },   // 选的是自己上传的头像时，插画头像只记作备用
   init, place, hooks, faceSvg: i => AV.isU(i) ? AV.svg(i) : face(LIST[i] ? i : 0), faceIdx: () => idx, pos: () => ({ x: pos.x, y: pos.y }), camTrack: () => stream?.getVideoTracks()[0] || null,
   scatter: () => { for (let i = 0; i < 20; i++) { const [x0, y0, x1, y1] = api.spawn?.() || [3.8, 7.4, 7.8, 9.4], x = x0 + Math.random() * (x1 - x0), y = y0 + Math.random() * (y1 - y0); if (free(x, y)) { pos.x = x; pos.y = y; break; } } place(); }, setName: n => $('meName').textContent = n,
+  jump: (x, y) => { path = []; pos.x = x; pos.y = y; api.follow(x, y); place(); hooks.stop?.({ x: +x.toFixed(2), y: +y.toFixed(2) }); },
   walkTo: (x, y) => { path = route(x, y); if (path.length) run(); },
   view: v => { keys.clear(); path = []; $('facePop').hidden = true; if (v === 'home') camOff(); },
 };
