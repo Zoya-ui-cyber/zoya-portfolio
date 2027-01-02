@@ -219,6 +219,7 @@ const title = o => o.name || DEF[o.id].name;
 const key = o => o.y + (DEF[o.id].layer === 'tabletop' ? 1 : 0) - (DEF[o.id].layer === 'wall' ? 50 : 0) - (DEF[o.id].layer === 'floor' ? 90 : 0);
 
 const isMail = o => (o?.id === 'mailbox' || o?.id === 'postbox') && !o.url;
+const isPiano = o => o?.id === 'keyboard' && !o.url;
 const isDev = o => !!DEF[o?.id]?.screen;
 function use(href, clip) {
   const u = document.createElementNS(NS, 'use'); u.setAttribute('href', href);
@@ -248,7 +249,7 @@ function draw() {
     e.setAttribute('href', o.id === 'veggie' && view !== 'edit' ? LIFE.plotArt(o) : art(DEF[o.id])); e.setAttribute('width', w); e.setAttribute('height', h);
     e.setAttribute('transform', `translate(${(o.x + MX) * S} ${(o.y + MY) * S}) scale(${o.f || 1} 1) translate(${-w / 2} ${-h})`);
     if (far) { e.style.pointerEvents = 'none'; return e; }
-    e.setAttribute('class', 'it' + (o.url || o.open === 'cards' || o.id === 'fireworks' || o.id === 'veggie' || isMail(o) || isDev(o) ? ' bound' : '') + (o.uid === sel ? ' sel' : ''));
+    e.setAttribute('class', 'it' + (o.url || o.open === 'cards' || o.id === 'fireworks' || o.id === 'veggie' || isMail(o) || isPiano(o) || isDev(o) ? ' bound' : '') + (o.uid === sel ? ' sel' : ''));
     e.dataset.u = o.uid; e.id = 'it-' + o.uid; return e;
   }));
   if (night) layer.append(nightLayer());
@@ -441,7 +442,7 @@ function rectOf(o, part) {
 /* ---------- 标签 ---------- */
 const DOING = { screen: '共享屏幕', video: '放视频', photo: '放照片' };
 function drawTags() {
-  $('tags').replaceChildren(...RM().items.filter(o => o.url || o.open === 'cards' || o.id === 'fireworks' || isMail(o) || shareOn(o.uid)).map(o => {
+  $('tags').replaceChildren(...RM().items.filter(o => o.url || o.open === 'cards' || o.id === 'fireworks' || isMail(o) || isPiano(o) || shareOn(o.uid)).map(o => {
     const sh = shareOn(o.uid), card = o.open === 'cards' && (window.TABLE?.live(o.uid) || 0), b = mk('button', 'tag' + (sh || card ? ' live' : ''), sh ? `${sh.who}正在${DOING[sh.kind]}` : card ? `${title(o)} · ${card} 人在打牌` : title(o)); b.dataset.u = o.uid;
     b.setAttribute('aria-label', '打开' + title(o));
     if (view === 'edit') b.tabIndex = -1;
@@ -600,6 +601,7 @@ function tap(u) {   // 点家具：电子产品弹菜单，其它直接打开
   if (o.id === 'fireworks') return fire(o);
   if (o.id === 'veggie' && !o.url) return LIFE.tap(o);
   if (isMail(o)) return MAIL.open(o.id);
+  if (isPiano(o)) return PIANO.open();
   isDev(o) ? menu(o) : openItem(u);
 }
 /* 院子烟花：自己放，同时发给房间里的人（同一个种子，大家看到一样的） */
@@ -1006,7 +1008,7 @@ vfix(); addEventListener('scroll', vfix, { passive: true }); addEventListener('r
 const IN = 'kairos-in', inMark = on => { try { on ? sessionStorage.setItem(IN, '1') : sessionStorage.removeItem(IN); } catch {} };
 function go(v) {
   if (v === 'home') { if (FL) { FL = 0; draw(); ME.scatter(); } inMark(false); } else if (!ACCT.guest()) inMark(true);
-  view = v; document.body.dataset.view = v; sel = null; hoverU(null);
+  PIANO.close(); view = v; document.body.dataset.view = v; sel = null; hoverU(null);
   $('menu').hidden = true;
   if (v === 'home') { V.z = 1; [...wins.values()].forEach(closeWin); TABLE.reset(); if (NET.inRoom()) NET.leave(); $('homeNote').textContent = NET.urlRoom() ? '你打开的是共享房间的链接，进入后会看到正在房间里的人。' : '演示版：房间改动只保存在这台电脑的浏览器里。'; homeNote(); }
   document.body.classList.remove('picked', 'roomset'); if (v === 'edit') { hist = []; lib(); panel(); state(); }
@@ -1068,7 +1070,7 @@ NET.init({
   ask: (t, y) => ask(t, y), screen: (x, y) => screenAt(x, y), occlude: () => occlude(), itemName: u => { const o = byId(u); return o?.url ? title(o) : ''; },
   alreadyWith: (id, p) => [...wins.values()].some(n => n.with === id && (p.media ? n.media && n.mode === 'full' : n.u === p.using?.u)),
   mediaLive, doors: () => ({ ...doors, ...Object.fromEntries(Object.entries(lights).map(([r, v]) => ['L:' + r, v])) }), gotDoors: d => { if (d && typeof d === 'object') Object.entries(d).slice(0, 40).forEach(([id, v]) => Array.isArray(v) && (id.startsWith('L:') ? setLight(id.slice(2), !!v[0], +v[1] || 0) : setDoor(id, !!v[0], +v[1] || 0))); },   apart,   // 灯的开关跟门一起放在状态里
-  sync: m => m.k === 'door' ? setDoor(String(m.id), !!m.o, +m.t || 0, NET.peers.get(m.from)?.name || '朋友') : m.k === 'light' ? setLight(String(m.id), !!m.o, +m.t || 0, NET.peers.get(m.from)?.name || '朋友') : m.k === 'fw' ? gotFire(m) : m.k === 'farm' ? LIFE.got(m, NET.peers.get(m.from)?.name || '朋友') : m.k === 'night' ? setNight(m.on, NET.peers.get(m.from)?.name || '朋友') : SYNC.onMsg(m), game: (d, from) => TABLE.got(d, from), safeUrl: u => { if (typeof u !== 'string' || u.length > 2000) return ''; const r = normUrl(u); return r.err || isLocal(r.url) ? '' : r.url; },
+  sync: m => m.k === 'door' ? setDoor(String(m.id), !!m.o, +m.t || 0, NET.peers.get(m.from)?.name || '朋友') : m.k === 'light' ? setLight(String(m.id), !!m.o, +m.t || 0, NET.peers.get(m.from)?.name || '朋友') : m.k === 'fw' ? gotFire(m) : m.k === 'farm' ? LIFE.got(m, NET.peers.get(m.from)?.name || '朋友') : m.k === 'night' ? setNight(m.on, NET.peers.get(m.from)?.name || '朋友') : SYNC.onMsg(m), game: (d, from) => d?.pn ? PIANO.got(d, from) : TABLE.got(d, from), safeUrl: u => { if (typeof u !== 'string' || u.length > 2000) return ''; const r = normUrl(u); return r.err || isLocal(r.url) ? '' : r.url; },
   roomData: () => ({ map: mapOf(saved), other: saved.other, up: saved.up, pet: saved.pet, farm: LIFE.data(), items: saved.items, floors: saved.floors, walls: saved.walls, r: saved.r, defs: [...new Set([...saved.items, ...Object.values(saved.other || {}).concat(saved.up || []).flatMap(m => m.items)].map(o => o.id))].map(i => DEF[i]).filter(d => d?.custom).map(d => ({ id: d.fid, path: d.path, layer: d.layer, name: d.name, px_w: d.px[0], px_h: d.px[1], w: d.w })) }),
   canOnline: () => ACCT.pro(), fl: () => FL,
   applyRoom: d => { LIFE.merge(d.farm); swapRoom(safeRoom(d)); }, farm: () => LIFE.data(), gotFarm: d => { if (LIFE.merge(d)) { LIFE.refresh(); farmSave(); } },
@@ -1087,6 +1089,10 @@ window.ME.init({
   screen: (x, y) => { const m = svg.getScreenCTM(), b = wrap.getBoundingClientRect(), q = new DOMPoint((x + MX) * S, (y + MY) * S).matrixTransform(m); return { x: q.x - b.left, y: q.y - b.top, m: m.a * S }; },
   follow: (x, y) => { if (V.z <= 1.01) return; const w = FW / V.z, h = FH / V.z, px = (x + MX) * S, py = (y + MY) * S, a = V.x, c = V.y;
     V.x = Math.min(px - w * .28, Math.max(px - w * .72, V.x)); V.y = Math.min(py - h * .3, Math.max(py - h * .7, V.y)); if (a !== V.x || c !== V.y) look(); },
+});
+PIANO.init({
+  peers: () => NET.peers.size, send: d => NET.game(d), hears: id => { const p = NET.peers.get(id); return !!p && view !== 'home' && !NET.blocked(id) && !NET.deaf(id) && !apart(p); }, vol: id => { const p = NET.peers.get(id); return p ? Math.min(2, NET.voice.get(p)) : 1; },
+  playing: (id, first) => { const p = NET.peers.get(id); if (p && first) toast(p.name + '在弹琴'); },
 });
 MAIL.init({ toast, art: art(DEF.mailbox) });
 LIFE.init({
