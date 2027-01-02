@@ -103,7 +103,7 @@ async function gotRoom(m) {
 
 /* ---------- 进出房间 ---------- */
 let libP = null;
-const lib = () => window.supabase ? Promise.resolve() : libP ||= new Promise((ok, no) => { const s = mk('script'); s.src = 'assets/supabase.js?v=2701020205'; s.onload = ok; s.onerror = () => { libP = null; no(); }; document.head.append(s); });
+const lib = () => window.supabase ? Promise.resolve() : libP ||= new Promise((ok, no) => { const s = mk('script'); s.src = 'assets/supabase.js?v=2701020220'; s.onload = ok; s.onerror = () => { libP = null; no(); }; document.head.append(s); });
 async function join(id) {
   if (!api.canOnline()) return api.toast('联机需要高级账号');
   const my = ++token; rid = id; rev = 0; tries = 0; status('正在连接…');
@@ -227,7 +227,7 @@ function fixUI() { const l = [...peers.values()], b = $('fixBtn'), m = l.some(p 
 async function fix() { $('fixBtn').disabled = true; for (const p of [...peers.values()]) { if (p.mute) hear(p); if (!p.on) await ice().then(() => redo(p)).catch(() => {}); } setTimeout(() => { $('fixBtn').disabled = false; fixUI(); }, 2500); }
 async function offer(p, restart) {
   const pc = p.pc; if (pc.signalingState !== 'stable' && !(restart && pc.signalingState === 'have-local-offer')) return;
-  await pc.setLocalDescription(await pc.createOffer({ iceRestart: !!restart })); p.seq = (p.seq || 0) + 1; send('rtc', { d: pc.localDescription.toJSON(), n: p.seq }, p.id);
+  await setLocal(pc, await pc.createOffer({ iceRestart: !!restart })); p.seq = (p.seq || 0) + 1; send('rtc', { d: pc.localDescription.toJSON(), n: p.seq }, p.id);
   clearTimeout(p.retry); p.retry = setTimeout(() => { if (!p.on && pc === p.pc && pc.signalingState === 'have-local-offer') send('rtc', { d: pc.localDescription.toJSON(), n: p.seq }, p.id); }, 4000);
 }
 async function gotRtc(p, m) {
@@ -237,7 +237,7 @@ async function gotRtc(p, m) {
     if (m.d.type === 'offer') {
       if (p.offerer) return;
       await pc.setRemoteDescription(m.d); pc.getTransceivers().forEach(t => { t.direction = 'sendrecv'; }); codecs(pc.getTransceivers()[3]); feed(p);
-      await pc.setLocalDescription(); send('rtc', { d: pc.localDescription.toJSON(), n: m.n }, p.id);
+      await setLocal(pc, await pc.createAnswer()); send('rtc', { d: pc.localDescription.toJSON(), n: m.n }, p.id);
     } else { if (pc.signalingState !== 'have-local-offer' || (m.n != null && m.n !== p.seq)) return; await pc.setRemoteDescription(m.d); feed(p); }
     for (const c of p.cand.splice(0)) await pc.addIceCandidate(c).catch(() => {});
   } else if (m.c) { if (pc.remoteDescription) await pc.addIceCandidate(m.c).catch(() => {}); else p.cand.push(m.c); }
@@ -284,11 +284,16 @@ async function quality(p) {
   });
   return o.w && o.mbps != null ? `${o.w}×${o.h} · ${o.fps} 帧 · ${o.mbps.toFixed(1)} Mbps · ${o.via || ''}` : '';
 }
+/* 声音允许双声道：平时说话还是单声道，唱 KTV 时才有左右回声 */
+async function setLocal(pc, d) {
+  const pt = [...d.sdp.matchAll(/a=rtpmap:(\d+) opus\/48000\/2/gi)].map(m => m[1]); let sdp = d.sdp; new Set(pt).forEach(n => { sdp = sdp.replace(new RegExp(`(a=fmtp:${n} )(?!.*stereo=1)`, 'g'), '$1stereo=1;sprop-stereo=1;'); });
+  try { await pc.setLocalDescription({ type: d.type, sdp }); } catch { await pc.setLocalDescription(d); }
+}
 function feed(p) {
   const t = p.pc.getTransceivers(); if (t.length < 4) return;
   const put = (i, track, rate) => { const s = t[i].sender; s.replaceTrack(track || null).catch(() => {}); if (rate) try { const q = s.getParameters(); if (q.encodings?.length) { q.encodings[0].maxBitrate = rate; s.setParameters(q).catch(() => {}); } } catch {} };
   if (party) { [0, 1, 2, 3].forEach(i => put(i, null)); return; }
-  put(0, mic); put(1, ME.camTrack(), 350e3); put(2, show?.a); put(3, show?.v);
+  put(0, mic, sung ? singing ? 128e3 : 40e3 : 0); put(1, ME.camTrack(), 350e3); put(2, show?.a); put(3, show?.v);
   try {
     const s = t[3].sender, q = s.getParameters(), clear = show?.kind === 'photo' || show?.kind === 'screen' && show.mode !== 'video';
     if (q.encodings?.length) {
@@ -354,7 +359,10 @@ async function micOn() {
   catch (e) { api.toast(e.name === 'NotAllowedError' ? '没有麦克风权限，可在地址栏左侧允许' : '麦克风打不开'); }
   micUI();
 }
-function micOff() { mic?.stop(); mic = null; bc = false; micUI(); }
+function micOff() { if (singing) wasMic = false; mic?.stop(); mic = null; bc = false; micUI(); }
+/* KTV：话筒那一路（人声＋混响＋伴奏）顶替麦克风；放回话筒后恢复原来的麦克风状态 */
+let singing = false, sung = false, wasMic = false;
+function sing(t) { if (t) { wasMic = !!mic; if (mic) { mic.onended = null; mic.stop(); } singing = sung = true; mic = t; mic.enabled = !hushed; micUI(); } else if (singing) { singing = false; mic = null; micUI(); if (wasMic && rid) micOn(); } }
 function micUI() { bcUI(); const b = $('micBtn'); b.textContent = mic ? '关闭麦克风' : '打开麦克风'; b.setAttribute('aria-pressed', !!mic); feedAll(); if (party) SFU.setTrack('a', mic); stateSoon(); }
 
 /* ---------- 放映自己的视频（不上传，直接推给朋友） ---------- */
@@ -406,5 +414,5 @@ function init(a) {
   $('invCopy').onclick = async () => { try { await navigator.clipboard.writeText($('invLink').value); } catch { $('invLink').select(); document.execCommand('copy'); } $('invCopy').textContent = '已复制'; setTimeout(() => $('invCopy').textContent = '复制链接', 1800); };
   $('invClose').onclick = () => $('inv').close(); addEventListener('pagehide', () => { if (ch) leave(); });
 }
-return { revoice: () => peers.forEach(voice), hush, blocked, deaf: deafTo, party: () => party, sfuSoon, game, isOwner: () => !!owner, voice: { get: volOf, set: setVol }, shareInfo: () => ({ ...info, down, pick: hw }), micTrack: () => mic, sync: (d, to) => { if (ch && admitted && peers.size) send('sync', d, to); }, quality, init, join, leave, invite, place, urlRoom, status, pushRoom, stateSoon, startShow, stopShow, peers, isGuest: () => !!rid && !owner, inRoom: () => !!rid, sameDev: id => !!dev && peers.get(id)?.dev === dev, meId: () => me, repaint: () => peers.forEach(paint) };
+return { sing, revoice: () => peers.forEach(voice), hush, blocked, deaf: deafTo, party: () => party, sfuSoon, game, isOwner: () => !!owner, voice: { get: volOf, set: setVol }, shareInfo: () => ({ ...info, down, pick: hw }), micTrack: () => mic, sync: (d, to) => { if (ch && admitted && peers.size) send('sync', d, to); }, quality, init, join, leave, invite, place, urlRoom, status, pushRoom, stateSoon, startShow, stopShow, peers, isGuest: () => !!rid && !owner, inRoom: () => !!rid, sameDev: id => !!dev && peers.get(id)?.dev === dev, meId: () => me, repaint: () => peers.forEach(paint) };
 })();

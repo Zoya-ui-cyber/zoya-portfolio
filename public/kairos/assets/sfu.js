@@ -50,9 +50,9 @@ function close() {
 function setTrack(kind, track) {
   return run(async () => {
     if (!api.on()) return; await open(); const cur = pub[kind];
-    if (track && cur) { if (cur.tr.sender.track !== track) await cur.tr.sender.replaceTrack(track); return; }
+    if (track && cur) { if (cur.tr.sender.track !== track) await cur.tr.sender.replaceTrack(track); if (kind === 'a') try { const s = cur.tr.sender, q = s.getParameters(); if (q.encodings?.length) { q.encodings[0].maxBitrate = track.contentHint === 'music' ? 96e3 : 40e3; await s.setParameters(q); } } catch {} return; }
     if (track) {
-      const tr = pc.addTransceiver(track, { direction: 'sendonly', sendEncodings: kind === 'v' ? [{ rid: 'a', maxBitrate: 500e3, maxFramerate: 24 }, { rid: 'b', maxBitrate: 110e3, scaleResolutionDownBy: 3, maxFramerate: 15 }] : [{ maxBitrate: 40e3 }] });
+      const tr = pc.addTransceiver(track, { direction: 'sendonly', sendEncodings: kind === 'v' ? [{ rid: 'a', maxBitrate: 500e3, maxFramerate: 24 }, { rid: 'b', maxBitrate: 110e3, scaleResolutionDownBy: 3, maxFramerate: 15 }] : [{ maxBitrate: track.contentHint === 'music' ? 96e3 : 40e3 }] });
       await pc.setLocalDescription(await pc.createOffer()); await gathered();
       const name = kind + '-' + rnd(), d = await call('tracks', { sessionDescription: pc.localDescription, tracks: [{ location: 'local', mid: tr.mid, trackName: name }] });
       await pc.setRemoteDescription(d.sessionDescription); pub[kind] = { tr, name }; api.changed();
