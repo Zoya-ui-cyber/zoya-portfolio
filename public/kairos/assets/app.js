@@ -26,7 +26,7 @@ const mapKey = () => FL && mapOf(room) === 'small' ? 'up' : mapOf(room), fam = i
 const RM = () => mapKey() === 'up' ? (room.up ||= upFresh()) : room;   // 现在看到的这一层的布置
 let seq = Date.now(), night = load('kairos-night') === '1';   // 白天/夜晚：每人自己记，有人切换时同步给房间里的人
 const uid = () => 'u' + (seq++).toString(36);
-const fresh = (map = 'flat') => ({ map, items: copy(MAPS[map].layout), floors: {}, walls: {}, v: 2, r: 16 });
+const fresh = (map = 'flat') => ({ map, items: copy(MAPS[map].layout), floors: {}, walls: {}, v: 2, r: 17 });
 function initial() {
   try { const s = JSON.parse(load(KEY)); if (s && Array.isArray(s.items)) { s.items = s.items.filter(o => DEF[o.id]); Object.values(s.other || {}).concat(s.up || []).forEach(m => m.items = (m.items || []).filter(o => DEF[o.id])); s.floors ||= {}; s.walls ||= {}; return s; } } catch {}
   const base = fresh();
@@ -75,6 +75,7 @@ function cardsDefault(r) {
   if ((r.r | 0) < 9) { r.r = 15; if (mapOf(r) === 'small') { toHouse(r.items); toNew(r.items); houseExtras(r); } if (r.other?.small) { toHouse(r.other.small.items); toNew(r.other.small.items); houseExtras(r.other.small); } }   // 搬进小洋房：家具跟着房子平移，院子里补上树和花
   if ((r.r | 0) < 15) { const v = r.r | 0; r.r = 15; for (const x of [mapOf(r) === 'small' ? r : null, r.other?.small]) if (x) houseSync(x, v); }   // 2027-01 栅栏两侧灌木改成两排；新户型：家具跟着房间搬
   if ((r.r | 0) < 16) { r.r = 16; for (const x of [mapOf(r) === 'small' ? r : null, r.other?.small]) if (x) { const e = x.items.find(o => o.id === 'easel' && Math.abs(o.x - 9.55) < .05 && Math.abs(o.y - 4.2) < .05); if (e) { e.x = 10.75; e.y = 8.45; } houseExtras(x, WB_N, x.items); } }   // 2027-01 工作区加白板，画架挪到音乐角
+  if ((r.r | 0) < 17) { r.r = 17; for (const x of [mapOf(r) === 'small' ? r : null, r.other?.small]) if (x) houseExtras(x, 145, x.items); }   // 2027-01 院门口的邮箱、路边的邮筒
   if (!r.up && MAPS.up) r.up = upFresh();   // 2027-01 二楼
   return r;
 }
@@ -217,6 +218,7 @@ const size = o => { const d = DEF[o.id], w = (d.custom && o.w || d.w) * S; retur
 const title = o => o.name || DEF[o.id].name;
 const key = o => o.y + (DEF[o.id].layer === 'tabletop' ? 1 : 0) - (DEF[o.id].layer === 'wall' ? 50 : 0) - (DEF[o.id].layer === 'floor' ? 90 : 0);
 
+const isMail = o => (o?.id === 'mailbox' || o?.id === 'postbox') && !o.url;
 const isDev = o => !!DEF[o?.id]?.screen;
 function use(href, clip) {
   const u = document.createElementNS(NS, 'use'); u.setAttribute('href', href);
@@ -238,18 +240,20 @@ function draw() {
   K.doors.forEach(d => list.push({ k: isOpen(d.id) ? d.y : d.y + .2, el: doorEl(d) }));
   Object.entries(LSW[curMap] || {}).forEach(([r, p]) => list.push({ k: p[2] ? p[1] - 1 : p[1] + .25, el: switchEl(r, p) }));
   list.sort((a, b) => a.k - b.k);
-  layer.replaceChildren(...list.map(({ o, el, far }) => {
-    if (el) return el;
-    const e = document.createElementNS(NS, 'image'), { w, h } = size(o);
-    e.setAttribute('href', art(DEF[o.id])); e.setAttribute('width', w); e.setAttribute('height', h);
+  if (view !== 'edit') list.slice().forEach(q => { if (q.o?.id !== 'veggie') return; const { w, h } = size(q.o), g = LIFE.plants(q.o, w, h, (q.o.x + MX) * S, (q.o.y + MY) * S); if (g) list.push({ k: q.k + .001, el: g }); });   // 菜地里的菜
+  list.sort((a, b) => a.k - b.k);
+  layer.replaceChildren(...list.map(({ k, o, el, far }) => {
+    if (el) { el._k = k; return el; }
+    const e = document.createElementNS(NS, 'image'), { w, h } = size(o); e._k = k;
+    e.setAttribute('href', o.id === 'veggie' && view !== 'edit' ? LIFE.plotArt(o) : art(DEF[o.id])); e.setAttribute('width', w); e.setAttribute('height', h);
     e.setAttribute('transform', `translate(${(o.x + MX) * S} ${(o.y + MY) * S}) scale(${o.f || 1} 1) translate(${-w / 2} ${-h})`);
     if (far) { e.style.pointerEvents = 'none'; return e; }
-    e.setAttribute('class', 'it' + (o.url || o.open === 'cards' || o.id === 'fireworks' || isDev(o) ? ' bound' : '') + (o.uid === sel ? ' sel' : ''));
+    e.setAttribute('class', 'it' + (o.url || o.open === 'cards' || o.id === 'fireworks' || o.id === 'veggie' || isMail(o) || isDev(o) ? ' bound' : '') + (o.uid === sel ? ' sel' : ''));
     e.dataset.u = o.uid; e.id = 'it-' + o.uid; return e;
   }));
   if (night) layer.append(nightLayer());
   const c = view === 'edit' && sel && byId(sel); if (c && DEF[c.id].custom) layer.append(grip(c));
-  floorPill(); drawTags(); occlude();
+  floorPill(); drawTags(); occlude(); if (view === 'room') LIFE.paintPet();
 }
 /* 前后遮挡：只有比人高的东西（书架、冰箱、大树…）才挡人；要真站到它后面、左右也对上，才盖住。
    做法：被挡住的部分在头像上挖空（CSS mask 用家具图片），并按前后给头像排层 */
@@ -437,7 +441,7 @@ function rectOf(o, part) {
 /* ---------- 标签 ---------- */
 const DOING = { screen: '共享屏幕', video: '放视频', photo: '放照片' };
 function drawTags() {
-  $('tags').replaceChildren(...RM().items.filter(o => o.url || o.open === 'cards' || o.id === 'fireworks' || shareOn(o.uid)).map(o => {
+  $('tags').replaceChildren(...RM().items.filter(o => o.url || o.open === 'cards' || o.id === 'fireworks' || isMail(o) || shareOn(o.uid)).map(o => {
     const sh = shareOn(o.uid), card = o.open === 'cards' && (window.TABLE?.live(o.uid) || 0), b = mk('button', 'tag' + (sh || card ? ' live' : ''), sh ? `${sh.who}正在${DOING[sh.kind]}` : card ? `${title(o)} · ${card} 人在打牌` : title(o)); b.dataset.u = o.uid;
     b.setAttribute('aria-label', '打开' + title(o));
     if (view === 'edit') b.tabIndex = -1;
@@ -594,6 +598,8 @@ function tap(u) {   // 点家具：电子产品弹菜单，其它直接打开
   const sh = shareOn(u); if (sh?.n) return setMode(sh.n, 'full');
   if (o.open === 'cards') return openCards(u);
   if (o.id === 'fireworks') return fire(o);
+  if (o.id === 'veggie' && !o.url) return LIFE.tap(o);
+  if (isMail(o)) return MAIL.open(o.id);
   isDev(o) ? menu(o) : openItem(u);
 }
 /* 院子烟花：自己放，同时发给房间里的人（同一个种子，大家看到一样的） */
@@ -614,7 +620,10 @@ function menu(o) {
   if (canScreen) M.append(I('共享屏幕 · 文字清楚', () => startScreen(o.uid), '网页、文档、设计稿'), I('共享屏幕 · 视频流畅', () => startScreen(o.uid, 'video'), '视频、动画、游戏'));
   else M.append(I('共享手机屏幕', () => $('phoneTip').showModal(), '浏览器不支持，看替代办法'));
   M.append(I('放照片', () => { pick.u = o.uid; $('showPics').click(); }, '可以一次选多张，不上传'), I('放我的视频', () => { pick.u = o.uid; $('showFile').click(); }, '从这台电脑选，不上传'));
-  M.hidden = false; const r = rectOf(o), w = M.offsetWidth, h = M.offsetHeight;
+  showMenu(o);
+}
+function showMenu(o) {   // 菜单放在这件家具旁边
+  const M = $('menu'), b = wrap.getBoundingClientRect(); M.hidden = false; const r = rectOf(o), w = M.offsetWidth, h = M.offsetHeight;
   let x = r.x - b.left + r.w + 10; if (x + w > b.width - 8) x = r.x - b.left - w - 10;
   M.style.left = Math.max(8, Math.min(b.width - w - 8, x)) + 'px'; M.style.top = Math.max(8, Math.min(b.height - h - 76, r.y - b.top)) + 'px';
   M.querySelector('button').focus({ preventScroll: true });
@@ -844,7 +853,7 @@ function panel() {
     $('pImg').src = art(DEF[o.id]); sizeUI(); $('pKind').textContent = DEF[o.id].name; $('pName').value = o.name || '';
     $('pName').placeholder = DEF[o.id].name; $('pUrl').value = o.url || ''; $('pOpen').value = o.open || 'embed'; $('pErr').textContent = ''; links();
   } else {
-    $('rMap').value = mapOf(room);
+    $('rMap').value = mapOf(room); $('rPet').value = room.pet || 'cat';
     swatch('rFloor', RM().floors[$('rRoom').value] || skin(baseFill['f' + $('rRoom').value]), v => change(() => RM().floors[$('rRoom').value] = v));
     swatch('rPaper', RM().walls[$('rWall').value] || skin(baseFill['w' + $('rWall').value]), v => change(() => RM().walls[$('rWall').value] = v));
   }
@@ -868,6 +877,7 @@ function swatch(id, now, f) {
 }
 Object.entries(MAPS).filter(([k]) => k !== 'up').forEach(([k, m]) => $('rMap').add(new Option(m.name, k)));
 $('rMap').value = curMap;
+$('rPet').onchange = () => change(() => room.pet = $('rPet').value);
 $('rMap').onchange = () => { change(() => switchMap($('rMap').value)); floorUI(); select(null); toast('已换成' + MAPS[mapOf(room)].name + '，保存后朋友也会看到'); };
 $('rRoom').onchange = $('rWall').onchange = panel;
 $('pName').onchange = () => { const o = byId(sel); if (o) change(() => { const v = $('pName').value.trim(); if (v) o.name = v; else delete o.name; }); };
@@ -925,20 +935,35 @@ function lib() {
 }
 $('libQ').oninput = lib;
 $('undo').onclick = () => { if (!hist.length) return; room = JSON.parse(hist.pop()); if (!byId(sel)) sel = null; draw(); panel(); state(); };
-$('resetRoom').onclick = async () => { if (await ask('把这套户型的家具、铺装和链接都恢复成默认？保存前可以撤销。', '恢复默认') === 'yes') { sel = null; change(() => { const o = room.other; room = cardsDefault(fresh(mapOf(room))); if (o) room.other = o; }); panel(); } };
+$('resetRoom').onclick = async () => { if (await ask('把这套户型的家具、铺装和链接都恢复成默认？保存前可以撤销。', '恢复默认') === 'yes') { sel = null; change(() => { const o = room.other, p = room.pet; room = cardsDefault(fresh(mapOf(room))); if (o) room.other = o; if (p) room.pet = p; }); panel(); } };
 /* 云端保存：先存本机，再传服务器；别的设备存过更新的就先问 */
 let rev = 0, sync = Promise.resolve();
 const CK = () => 'kairos-room-' + ACCT.me.id, cache = d => store(CK(), JSON.stringify({ room: saved, rev, dirty: d }));
 function cloud(r, force) { return sync = sync.then(() => cloud1(r, force)); }
+/* 菜地单独存：不算“改了布置”，也不该触发“另一台设备保存过”的询问。别的设备存过就把两边的菜地合起来再存一次 */
+const canon = o => JSON.stringify(o, (k, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map(q => [q, v[q]])) : v), sansFarm = r => { const { farm, ...o } = r || {}; return canon(o); };
+let base = '';   // 账号里的布置（不含菜地）上次是什么样
+function farmSave() {
+  if (NET.isGuest()) return; if (!ACCT.me) { store('kairos-farm', JSON.stringify(LIFE.data())); return; }
+  const id = ACCT.me.id; sync = sync.then(async () => {
+    if (ACCT.me?.id !== id || NET.isGuest()) return; if (!base) return cloud1(copy(saved));
+    try {
+      const a = await ACCT.rpc('kairos_save', { p_room: { ...JSON.parse(base), farm: LIFE.data() }, p_rev: rev, p_force: false }); if (a.ok) { rev = a.rev; return cache(false); }
+      if (!a.room) return; LIFE.merge(a.room.farm); const b = await ACCT.rpc('kairos_save', { p_room: { ...a.room, farm: LIFE.data() }, p_rev: a.rev, p_force: false }); if (b.ok && sansFarm(a.room) === base) { rev = b.rev; cache(false); }
+    } catch {}
+  });
+}
 async function cloud1(r, force) {
+  r = { ...r, farm: LIFE.data() };
   if (!ACCT.me) return true; const id = ACCT.me.id; cache(true);
   try {
     const a = await ACCT.rpc('kairos_save', { p_room: r, p_rev: rev, p_force: !!force }); if (ACCT.me?.id !== id) return false;
-    if (a.ok) { rev = a.rev; cache(false); return true; }
+    if (a.ok) { rev = a.rev; base = sansFarm(r); cache(false); return true; }
+    if (base && a.room && sansFarm(a.room) === base) { LIFE.merge(a.room.farm); rev = a.rev; return cloud1(r, false); }   // 另一台只动过菜地
     const k = await ask('另一台设备保存过更新的布置。要用哪一份？', '用这台的', '用另一台的');
     if (ACCT.me?.id !== id) return false;
     if (k === 'yes') { rev = a.rev; return cloud1(r, true); }
-    if (k === 'mid') { rev = a.rev; swapRoom(safeRoom(a.room)); cache(false); return true; }
+    if (k === 'mid') { rev = a.rev; LIFE.merge(a.room.farm); base = sansFarm(a.room); swapRoom(safeRoom(a.room)); cache(false); return true; }
     toast('还没保存到账号'); return false;
   } catch (e) { toast('没存到账号：' + ACCT.say(e) + '。这台电脑上先留着'); return false; }
 }
@@ -1032,8 +1057,8 @@ function safeRoom(d) {
   }); };
   const map = MAPS[d?.map] && d.map !== 'up' ? d.map : 'small', fl = (o, m) => pick(o, k => k in MAPS[m].rooms), wl = (o, m) => pick(o, k => /^\d$/.test(k) && +k < MAPS[m].walls.length), other = {};
   Object.keys(MAPS).forEach(m => { const q = d?.other?.[m]; if (m !== map && m !== 'up' && q && typeof q === 'object') other[m] = { items: clean(q.items), floors: fl(q.floors, m), walls: wl(q.walls, m) }; });
-  const r = { items: clean(d?.items), floors: fl(d?.floors, map), walls: wl(d?.walls, map), v: 2, r: Math.min(16, Math.max(2, d?.r | 0)) };
-  if (d?.map) r.map = map; if (Object.keys(other).length) r.other = other;
+  const r = { items: clean(d?.items), floors: fl(d?.floors, map), walls: wl(d?.walls, map), v: 2, r: Math.min(17, Math.max(2, d?.r | 0)) };
+  if (d?.map) r.map = map; if (['cat', 'dog', 'none'].includes(d?.pet)) r.pet = d.pet; if (Object.keys(other).length) r.other = other;
   if (d?.up && typeof d.up === 'object' && Array.isArray(d.up.items)) r.up = { items: clean(d.up.items), floors: fl(d.up.floors, 'up'), walls: wl(d.up.walls, 'up') };
   return cardsDefault(r);
 }
@@ -1043,11 +1068,11 @@ NET.init({
   ask: (t, y) => ask(t, y), screen: (x, y) => screenAt(x, y), occlude: () => occlude(), itemName: u => { const o = byId(u); return o?.url ? title(o) : ''; },
   alreadyWith: (id, p) => [...wins.values()].some(n => n.with === id && (p.media ? n.media && n.mode === 'full' : n.u === p.using?.u)),
   mediaLive, doors: () => ({ ...doors, ...Object.fromEntries(Object.entries(lights).map(([r, v]) => ['L:' + r, v])) }), gotDoors: d => { if (d && typeof d === 'object') Object.entries(d).slice(0, 40).forEach(([id, v]) => Array.isArray(v) && (id.startsWith('L:') ? setLight(id.slice(2), !!v[0], +v[1] || 0) : setDoor(id, !!v[0], +v[1] || 0))); },   apart,   // 灯的开关跟门一起放在状态里
-  sync: m => m.k === 'door' ? setDoor(String(m.id), !!m.o, +m.t || 0, NET.peers.get(m.from)?.name || '朋友') : m.k === 'light' ? setLight(String(m.id), !!m.o, +m.t || 0, NET.peers.get(m.from)?.name || '朋友') : m.k === 'fw' ? gotFire(m) : m.k === 'night' ? setNight(m.on, NET.peers.get(m.from)?.name || '朋友') : SYNC.onMsg(m), game: (d, from) => TABLE.got(d, from), safeUrl: u => { if (typeof u !== 'string' || u.length > 2000) return ''; const r = normUrl(u); return r.err || isLocal(r.url) ? '' : r.url; },
-  roomData: () => ({ map: mapOf(saved), other: saved.other, up: saved.up, items: saved.items, floors: saved.floors, walls: saved.walls, r: saved.r, defs: [...new Set([...saved.items, ...Object.values(saved.other || {}).concat(saved.up || []).flatMap(m => m.items)].map(o => o.id))].map(i => DEF[i]).filter(d => d?.custom).map(d => ({ id: d.fid, path: d.path, layer: d.layer, name: d.name, px_w: d.px[0], px_h: d.px[1], w: d.w })) }),
+  sync: m => m.k === 'door' ? setDoor(String(m.id), !!m.o, +m.t || 0, NET.peers.get(m.from)?.name || '朋友') : m.k === 'light' ? setLight(String(m.id), !!m.o, +m.t || 0, NET.peers.get(m.from)?.name || '朋友') : m.k === 'fw' ? gotFire(m) : m.k === 'farm' ? LIFE.got(m, NET.peers.get(m.from)?.name || '朋友') : m.k === 'night' ? setNight(m.on, NET.peers.get(m.from)?.name || '朋友') : SYNC.onMsg(m), game: (d, from) => TABLE.got(d, from), safeUrl: u => { if (typeof u !== 'string' || u.length > 2000) return ''; const r = normUrl(u); return r.err || isLocal(r.url) ? '' : r.url; },
+  roomData: () => ({ map: mapOf(saved), other: saved.other, up: saved.up, pet: saved.pet, farm: LIFE.data(), items: saved.items, floors: saved.floors, walls: saved.walls, r: saved.r, defs: [...new Set([...saved.items, ...Object.values(saved.other || {}).concat(saved.up || []).flatMap(m => m.items)].map(o => o.id))].map(i => DEF[i]).filter(d => d?.custom).map(d => ({ id: d.fid, path: d.path, layer: d.layer, name: d.name, px_w: d.px[0], px_h: d.px[1], w: d.w })) }),
   canOnline: () => ACCT.pro(), fl: () => FL,
-  applyRoom: d => swapRoom(safeRoom(d)),
-  roleChanged: mine => { $('toEdit').hidden = !mine; if (!mine && !own) { own = copy(room); swapRoom(freshRoom()); } else if (mine && own) { const o = own; own = null; swapRoom(o); } },
+  applyRoom: d => { LIFE.merge(d.farm); swapRoom(safeRoom(d)); }, farm: () => LIFE.data(), gotFarm: d => { if (LIFE.merge(d)) { LIFE.refresh(); farmSave(); } },
+  roleChanged: mine => { $('toEdit').hidden = !mine; if (mine) LIFE.home(); else LIFE.visit(); if (!mine && !own) { own = copy(room); swapRoom(freshRoom()); } else if (mine && own) { const o = own; own = null; swapRoom(o); } },
   mediaEnded: id => { const w = wins.get('m:' + id); if (w) { closeWin(w); toast(`${w.name}结束了`); } },
   partnerMoved: endWith,
   replaced: id => { const ref = TABLE.yieldTo(id); toast('你在另一台设备上打开了这个房间'); setTimeout(() => { go('home'); $('homeNote').textContent = '你在另一台设备上打开了这个房间，这里已退出' + (ref ? '，牌局和裁判已交给那台设备。' : '，牌桌座位已交给那台设备。') + '想回到这台设备，重新进入房间就行。'; }, 1200); },
@@ -1063,6 +1088,14 @@ window.ME.init({
   follow: (x, y) => { if (V.z <= 1.01) return; const w = FW / V.z, h = FH / V.z, px = (x + MX) * S, py = (y + MY) * S, a = V.x, c = V.y;
     V.x = Math.min(px - w * .28, Math.max(px - w * .72, V.x)); V.y = Math.min(py - h * .3, Math.max(py - h * .7, V.y)); if (a !== V.x || c !== V.y) look(); },
 });
+MAIL.init({ toast, art: art(DEF.mailbox) });
+LIFE.init({
+  wrap, layer, menu: $('menu'), toast, byId, view: () => view, draw: () => { if (view !== 'edit') draw(); }, openMenu: showMenu, send: d => NET.sync(d), save: farmSave,
+  rect: o => { const r = rectOf(o), b = wrap.getBoundingClientRect(); return { ...r, x: r.x - b.left, y: r.y - b.top }; }, plots: () => room.items.filter(o => o.id === 'veggie').concat((room.up?.items || []).filter(o => o.id === 'veggie')),
+  pet: () => room.pet || 'cat', px: (x, y) => [(x + MX) * S, (y + MY) * S], up: () => curMap === 'up' ? p => p.y > K.house[3] - .5 || p.x < K.house[0] || p.x > K.house[2] : null,   // 在二楼只看得到院子里的
+  world: () => { const M = MAPS[mapOf(room)], its = room.items.filter(o => DEF[o.id] && DEF[o.id].layer === 'object'); return { key: mapOf(room) + its.map(o => o.id + o.x + ',' + o.y).join(';'), ids: M.ids, polys: M.walk.polys, walls: M.walk.walls, items: its.map(o => { const { w, h } = size(o); return [o.x - w / S / 2, o.y - Math.min(.6, h / S * .45), o.x + w / S / 2, o.y, o.y - h / S]; }) }; },
+});
+if (!ACCT.on || ACCT.guest()) { try { LIFE.load(JSON.parse(load('kairos-farm'))); } catch {} }
 go('home');
 
 CAMS.init({ name: () => nick, micOn: () => !!NET.micTrack(), micTrack: () => NET.micTrack() });
@@ -1086,6 +1119,7 @@ ACCT.init({
       if (c.rev === me.rev) { r = safeRoom(c.room); push = true; }
       else { const k = await ask('这台电脑上有一份没传到账号的布置，另一台设备也保存过。要用哪一份？', '用这台的', '用另一台的'); if (k === 'yes') { r = safeRoom(c.room); push = true; } }
     }
+    LIFE.load(me.room?.farm); base = me.room ? sansFarm(me.room) : '';
     room = r; saved = copy(r); hist = []; own = null; sel = null; tab = 'all'; draw();
     let key = me.owner_key; if (!key && first) { try { const k = JSON.parse(load(OWN)); if (k?.id && k.jwk) key = await ACCT.rpc('kairos_owner', { p_key: k }); } catch {} }
     if (key) store(OWN, JSON.stringify(key)); else wipe(OWN);
@@ -1094,7 +1128,7 @@ ACCT.init({
     let back = false; try { back = !!sessionStorage.getItem(IN); } catch {}
     if (back && view === 'home') setTimeout(() => { if (view === 'home' && ACCT.me) $('enter').requestSubmit(); }, 0);
   },
-  logout() { ME.setAvatar(null); wipe('kairos-tour'); if (view !== 'home') { saved = copy(room); go('home'); } wipe(OWN); wipe(NICK); $('nick').value = ''; K.items.length && Object.keys(DEF).forEach(k => DEF[k].custom && delete DEF[k]); room = freshRoom(); saved = copy(room); hist = []; own = null; tour0 = ''; draw(); },
+  logout() { ME.setAvatar(null); wipe('kairos-tour'); if (view !== 'home') { saved = copy(room); go('home'); } wipe(OWN); wipe(NICK); $('nick').value = ''; K.items.length && Object.keys(DEF).forEach(k => DEF[k].custom && delete DEF[k]); room = freshRoom(); saved = copy(room); hist = []; own = null; tour0 = ''; LIFE.load(null); base = ''; draw(); },
   furniture(f, isNew) { const id = addDef(f); lib(); draw(); if (isNew) { tab = 'mine'; lib(); put(id); toast('已放进我的家具，拖动可换位置'); } else { panel(); toast('已修改'); if (saved.items.some(o => o.id === id)) NET.pushRoom(); } },
 });
 })();

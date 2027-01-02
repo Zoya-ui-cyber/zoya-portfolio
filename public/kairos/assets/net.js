@@ -55,7 +55,7 @@ function fast(type, data) {   // 能走直连就不占用服务器
   peers.forEach(p => { if (p.dc?.readyState === 'open') p.dc.send(s); else rest = true; });
   if (rest && Date.now() - (fast.t || 0) > 450) { fast.t = Date.now(); send(type, data); }
 }
-const myState = () => ({ party: owner ? party : undefined, sfu: party ? SFU.info() : null, name: api.name(), face: ME.faceIdx(), cam: !!ME.camTrack(), mic: !!mic, bc: bc && !!mic, using: api.using(), media: show ? { name: show.name, kind: show.kind, u: show.u } : null, own: !!owner, dev, doors: api.doors?.(), fl: api.fl?.() | 0, ...ME.pos() });
+const myState = () => ({ party: owner ? party : undefined, sfu: party ? SFU.info() : null, name: api.name(), face: ME.faceIdx(), cam: !!ME.camTrack(), mic: !!mic, bc: bc && !!mic, using: api.using(), media: show ? { name: show.name, kind: show.kind, u: show.u } : null, own: !!owner, dev, doors: api.doors?.(), fl: api.fl?.() | 0, farm: api.farm?.(), ...ME.pos() });
 function state(to) { if (ch && admitted) send('state', { s: myState() }, to); }
 let st = 0; function stateSoon() { clearTimeout(st); st = setTimeout(() => state(), 120); }
 
@@ -80,7 +80,7 @@ function gotState(p, s) {
   p.sfu = sf && nm2(sf.s) ? { s: sf.s, a: nm2(sf.a), v: nm2(sf.v) } : null;
   if (p.own && !owner && typeof s.party === 'boolean' && s.party !== party) setParty(s.party);
   p.media = s.media ? { name: clean(s.media.name, 60), kind: ['screen', 'photo'].includes(s.media.kind) ? s.media.kind : 'video', u: clean(s.media.u, 24) } : null;
-  api.gotDoors?.(s.doors); gotPos(p, s); paint(p); api.peersChanged(); sfuSoon();
+  api.gotDoors?.(s.doors); api.gotFarm?.(s.farm); gotPos(p, s); paint(p); api.peersChanged(); sfuSoon();
   if (was && !p.media) api.mediaEnded(p.id); else if (p.media) api.mediaLive(p); api.partnerMoved(p.id, p.name, p.using?.all || []);
 }
 
@@ -103,7 +103,7 @@ async function gotRoom(m) {
 
 /* ---------- 进出房间 ---------- */
 let libP = null;
-const lib = () => window.supabase ? Promise.resolve() : libP ||= new Promise((ok, no) => { const s = mk('script'); s.src = 'assets/supabase.js?v=2701020132'; s.onload = ok; s.onerror = () => { libP = null; no(); }; document.head.append(s); });
+const lib = () => window.supabase ? Promise.resolve() : libP ||= new Promise((ok, no) => { const s = mk('script'); s.src = 'assets/supabase.js?v=2701020143'; s.onload = ok; s.onerror = () => { libP = null; no(); }; document.head.append(s); });
 async function join(id) {
   if (!api.canOnline()) return api.toast('联机需要高级账号');
   const my = ++token; rid = id; rev = 0; tries = 0; status('正在连接…');
