@@ -21,7 +21,7 @@ const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 let doors = {}, lights = {}, walkNow = null;
 let seq = Date.now(), night = load('kairos-night') === '1';   // 白天/夜晚：每人自己记，有人切换时同步给房间里的人
 const uid = () => 'u' + (seq++).toString(36);
-const fresh = (map = 'flat') => ({ map, items: copy(MAPS[map].layout), floors: {}, walls: {}, v: 2, r: 14 });
+const fresh = (map = 'flat') => ({ map, items: copy(MAPS[map].layout), floors: {}, walls: {}, v: 2, r: 15 });
 function initial() {
   try { const s = JSON.parse(load(KEY)); if (s && Array.isArray(s.items)) { s.items = s.items.filter(o => DEF[o.id]); Object.values(s.other || {}).forEach(m => m.items = (m.items || []).filter(o => DEF[o.id])); s.floors ||= {}; s.walls ||= {}; return s; } } catch {}
   const base = fresh();
@@ -67,8 +67,8 @@ function cardsDefault(r) {
   if ((r.r | 0) < 6) { r.r = 6; cardsSet(r); }
   if ((r.r | 0) < 7) { r.r = 7; r.map ||= 'small'; }   // 旧存档留在原来的房子，房主可以在编辑里换户型
   if ((r.r | 0) < 8) { r.r = 8; cardsRead(r.map === 'flat' ? r : null); cardsRead(r.other?.flat); }
-  if ((r.r | 0) < 9) { r.r = 14; if (mapOf(r) === 'small') { toHouse(r.items); toNew(r.items); houseExtras(r); } if (r.other?.small) { toHouse(r.other.small.items); toNew(r.other.small.items); houseExtras(r.other.small); } }   // 搬进小洋房：家具跟着房子平移，院子里补上树和花
-  if ((r.r | 0) < 14) { const v = r.r | 0; r.r = 14; for (const x of [mapOf(r) === 'small' ? r : null, r.other?.small]) if (x) houseSync(x, v); }   // 2027-01 栅栏两侧灌木改成两排；新户型：家具跟着房间搬
+  if ((r.r | 0) < 9) { r.r = 15; if (mapOf(r) === 'small') { toHouse(r.items); toNew(r.items); houseExtras(r); } if (r.other?.small) { toHouse(r.other.small.items); toNew(r.other.small.items); houseExtras(r.other.small); } }   // 搬进小洋房：家具跟着房子平移，院子里补上树和花
+  if ((r.r | 0) < 15) { const v = r.r | 0; r.r = 15; for (const x of [mapOf(r) === 'small' ? r : null, r.other?.small]) if (x) houseSync(x, v); }   // 2027-01 栅栏两侧灌木改成两排；新户型：家具跟着房间搬
   return r;
 }
 function cardsTea(r) {
@@ -110,7 +110,7 @@ const near2 = (o, q) => q && o.id === q.id && Math.abs(o.x - q.x) < .05 && Math.
 /* 2027-01-02 用户草图户型（r=14）：r13 的房间 → 新房间 */
 const ZN2 = [['work', [7.8, 6, 10.8, 10], [7.8, 2, 11.6, 5.2]], ['read', [19, 2, 22.2, 7], [11.6, 2, 15, 5.2]], ['music', [7.8, 2, 12, 6], [7.8, 7, 11.2, 10]],
   ['media', [12, 2, 19, 7], [15, 6.5, 22.2, 10]], ['entry', [10.8, 7, 16, 10], [11.2, 7, 15, 10]], ['tea', [16, 7, 22.2, 10], [15, 2, 22.2, 6.5]]];
-const HIST = MAPS.small.hist || [], STEPS = [{ P: HIST[0] || [], N: HIST[1] || [], Z: ZN }, { P: HIST[1] || [], N: MAPS.small.layout, Z: ZN2 }];
+const HIST = MAPS.small.hist || [], STEPS = [{ P: HIST[0] || [], N: HIST[1] || [], Z: ZN }, { P: HIST[1] || [], N: HIST[2] || [], Z: ZN2 }, { P: HIST[2] || [], N: MAPS.small.layout, Z: [] }];   // r12→r13→r14→r15（r15 只是微调位置）
 function step(items, { P, N, Z }) {
   const used = new Set(), cl = (v, a, b) => +Math.min(b, Math.max(a, v)).toFixed(3);
   items.forEach(o => {
@@ -131,7 +131,7 @@ function unstep(items, { P, N, Z }) {
   });
 }
 const toNew = (items, from = 12) => STEPS.forEach((s, i) => { if (from <= 12 + i) step(items, s); });   // r12→r13→r14
-const toOld = items => { unstep(items, STEPS[1]); if (items.some(o => o.x > -50)) unstep(items.filter(o => o.x > -50), STEPS[0]); };   // 换去大平层前先换回 r12 坐标
+const toOld = items => [2, 1, 0].forEach(i => unstep(items.filter(o => o.x > -50), STEPS[i]));   // 换去大平层前一步步换回 r12 坐标   // 换去大平层前先换回 r12 坐标
 /* 院子里零散的灌木换成两排：删掉旧位置上没动过的，再补上新布置里没有的 */
 const OLD_BUSH = [["bush",7.1,12.45],["bush",7,6.6],["bush",7,3.4],["flowers",23,8.4],["bush",23,4.2],["bush",6.95,5],["flowers",7.05,7.95],["bush",7.4,9.3],["flowers",7.1,10.9],["bush",23.05,5.85],["bush",22.95,7.35],["bush",23,10.1],["flowers",23.1,11.3],["bush",5.85,2.6],["bush",5.8,5.7],["flowers",5.9,8.6],["bush",5.85,10.6],["bush",24.15,3.1],["bush",24.2,6.3],["flowers",24.1,9],["bush",24.2,11],["bush",6.95,1.7],["bush",6.95,4.2],["flowers",7,5.8],["bush",6.95,11.8],["bush",23.05,1.9],["flowers",23,3],["bush",23.05,6.6],["bush",23,9.3],["bush",23.05,11.9],["bush",5.85,1.2],["bush",5.8,4.1],["bush",5.85,7.2],["bush",5.8,9.5],["flowers",5.9,12.2],["bush",24.15,1.5],["flowers",24.1,4.7],["bush",24.2,7.6],["bush",24.15,12.3]];
 function houseSync(r, v = 12) {
@@ -225,6 +225,7 @@ function draw() {
   K.low.forEach((r, i) => list.push({ k: r[3], el: use('#lowwalls', 'cl' + i) }));
   list.push({ k: K.railK, el: use('#rails') });
   if (K.stairsK) list.push({ k: K.stairsK, el: use('#stairsx') });
+  if (K.slideK) list.push({ k: K.slideK, el: use('#slide') });   // 音乐角移门
   (K.built || []).forEach(([id, k]) => list.push({ k, el: use('#built-' + id) }));   // 吧台等砌死的台面   // 横向楼梯挡住它北边的家具
   K.doors.forEach(d => list.push({ k: isOpen(d.id) ? d.y : d.y + .2, el: doorEl(d) }));
   Object.entries(LSW[mapOf(room)] || {}).forEach(([r, p]) => list.push({ k: p[2] ? p[1] - 1 : p[1] + .25, el: switchEl(r, p) }));
@@ -1005,7 +1006,7 @@ function safeRoom(d) {
   }); };
   const map = MAPS[d?.map] ? d.map : 'small', fl = (o, m) => pick(o, k => k in MAPS[m].rooms), wl = (o, m) => pick(o, k => /^\d$/.test(k) && +k < MAPS[m].walls.length), other = {};
   Object.keys(MAPS).forEach(m => { const q = d?.other?.[m]; if (m !== map && q && typeof q === 'object') other[m] = { items: clean(q.items), floors: fl(q.floors, m), walls: wl(q.walls, m) }; });
-  const r = { items: clean(d?.items), floors: fl(d?.floors, map), walls: wl(d?.walls, map), v: 2, r: Math.min(14, Math.max(2, d?.r | 0)) };
+  const r = { items: clean(d?.items), floors: fl(d?.floors, map), walls: wl(d?.walls, map), v: 2, r: Math.min(15, Math.max(2, d?.r | 0)) };
   if (d?.map) r.map = map; if (Object.keys(other).length) r.other = other;
   return cardsDefault(r);
 }
